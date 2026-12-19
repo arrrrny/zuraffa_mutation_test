@@ -56,6 +56,12 @@ dart run mutation_test example/config.xml
 # report is generated as xunit file (-f xunit).
 dart run mutation_test -f xunit -o output --rules mutation-rules.xml inputset1.xml \
     source1.cpp source2.cpp
+# Split one mutation run into four parallel CI jobs and merge the four
+# generated json reports afterwards (shard 1/4 runs the first quarter
+# of the ordered mutant plan, and so on):
+dart run mutation_test --shard 1/4 -f json example/config.xml
+# Produce a byte-identical json report for identical inputs:
+dart run mutation_test --shard 2/4 -f json --deterministic example/config.xml
 ```
 The first command in the section above would produce the following [report](https://domohuhn.github.io/mutation-test/doc/output/mutation-test-report.html).
 Check also the [examples folder](https://github.com/domohuhn/mutation-test/tree/main/example), as it contains the inputs to produce this report.
@@ -99,7 +105,7 @@ dart run mutation_test --exclude-strings
   - Sections of files can be whitelisted on a per file basis
   - Only mutants whose statements are covered will be executed
   - You can add global exclusion rules for e.g. comments, loop conditions via regular expressions
-  - Different report formats are supported: html, xunit/junit, markdown (deprecated) and XML (deprecated)
+  - Different report formats are supported: html, xunit/junit, json, markdown (deprecated) and XML (deprecated)
 
 ## A brief description of the program
 mutation_test is a program that mutates your source code and verifies that the test commands
@@ -366,9 +372,11 @@ The program accepts the following command line arguments:
 | -q             | --quiet                   | Disable output                                                                                            |
 | -d             | --dry                     | Dry run - loads the configuration and counts the possible mutations in all files, but runs no tests       |
 | -o             | --output=<directory>      | Sets the output directory (defaults to ".")                                                               |
-| -f             | --format                  | Sets the report file format \[html (default), junit, xunit, md, xml, all, none\]. md and xml are deprecated. |
+| -f             | --format                  | Sets the report file format \[html (default), junit, xunit, json, md, xml, all, none\]. md and xml are deprecated. |
 | -r             | --rules=<path to XML file>| Overrides the builtin rule set with the rules in the given XML Document                                    |
 |                | --exclude-strings         | Adds experimental string exclusion                                                                         |
+|                | --shard=<index/total>     | Runs only the slice of the mutant plan for shard \<index\> of \<total\> (e.g. "2/8"), so one mutation run can be split across CI jobs. |
+|                | --deterministic           | Renders machine-readable reports with normalized volatile fields (timestamps, hostname, elapsed times) for byte-identical output. |
 
 The rest are excepted to be paths to input XML configuration files.
 
