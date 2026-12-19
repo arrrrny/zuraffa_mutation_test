@@ -6,7 +6,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:mutation_test/src/core/core.dart';
-import 'package:mutation_test/src/core/system_interactions.dart';
 import 'package:mutation_test/src/reports/json_report.dart';
 import 'package:mutation_test/src/reports/report_data.dart';
 import 'package:mutation_test/src/reports/report_formats.dart';
@@ -40,9 +39,9 @@ void main() {
   test('U7: schema version and tool version present', () {
     registerFiles();
     writeJsonReport(out.path, data, system);
-    final doc =
-        jsonDecode(File('${out.path}/mutation-test-report.json').readAsStringSync())
-            as Map<String, dynamic>;
+    final doc = jsonDecode(
+            File('${out.path}/mutation-test-report.json').readAsStringSync())
+        as Map<String, dynamic>;
     expect(doc['schemaVersion'], 1);
     expect(doc['toolVersion'], isNotEmpty);
   });
@@ -53,9 +52,9 @@ void main() {
     final line = mutatedLine(1, 'int a = 1;\n', mutation);
     data.addDetectedMutation('a.dart', line);
     writeJsonReport(out.path, data, system);
-    final doc =
-        jsonDecode(File('${out.path}/mutation-test-report.json').readAsStringSync())
-            as Map<String, dynamic>;
+    final doc = jsonDecode(
+            File('${out.path}/mutation-test-report.json').readAsStringSync())
+        as Map<String, dynamic>;
     final summary = doc['summary'] as Map<String, dynamic>;
     expect(summary['detected'], 1);
     expect(summary['undetected'], 0);
@@ -69,9 +68,9 @@ void main() {
     registerFiles();
     writeJsonReport(out.path, data, system,
         scopedFiles: const ['a.dart', 'empty.dart', 'zero.dart']);
-    final doc =
-        jsonDecode(File('${out.path}/mutation-test-report.json').readAsStringSync())
-            as Map<String, dynamic>;
+    final doc = jsonDecode(
+            File('${out.path}/mutation-test-report.json').readAsStringSync())
+        as Map<String, dynamic>;
     final files = (doc['files'] as List).cast<Map<String, dynamic>>();
     final zero = files.firstWhere((f) => f['path'] == 'zero.dart',
         orElse: () => <String, dynamic>{});
@@ -86,9 +85,9 @@ void main() {
     final line = mutatedLine(1, 'int a = 1;\n', mutation);
     data.addUndetectedMutation('a.dart', line);
     writeJsonReport(out.path, data, system);
-    final doc =
-        jsonDecode(File('${out.path}/mutation-test-report.json').readAsStringSync())
-            as Map<String, dynamic>;
+    final doc = jsonDecode(
+            File('${out.path}/mutation-test-report.json').readAsStringSync())
+        as Map<String, dynamic>;
     final mutants = (doc['mutants'] as List).cast<Map<String, dynamic>>();
     expect(mutants.length, 1);
     final m = mutants.first;
@@ -103,16 +102,15 @@ void main() {
   test('U11: shard metadata when set, null otherwise', () {
     registerFiles();
     writeJsonReport(out.path, data, system, shard: const Shard(2, 4));
-    final doc =
-        jsonDecode(File('${out.path}/mutation-test-report.json').readAsStringSync())
-            as Map<String, dynamic>;
+    final doc = jsonDecode(
+            File('${out.path}/mutation-test-report.json').readAsStringSync())
+        as Map<String, dynamic>;
     expect((doc['shard'] as Map)['index'], 2);
     expect((doc['shard'] as Map)['total'], 4);
 
     writeJsonReport('${out.path}/second', data, system);
-    final doc2 = jsonDecode(
-        File('${out.path}/second/mutation-test-report.json').readAsStringSync())
-        as Map<String, dynamic>;
+    final doc2 = jsonDecode(File('${out.path}/second/mutation-test-report.json')
+        .readAsStringSync()) as Map<String, dynamic>;
     expect(doc2['shard'], isNull);
   });
 

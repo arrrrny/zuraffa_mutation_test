@@ -15,8 +15,7 @@ void main() {
 
     test('U2: rejects out-of-range and malformed specs', () {
       for (final bad in ['0/4', '3/2', '1/0', 'a/b', '1', '', '-1/4', '2/2x']) {
-        expect(() => Shard.parse(bad),
-            throwsA(isA<MutationError>()),
+        expect(() => Shard.parse(bad), throwsA(isA<MutationError>()),
             reason: '"$bad" must be rejected');
       }
       expect(() => Shard.parse('5/4'), throwsA(isA<MutationError>()));
@@ -24,8 +23,7 @@ void main() {
   });
 
   group('Shard partition', () {
-    test('U3: M=10 over 4 shards gives sizes 3,3,2,2, disjoint, complete',
-        () {
+    test('U3: M=10 over 4 shards gives sizes 3,3,2,2, disjoint, complete', () {
       final sizes = [
         Shard(1, 4).sliceLength(10),
         Shard(2, 4).sliceLength(10),
@@ -51,9 +49,7 @@ void main() {
     });
 
     test('U5: M=3 over 5 shards fills 3, leaves 2 empty', () {
-      final sizes = [
-        for (var i = 1; i <= 5; i++) Shard(i, 5).sliceLength(3)
-      ];
+      final sizes = [for (var i = 1; i <= 5; i++) Shard(i, 5).sliceLength(3)];
       expect(sizes, [1, 1, 1, 0, 0]);
     });
 

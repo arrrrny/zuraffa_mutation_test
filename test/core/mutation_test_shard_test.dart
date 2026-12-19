@@ -35,8 +35,7 @@ MutationTest build({Shard? shard, bool deterministic = false}) {
 
 void main() {
   group('sharded dry runs', () {
-    test('U16/A2: shard 1/2 runs half the plan of the unsharded run',
-        () async {
+    test('U16/A2: shard 1/2 runs half the plan of the unsharded run', () async {
       final full = build();
       await full.runMutationTest();
       final first = build(shard: const Shard(1, 2));

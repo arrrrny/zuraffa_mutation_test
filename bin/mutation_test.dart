@@ -3,6 +3,8 @@
 // See LICENSE for the full text of the license
 
 import 'package:mutation_test/mutation_test.dart';
+import 'package:mutation_test/src/core/errors.dart';
+import 'package:mutation_test/src/core/shard.dart';
 import 'package:args/args.dart';
 import 'dart:io';
 
@@ -21,6 +23,9 @@ void main(List<String> arguments) async {
   final format = 'format';
   final quiet = 'quiet';
   final excludeStrings = 'exclude-strings';
+
+  final shardFlag = 'shard';
+  final deterministic = 'deterministic';
 
   final parser = ArgParser()
     ..addFlag(help,
@@ -78,8 +83,17 @@ void main(List<String> arguments) async {
     ..addOption(format,
         abbr: 'f',
         help: 'Sets the report file format',
-        allowed: ['html', 'md', 'xml', 'junit', 'xunit', 'all', 'none'],
+        allowed: ['html', 'md', 'xml', 'junit', 'xunit', 'json', 'all', 'none'],
         defaultsTo: 'html')
+    ..addOption(shardFlag,
+        help:
+            'Runs only the slice of the mutant plan for shard <index> of <total> (e.g. "2/8") so a mutation run can be split across CI jobs',
+        valueHelp: 'index/total')
+    ..addFlag(deterministic,
+        help:
+            'Renders machine-readable reports with normalized volatile fields (timestamps, hostname, elapsed times) for byte-identical output',
+        negatable: false,
+        defaultsTo: false)
     ..addMultiOption(rules,
         abbr: 'r',
         help: 'Load the rules from the given XML Document',
@@ -114,7 +128,7 @@ void main(List<String> arguments) async {
     exit(0);
   }
 
-  var reportFormatStr = argResults[format];
+  final reportFormatStr = argResults[format] as String;
   var fmt = ReportFormat.NONE;
   if (reportFormatStr == 'html') {
     fmt = ReportFormat.HTML;
@@ -126,36 +140,47 @@ void main(List<String> arguments) async {
     fmt = ReportFormat.JUNIT;
   } else if (reportFormatStr == 'xunit') {
     fmt = ReportFormat.XUNIT;
+  } else if (reportFormatStr == 'json') {
+    fmt = ReportFormat.json;
   } else if (reportFormatStr == 'none') {
     fmt = ReportFormat.NONE;
   } else if (reportFormatStr == 'all') {
     fmt = ReportFormat.ALL;
   } else {
-    print('Unsupported output format: $reportFormatStr');
-    printUsage(parser);
+    stderr.writeln('Unsupported output format: $reportFormatStr');
+    printUsage(parser, 2);
   }
 
-  var ruleDocuments = argResults[rules];
-  var isVerbose = argResults[verbose];
-  var isQuiet = argResults[quiet];
+  final ruleDocuments = argResults[rules] as List<String>;
+  var isVerbose = argResults[verbose] as bool;
+  final isQuiet = argResults[quiet] as bool;
 
   if (isQuiet) {
     isVerbose = false;
   }
 
-  var addBuiltin = (ruleDocuments.isNotEmpty &&
+  Shard? shardSelection;
+  try {
+    shardSelection = Shard.parse(argResults[shardFlag] as String?);
+  } on MutationError catch (e) {
+    handleCommandLineError(parser, e.toString());
+  }
+
+  final addBuiltin = (ruleDocuments.isNotEmpty &&
           argResults.wasParsed(builtin) &&
-          argResults[builtin]) ||
-      (ruleDocuments.isEmpty && argResults[builtin]);
+          (argResults[builtin] as bool)) ||
+      (ruleDocuments.isEmpty && (argResults[builtin] as bool));
   var foundAll = true;
   try {
-    var mutations = MutationTest(
-        argResults.rest, argResults[output], isVerbose, argResults[dry], fmt,
+    var mutations = MutationTest(argResults.rest, argResults[output] as String,
+        isVerbose, argResults[dry] as bool, fmt,
         ruleFiles: ruleDocuments,
         builtinRules: addBuiltin,
         quiet: isQuiet,
-        coverage: argResults[coverage],
-        excludeStrings: argResults[excludeStrings]);
+        coverage: argResults[coverage] as String?,
+        excludeStrings: argResults[excludeStrings] as bool,
+        shard: shardSelection,
+        deterministic: argResults[deterministic] as bool);
 
     ProcessSignal.sigint.watch().listen((signal) {
       print('\nReceived system interrupt!');
