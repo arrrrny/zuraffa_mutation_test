@@ -18,6 +18,19 @@ import 'create_test_data.dart';
 import '../core/mock_system_interactions.dart';
 
 void main() {
+  test('keeps the killing test on detected mutations', () {
+    final reporter = ReportData(true, MockSystemInteractions());
+    reporter.startFileTest('path.dart', 'var x = 0;\n');
+    reporter.addTestReport(
+      'path.dart',
+      MutatedLine(1, 0, 5, 'var x = 0;', 'var x = -0;', Mutation(0, '0')),
+      TestReport(TestResult.Detected, killingTest: 'my test'),
+    );
+    expect(
+        reporter.testedFiles['path.dart']!.detectedMutations.single.killingTest,
+        'my test');
+  });
+
   group('With data', () {
     final reporter = ReportData(true, MockSystemInteractions());
     reporter.addInputFile('test.xml');

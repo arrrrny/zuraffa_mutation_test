@@ -54,6 +54,8 @@ String _xmlInputs() {
     <!-- expected-return: this value is compared to the return value of the command. Must be an integer -->
     <!-- working-directory: Where the program is executed. Defaults to . -->
     <!-- timeout: Timeout in seconds. Must be an integer. If not present, the commands will run until they are finished. -->
+    <!-- fail-fast: true/false. Stops the command on the first failing test. Adds --fail-fast to dart/flutter test commands. -->
+    <!-- reporter: The reporter of the test command, e.g. json. The json events of dart/flutter test commands are parsed while they run. -->
     <command group="compile" expected-return="0" working-directory=".">make -j8</command>
     <command group="test" expected-return="0" working-directory="." timeout="10">ctest -j8</command>
   </commands>
