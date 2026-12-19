@@ -15,7 +15,7 @@ void main() {
       final data = createTestData();
       createReport(data, 'fake_dir', ReportFormat.MARKDOWN);
 
-      var mock = data.system as MockSystemInteractions;
+      final mock = data.system as MockSystemInteractions;
 
       expect(mock.argPaths.length, 1);
       expect(mock.argPaths[0], 'fake_dir/mutation-test-report.md');
@@ -27,7 +27,7 @@ void main() {
       final data = createTestData();
       createReport(data, 'fake_dir', ReportFormat.JUNIT);
 
-      var mock = data.system as MockSystemInteractions;
+      final mock = data.system as MockSystemInteractions;
 
       expect(mock.argPaths.length, 1);
       expect(mock.argPaths[0], 'fake_dir/mutation-test.junit.xml');
@@ -39,7 +39,7 @@ void main() {
       final data = createTestData();
       createReport(data, 'fake_dir', ReportFormat.XUNIT);
 
-      var mock = data.system as MockSystemInteractions;
+      final mock = data.system as MockSystemInteractions;
 
       expect(mock.argPaths.length, 1);
       expect(mock.argPaths[0], 'fake_dir/mutation-test.xunit.xml');
@@ -51,7 +51,7 @@ void main() {
       final data = createTestData();
       createReport(data, 'fake_dir', ReportFormat.XML);
 
-      var mock = data.system as MockSystemInteractions;
+      final mock = data.system as MockSystemInteractions;
 
       expect(mock.argPaths.length, 1);
       expect(mock.argPaths[0], 'fake_dir/mutation-test-report.xml');
@@ -63,7 +63,7 @@ void main() {
       final data = createTestData();
       createReport(data, 'fake_dir', ReportFormat.HTML);
 
-      var mock = data.system as MockSystemInteractions;
+      final mock = data.system as MockSystemInteractions;
 
       expect(mock.argPaths.length, 2);
       expect(mock.argPaths[0], 'fake_dir/mutation-test-report.html');
@@ -77,7 +77,7 @@ void main() {
       final data = createTestData();
       createReport(data, 'fake_dir', ReportFormat.NONE);
 
-      var mock = data.system as MockSystemInteractions;
+      final mock = data.system as MockSystemInteractions;
 
       expect(mock.argPaths.length, 0);
     });
@@ -85,7 +85,7 @@ void main() {
     test('all', () {
       final data = createTestData();
       createReport(data, 'fake_dir', ReportFormat.ALL);
-      var mock = data.system as MockSystemInteractions;
+      final mock = data.system as MockSystemInteractions;
 
       expect(mock.argPaths.length, 6);
       expect(mock.argPaths[0], 'fake_dir/mutation-test-report.xml');

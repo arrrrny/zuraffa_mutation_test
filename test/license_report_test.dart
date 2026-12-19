@@ -8,7 +8,7 @@ import 'package:test/test.dart';
 void main() {
   test('Create license text', () {
     // checks if licenses are created - checking for the full contents does not scale ...
-    var result = createLicenseText();
+    final result = createLicenseText();
     expect(result.isNotEmpty, true);
     // search for bsd license start:
     expect(

@@ -18,8 +18,21 @@ import 'create_test_data.dart';
 import '../core/mock_system_interactions.dart';
 
 void main() {
+  test('keeps the killing test on detected mutations', () {
+    final reporter = ReportData(true, MockSystemInteractions());
+    reporter.startFileTest('path.dart', 'var x = 0;\n');
+    reporter.addTestReport(
+      'path.dart',
+      MutatedLine(1, 0, 5, 'var x = 0;', 'var x = -0;', Mutation(0, '0')),
+      TestReport(TestResult.Detected, killingTest: 'my test'),
+    );
+    expect(
+        reporter.testedFiles['path.dart']!.detectedMutations.single.killingTest,
+        'my test');
+  });
+
   group('With data', () {
-    var reporter = ReportData(true, MockSystemInteractions());
+    final reporter = ReportData(true, MockSystemInteractions());
     reporter.addInputFile('test.xml');
     reporter.startFileTest('path.dart', 'var x = 0;\n\n// mooo\n');
     reporter.addTestReport(
@@ -59,7 +72,7 @@ void main() {
     test('write command line report', () {
       writeCommandLineReport(reporter, reporter.system);
 
-      var mock = reporter.system as MockSystemInteractions;
+      final mock = reporter.system as MockSystemInteractions;
       expect(mock.argLine.length, 7);
       expect(mock.argLine[0], '  --- Results ---');
       expect(mock.argLine[1], 'Test group statistics:');
@@ -144,7 +157,7 @@ void main() {
   });
 
   group('no data', () {
-    var reporter = ReportData(false, MockSystemInteractions());
+    final reporter = ReportData(false, MockSystemInteractions());
     reporter.addInputFile('test.xml');
     test('builtin rules', () {
       expect(reporter.builtinRulesAdded, false);
@@ -156,7 +169,7 @@ void main() {
     test('write command line report', () {
       writeCommandLineReport(reporter, reporter.system);
 
-      var mock = reporter.system as MockSystemInteractions;
+      final mock = reporter.system as MockSystemInteractions;
       expect(mock.argLine.length, 7);
       expect(mock.argLine[0], '  --- Results ---');
       expect(mock.argLine[1], 'Test group statistics:');
@@ -207,7 +220,7 @@ void main() {
       expect(data.foundAll, false);
       writeMarkdownReport('fake_dir', data, data.system);
 
-      var mock = data.system as MockSystemInteractions;
+      final mock = data.system as MockSystemInteractions;
 
       expect(mock.argPaths.length, 1);
       expect(mock.argPaths[0], 'fake_dir/mutation-test-report.md');
@@ -220,7 +233,7 @@ void main() {
       expect(data.foundAll, false);
       writeJUnitReport('fake_dir', data, data.system);
 
-      var mock = data.system as MockSystemInteractions;
+      final mock = data.system as MockSystemInteractions;
 
       expect(mock.argPaths.length, 1);
       expect(mock.argPaths[0], 'fake_dir/mutation-test.junit.xml');
@@ -233,7 +246,7 @@ void main() {
       expect(data.foundAll, false);
       writeXUnitReport('fake_dir', data, data.system);
 
-      var mock = data.system as MockSystemInteractions;
+      final mock = data.system as MockSystemInteractions;
 
       expect(mock.argPaths.length, 1);
       expect(mock.argPaths[0], 'fake_dir/mutation-test.xunit.xml');
@@ -246,7 +259,7 @@ void main() {
       expect(data.foundAll, false);
       writeXMLReport('fake_dir', data, data.system);
 
-      var mock = data.system as MockSystemInteractions;
+      final mock = data.system as MockSystemInteractions;
 
       expect(mock.argPaths.length, 1);
       expect(mock.argPaths[0], 'fake_dir/mutation-test-report.xml');
@@ -259,7 +272,7 @@ void main() {
       expect(data.foundAll, false);
       writeHTMLReport('fake_dir', data, data.system);
 
-      var mock = data.system as MockSystemInteractions;
+      final mock = data.system as MockSystemInteractions;
 
       expect(mock.argPaths.length, 2);
       expect(mock.argPaths[0], 'fake_dir/mutation-test-report.html');
