@@ -66,9 +66,10 @@ class SystemInteractions {
 
   /// Synchronously lists all files in [path] whose names match the [patterns].
   /// If [recurse] is set to true, then the subdirectories will also be included.
+  /// Each file is added at most once and the result is sorted.
   List<String> listDirectoryContents(
       String path, bool recurse, List<RegExp> patterns) {
-    List<String> files = [];
+    final files = <String>{};
     var tree = Directory(path).listSync(recursive: recurse);
     for (var f in tree) {
       if (f is Link || f is Directory) {
@@ -78,13 +79,16 @@ class SystemInteractions {
         for (var pat in patterns) {
           if (pat.hasMatch(f.path)) {
             files.add(f.path);
+            break;
           }
         }
       } else {
         files.add(f.path);
       }
     }
-    return files;
+    final result = files.toList();
+    result.sort();
+    return result;
   }
 
   /// Synchronously reads the entire file in [path]

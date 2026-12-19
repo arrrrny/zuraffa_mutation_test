@@ -18,14 +18,14 @@ class MutationIterator implements Iterator<MutatedCode> {
   int _index = 0;
   bool _initialized = false;
 
-  final MutatedCode _currentMutation = MutatedCode(
+  MutatedCode _current = MutatedCode(
     '',
     MutatedLine(0, 0, 0, '', '', Mutation(0, '')),
   );
   final Iterator<Match> _matches;
 
   @override
-  MutatedCode get current => _currentMutation;
+  MutatedCode get current => _current;
 
   @override
   bool moveNext() {
@@ -43,17 +43,18 @@ class MutationIterator implements Iterator<MutatedCode> {
         }
       }
     }
-    _currentMutation.text =
+    final mutatedText =
         mutation.replacements[_index].replace(text, _matches.current);
 
-    _currentMutation.line = createMutatedLine(
+    final line = createMutatedLine(
       _matches.current.start,
       _matches.current.end,
       text,
-      _currentMutation.text,
+      mutatedText,
       mutation,
     );
-    _currentMutation.line.replacementIndex = _index;
+    line.replacementIndex = _index;
+    _current = MutatedCode(mutatedText, line);
 
     _index += 1;
     return true;

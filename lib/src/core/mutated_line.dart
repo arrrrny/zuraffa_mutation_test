@@ -104,7 +104,7 @@ class MutatedLine {
     if (doIt) {
       return convertToMarkdown(text);
     }
-    return text;
+    return escapeCharsForHtml(text);
   }
 
   @override

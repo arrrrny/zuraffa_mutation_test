@@ -2,8 +2,6 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
-import 'package:mutation_test/src/core/errors.dart';
-
 /// Renders a progress bar as string.
 class ProgressBar {
   ProgressBar(this.maximum,
@@ -34,8 +32,12 @@ class ProgressBar {
     current += count;
   }
 
-  double get progress =>
-      (current.toDouble() / maximum.toDouble()).clamp(0.0, 1.0);
+  double get progress {
+    if (maximum <= 0) {
+      return current >= maximum ? 1.0 : 0.0;
+    }
+    return (current.toDouble() / maximum.toDouble()).clamp(0.0, 1.0);
+  }
 
   @override
   String toString() {
@@ -55,13 +57,14 @@ class ProgressBar {
       textLength += tmp.length;
       suffix += tmp;
     }
-    if (widthIncludesText && textLength >= width) {
-      throw MutationError(
-          'Progress bar is too small! width: $width text width: $textLength');
-    }
     final space = widthIncludesText
         ? width - textLength
         : width - left.length - right.length;
+    if (widthIncludesText && space < 3) {
+      // The terminal is too narrow to render the text and a useful bar:
+      // degrade to the plain text instead of aborting the run.
+      return '$left$suffix'.substring(left.length);
+    }
     var lower = (space * progress).truncate();
     final real = space.toDouble() * progress;
     if (current != maximum) {
