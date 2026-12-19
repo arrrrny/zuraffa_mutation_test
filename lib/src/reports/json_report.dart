@@ -18,10 +18,13 @@ const int _jsonSchemaVersion = 1;
 /// mutation are listed with zero counts. [shard] carries the shard metadata
 /// when the run is sharded.
 void writeJsonReport(String outPath, ReportData data, SystemInteractions system,
-    {List<String> scopedFiles = const [], Shard? shard}) {
+    {List<String> scopedFiles = const [],
+    Shard? shard,
+    bool deterministic = false}) {
   final contents = createJsonReport(data,
-      scopedFiles: scopedFiles, shard: shard);
-  system.createPathsAndWriteFile('$outPath/mutation-test-report.json', contents);
+      scopedFiles: scopedFiles, shard: shard, deterministic: deterministic);
+  system.createPathsAndWriteFile(
+      '$outPath/mutation-test-report.json', contents);
 }
 
 /// Creates the JSON report document for [data].

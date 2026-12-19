@@ -19,7 +19,8 @@ import 'package:mutation_test/src/reports/xunit_report.dart';
 void createReport(ReportData results, String outputPath, ReportFormat format,
     [ProjectLineCoverage? coverage,
     List<String> scopedFiles = const [],
-    Shard? shard]) {
+    Shard? shard,
+    bool deterministic = false]) {
   writeCommandLineReport(results, results.system);
   results.sort();
   switch (format) {
@@ -35,23 +36,27 @@ void createReport(ReportData results, String outputPath, ReportFormat format,
       writeHTMLReport(outputPath, results, results.system, coverage);
       break;
     case ReportFormat.XUNIT:
-      writeXUnitReport(outputPath, results, results.system);
+      writeXUnitReport(outputPath, results, results.system,
+          deterministic: deterministic);
       break;
     case ReportFormat.JUNIT:
-      writeJUnitReport(outputPath, results, results.system);
+      writeJUnitReport(outputPath, results, results.system,
+          deterministic: deterministic);
       break;
     case ReportFormat.json:
       writeJsonReport(outputPath, results, results.system,
-          scopedFiles: scopedFiles, shard: shard);
+          scopedFiles: scopedFiles, shard: shard, deterministic: deterministic);
       break;
     case ReportFormat.ALL:
       writeXMLReport(outputPath, results, results.system);
       writeMarkdownReport(outputPath, results, results.system);
       writeHTMLReport(outputPath, results, results.system, coverage);
-      writeXUnitReport(outputPath, results, results.system);
-      writeJUnitReport(outputPath, results, results.system);
+      writeXUnitReport(outputPath, results, results.system,
+          deterministic: deterministic);
+      writeJUnitReport(outputPath, results, results.system,
+          deterministic: deterministic);
       writeJsonReport(outputPath, results, results.system,
-          scopedFiles: scopedFiles, shard: shard);
+          scopedFiles: scopedFiles, shard: shard, deterministic: deterministic);
       break;
   }
   results.system.writeLine('Output has been written to $outputPath');

@@ -30,8 +30,7 @@ class Shard {
     }
     final parts = spec.split('/');
     if (parts.length != 2) {
-      throw MutationError(
-          '--shard expects "<index>/<total>", got: "$spec"');
+      throw MutationError('--shard expects "<index>/<total>", got: "$spec"');
     }
     final index = int.tryParse(parts[0]);
     final total = int.tryParse(parts[1]);
@@ -40,8 +39,7 @@ class Shard {
           '--shard expects integer "<index>/<total>", got: "$spec"');
     }
     if (total < 1 || index < 1 || index > total) {
-      throw MutationError(
-          '--shard requires 1 <= index <= total, got: "$spec"');
+      throw MutationError('--shard requires 1 <= index <= total, got: "$spec"');
     }
     return Shard(index, total);
   }
@@ -90,8 +88,7 @@ class Shard {
   }
 
   /// The `(start, end)` bounds of this shard's slice of [count] mutants.
-  (int, int) sliceBounds(int count) =>
-      (sliceStart(count), sliceEnd(count));
+  (int, int) sliceBounds(int count) => (sliceStart(count), sliceEnd(count));
 
   @override
   String toString() => '$index/$total';

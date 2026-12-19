@@ -56,6 +56,16 @@ class MutationTest {
 
   late ProjectLineCoverage coverageData;
 
+  /// The slice of the mutant plan this run executes (null = all mutants).
+  final Shard? shard;
+
+  /// When true, reports are rendered with normalized volatile fields.
+  final bool deterministic;
+
+  /// Counts mutations seen across files so far - the basis for the shard
+  /// slice selection.
+  int _globalMutantIndex = 0;
+
   /// Runs the mutation tests using the inputs from [inputs].
   /// Undetected modifications are written to a file in [outputPath] using the
   /// specified [format].
@@ -74,6 +84,11 @@ class MutationTest {
   /// coverage are actually run.
   ///
   /// Writing output to the command line can be suppressed if [quiet] is set.
+  ///
+  /// [shard] selects the slice of the ordered mutant plan this run executes
+  /// (null = run everything). When [deterministic] is set, the reports are
+  /// rendered with normalized volatile fields (timestamps, hostname, elapsed
+  /// times) for byte-identical output.
   MutationTest(
       this.inputs, this.outputPath, this.verbose, this.dry, this.format,
       {this.ruleFiles,
@@ -81,7 +96,9 @@ class MutationTest {
       this.quiet = false,
       PlatformFactory? platform,
       String? coverage,
-      this.excludeStrings = false}) {
+      this.excludeStrings = false,
+      this.shard,
+      this.deterministic = false}) {
     platformFactory = platform ?? PlatformFactory();
     system = platformFactory.createSystemInteractions(
         verbose: verbose, quiet: quiet);
@@ -94,12 +111,16 @@ class MutationTest {
     }
   }
 
-  /// Performs the mutation tests asynchronously.
+  /// Runs the mutation tests asynchronously.
   /// The test run uses the options given during construction.
   ///
   /// During testing, a new process will be spawned for each given command.
   Future<bool> runMutationTest() async {
-    await count();
+    final planTotal = await count();
+    if (shard != null) {
+      // The progress total reflects THIS shard's slice, not the plan.
+      bar.mutationCount = shard!.sliceLength(planTotal);
+    }
     var foundAll = true;
     if (inputs.isNotEmpty) {
       for (final file in inputs) {
@@ -113,7 +134,8 @@ class MutationTest {
           addBuiltin: builtinRules,
           useDefaultConfig: true);
     }
-    createReport(reporter, outputPath, format, coverageData);
+    createReport(reporter, outputPath, format, coverageData,
+        reporter.testedFiles.keys.toList(), shard, deterministic);
     return foundAll;
   }
 
@@ -144,12 +166,21 @@ class MutationTest {
 
       var count = await _countMutations(data);
       data.results.startFileTest(current.path, data.contents);
-      data.bar.startFile(current.path, count);
-      if (count == 0) {
+      var shardCount = count;
+      var shardOffset = 0;
+      if (shard != null) {
+        final (start, end) = shard!.sliceBoundsAt(count, _globalMutantIndex);
+        shardCount = end - start;
+        shardOffset = start;
+        _globalMutantIndex += count;
+      }
+      data.bar.startFile(current.path, shardCount);
+      if (shardCount == 0) {
         continue;
       }
 
-      var failed = await _doMutationTests(data);
+      var failed =
+          await _doMutationTests(data, skip: shardOffset, limit: shardCount);
       data.bar.endFile(failed);
       if (dry) {
         continue;
@@ -280,15 +311,30 @@ class MutationTest {
   /// The unmodified contents of the file are mutated
   /// using all mutation rules in [data] and then the tests are run.
   /// Returns the number of undetected mutations.
+  ///
+  /// [skip] and [limit] select the slice of this file's mutations to run
+  /// (shard support); the default runs all.
   Future<int> _doMutationTests(MutationData data,
       {Future<bool> Function(MutationData data, MutatedCode mutated) functor =
-          _runTest}) async {
+          _runTest,
+      int skip = 0,
+      int? limit}) async {
     var failed = 0;
+    var seen = 0;
+    final end = limit == null ? null : skip + limit;
     for (final mutation in data.configuration.mutations) {
       data.results.system.verboseWriteLine('Pattern: ${mutation.pattern}');
       try {
         for (final m in mutation.allMutations(data.contents,
             data.filename.whitelist, data.configuration.exclusions)) {
+          if (end != null && seen >= end) {
+            return failed;
+          }
+          final inSlice = end == null || seen >= skip;
+          seen += 1;
+          if (!inSlice) {
+            continue;
+          }
           data.results.system.verboseWriteLine('${m.line}');
           if (!_continue) {
             return failed;

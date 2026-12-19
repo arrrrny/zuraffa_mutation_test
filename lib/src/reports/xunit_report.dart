@@ -19,8 +19,9 @@ import 'dart:io' show Platform;
 /// documents.
 /// [system] is used to make the file system interactions testable.
 void writeXUnitReport(
-    String outPath, ReportData data, SystemInteractions system) {
-  final contents = createXUnitReport(data, false);
+    String outPath, ReportData data, SystemInteractions system,
+    {bool deterministic = false}) {
+  final contents = createXUnitReport(data, false, deterministic: deterministic);
   final fileName = createReportFileName(
       defaultReportName(), outPath, 'xunit.xml',
       appendReport: false);
@@ -33,8 +34,9 @@ void writeXUnitReport(
 /// documents.
 /// [system] is used to make the file system interactions testable.
 void writeJUnitReport(
-    String outPath, ReportData data, SystemInteractions system) {
-  final contents = createXUnitReport(data, true);
+    String outPath, ReportData data, SystemInteractions system,
+    {bool deterministic = false}) {
+  final contents = createXUnitReport(data, true, deterministic: deterministic);
   final fileName = createReportFileName(
       defaultReportName(), outPath, 'junit.xml',
       appendReport: false);
