@@ -4,6 +4,7 @@
 
 import 'package:mutation_test/src/core/shard.dart';
 import 'package:mutation_test/src/reports/json_report.dart';
+import 'package:mutation_test/src/reports/report_data.dart';
 import 'package:mutation_test/src/reports/xunit_report.dart';
 import 'package:test/test.dart';
 
@@ -11,14 +12,38 @@ import 'create_test_data.dart';
 
 void main() {
   group('deterministic mode', () {
-    test('U12: xunit/junit carry fixed epoch timestamp and localhost', () {
-      final reporter = createTestData();
-      final result = createXUnitReport(reporter, false, deterministic: true);
+    test(
+        'U12: xunit/junit carry fixed epoch timestamp, localhost and zero times',
+        () {
+      ReportData withElapsed() {
+        final reporter = createTestData();
+        final results = reporter.testedFiles['path.dart']!;
+        results.detectedMutations.first.elapsed =
+            const Duration(milliseconds: 7);
+        results.undetectedMutations.first.elapsed =
+            const Duration(milliseconds: 11);
+        results.timeoutMutations.first.elapsed =
+            const Duration(milliseconds: 13);
+        return reporter;
+      }
+
+      final result =
+          createXUnitReport(withElapsed(), false, deterministic: true);
       expect(result, contains('timestamp="1970-01-01T00:00:00"'));
       expect(result, contains('hostname="localhost"'));
-      final junit = createXUnitReport(reporter, true, deterministic: true);
+      expect(result, isNot(contains('time="0.007"')));
+      expect(result, isNot(contains('time="0.031"')));
+      expect(result, contains('time="0.0"'));
+      expect(
+          createXUnitReport(withElapsed(), false, deterministic: true), result);
+      final junit = createXUnitReport(withElapsed(), true, deterministic: true);
       expect(junit, contains('timestamp="1970-01-01T00:00:00"'));
       expect(junit, contains('hostname="localhost"'));
+      expect(junit, isNot(contains('time="0.007"')));
+      expect(junit, isNot(contains('time="0.031"')));
+      expect(junit, contains('time="0.0"'));
+      expect(
+          createXUnitReport(withElapsed(), true, deterministic: true), junit);
     });
 
     test('U13: non-deterministic xunit keeps live timestamp/hostname', () {
@@ -43,10 +68,15 @@ void main() {
 
     test('U11b: JSON carries shard metadata when a shard is set', () {
       final reporter = createTestData();
-      final result = createJsonReport(reporter, shard: const Shard(1, 4));
+      final result =
+          createJsonReport(reporter, shard: const Shard(1, 4), planTotal: 9);
       expect(result, contains('"shard"'));
       expect(result, contains('"index": 1'));
       expect(result, contains('"total": 4'));
+      expect(result, contains('"totalInScope": 9'));
+      final withoutPlanTotal =
+          createJsonReport(reporter, shard: const Shard(1, 4));
+      expect(withoutPlanTotal, contains('"totalInScope": 3'));
     });
   });
 }

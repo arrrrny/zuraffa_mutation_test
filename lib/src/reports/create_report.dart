@@ -14,13 +14,13 @@ import 'package:mutation_test/src/reports/xunit_report.dart';
 /// If the [coverage] is provided, then html reports will show the instrumented and
 /// executed lines in the report.
 ///
-/// [scopedFiles] lists every file in mutation scope (used by the JSON report
-/// to list 0-mutant files). [shard] carries the shard metadata of this run.
+/// [shard] carries the shard metadata of this run; [planTotal] is the number
+/// of mutants in the whole plan (the JSON report's `totalInScope`).
 void createReport(ReportData results, String outputPath, ReportFormat format,
     [ProjectLineCoverage? coverage,
-    List<String> scopedFiles = const [],
     Shard? shard,
-    bool deterministic = false]) {
+    bool deterministic = false,
+    int? planTotal]) {
   writeCommandLineReport(results, results.system);
   results.sort();
   switch (format) {
@@ -43,9 +43,9 @@ void createReport(ReportData results, String outputPath, ReportFormat format,
       writeJUnitReport(outputPath, results, results.system,
           deterministic: deterministic);
       break;
-    case ReportFormat.json:
+    case ReportFormat.JSON:
       writeJsonReport(outputPath, results, results.system,
-          scopedFiles: scopedFiles, shard: shard, deterministic: deterministic);
+          shard: shard, deterministic: deterministic, planTotal: planTotal);
       break;
     case ReportFormat.ALL:
       writeXMLReport(outputPath, results, results.system);
@@ -56,7 +56,7 @@ void createReport(ReportData results, String outputPath, ReportFormat format,
       writeJUnitReport(outputPath, results, results.system,
           deterministic: deterministic);
       writeJsonReport(outputPath, results, results.system,
-          scopedFiles: scopedFiles, shard: shard, deterministic: deterministic);
+          shard: shard, deterministic: deterministic, planTotal: planTotal);
       break;
   }
   results.system.writeLine('Output has been written to $outputPath');

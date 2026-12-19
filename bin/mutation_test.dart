@@ -141,7 +141,7 @@ void main(List<String> arguments) async {
   } else if (reportFormatStr == 'xunit') {
     fmt = ReportFormat.XUNIT;
   } else if (reportFormatStr == 'json') {
-    fmt = ReportFormat.json;
+    fmt = ReportFormat.JSON;
   } else if (reportFormatStr == 'none') {
     fmt = ReportFormat.NONE;
   } else if (reportFormatStr == 'all') {

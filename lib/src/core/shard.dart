@@ -74,16 +74,15 @@ class Shard {
   /// The `(start, end)` bounds of this shard's slice of the WHOLE plan,
   /// restricted to the [count] mutants starting at global [offset].
   ///
-  /// The global plan indexes are `[offset, offset+count)`; the shard's
-  /// slice of the global plan is `[sliceStart(plan), sliceEnd(plan))`
-  /// where `plan = offset + count`. Returns bounds relative to this
-  /// file's local mutation list.
-  (int, int) sliceBoundsAt(int count, int offset) {
-    final plan = offset + count;
-    final globalStart = sliceStart(plan);
-    final globalEnd = sliceEnd(plan);
-    final localStart = globalStart.clamp(offset, plan) - offset;
-    final localEnd = globalEnd.clamp(offset, plan) - offset;
+  /// The global plan indexes are `[offset, offset+count)` inside a plan of
+  /// [planTotal] mutants; the shard's slice of that plan is
+  /// `[sliceStart(planTotal), sliceEnd(planTotal))`. Returns bounds relative
+  /// to this file's local mutation list.
+  (int, int) sliceBoundsAt(int count, int offset, int planTotal) {
+    final globalStart = sliceStart(planTotal);
+    final globalEnd = sliceEnd(planTotal);
+    final localStart = globalStart.clamp(offset, offset + count) - offset;
+    final localEnd = globalEnd.clamp(offset, offset + count) - offset;
     return (localStart, localEnd);
   }
 

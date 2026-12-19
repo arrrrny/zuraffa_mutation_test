@@ -114,7 +114,26 @@ void main() {
     expect(doc2['shard'], isNull);
   });
 
-  test('format enum contains json', () {
-    expect(ReportFormat.values.contains(ReportFormat.json), isTrue);
+  test('U10b: mutant ids follow discovery order, not status buckets', () {
+    registerFiles();
+    final mutation = Mutation(0, RegExp('1'));
+    // Discovered first (earlier line) but ends up in the second status bucket;
+    // discovered second but ends up detected.
+    data.addUndetectedMutation(
+        'a.dart', mutatedLine(1, 'int a = 1;\n', mutation));
+    data.addDetectedMutation(
+        'a.dart', mutatedLine(2, 'int a = 1;\n', mutation));
+    writeJsonReport(out.path, data, system);
+    final doc = jsonDecode(
+            File('${out.path}/mutation-test-report.json').readAsStringSync())
+        as Map<String, dynamic>;
+    final mutants = (doc['mutants'] as List).cast<Map<String, dynamic>>();
+    expect(mutants.map((m) => m['line']), [1, 2]);
+    expect(mutants.map((m) => m['id']), [0, 1]);
+    expect(mutants.map((m) => m['status']), ['undetected', 'detected']);
+  });
+
+  test('format enum contains JSON', () {
+    expect(ReportFormat.values.contains(ReportFormat.JSON), isTrue);
   });
 }

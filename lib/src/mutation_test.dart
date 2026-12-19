@@ -124,18 +124,18 @@ class MutationTest {
     var foundAll = true;
     if (inputs.isNotEmpty) {
       for (final file in inputs) {
-        var result = await _runMutationTest(file, dry,
+        var result = await _runMutationTest(file, dry, planTotal,
             ruleFiles: ruleFiles, addBuiltin: builtinRules);
         foundAll = result && foundAll;
       }
     } else {
-      foundAll = await _runMutationTest('', dry,
+      foundAll = await _runMutationTest('', dry, planTotal,
           ruleFiles: ruleFiles,
           addBuiltin: builtinRules,
           useDefaultConfig: true);
     }
-    createReport(reporter, outputPath, format, coverageData,
-        reporter.testedFiles.keys.toList(), shard, deterministic);
+    createReport(reporter, outputPath, format, coverageData, shard,
+        deterministic, planTotal);
     return foundAll;
   }
 
@@ -148,7 +148,7 @@ class MutationTest {
   /// You can perform a [dry] run that wil not run any tests or perform any modifications,
   /// but will list all found mutations per file.
   /// Returns true if all modifications were detected by the test commands.
-  Future<bool> _runMutationTest(String inputFile, bool dry,
+  Future<bool> _runMutationTest(String inputFile, bool dry, int planTotal,
       {List<String>? ruleFiles,
       bool addBuiltin = true,
       bool useDefaultConfig = false}) async {
@@ -170,7 +170,7 @@ class MutationTest {
       var shardOffset = 0;
       if (shard != null) {
         final (start, end) =
-            shard!.sliceBoundsAt(count, _globalMutantIndex);
+            shard!.sliceBoundsAt(count, _globalMutantIndex, planTotal);
         shardCount = end - start;
         shardOffset = start;
         _globalMutantIndex += count;

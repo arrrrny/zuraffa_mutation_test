@@ -58,5 +58,13 @@ void main() {
       expect(start, 0);
       expect(end, 7);
     });
+
+    test('U6b: sliceBoundsAt restricts the shard slice to one file', () {
+      // Plan of 10 across two files: A holds mutants 0..5, B holds 6..9.
+      expect(Shard(1, 2).sliceBoundsAt(6, 0, 10), (0, 5));
+      expect(Shard(2, 2).sliceBoundsAt(6, 0, 10), (5, 6));
+      expect(Shard(1, 2).sliceBoundsAt(4, 6, 10), (0, 0));
+      expect(Shard(2, 2).sliceBoundsAt(4, 6, 10), (0, 4));
+    });
   });
 }

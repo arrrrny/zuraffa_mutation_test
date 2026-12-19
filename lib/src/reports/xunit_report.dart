@@ -56,9 +56,9 @@ void writeJUnitReport(
 /// If [conformToJUnit] is set to true, the produced output will match
 /// the first schema, otherwise the second one.
 ///
-/// When [deterministic] is true, volatile fields (timestamp, hostname) are
-/// normalized to fixed values so identical inputs produce byte-identical
-/// output.
+/// When [deterministic] is true, volatile fields (timestamp, hostname and the
+/// elapsed times of the suite and of each test case) are normalized to fixed
+/// values so identical inputs produce byte-identical output.
 ///
 /// Layout:
 /// Each mutation rule is converted to a test suite.
@@ -76,13 +76,17 @@ String createXUnitReport(ReportData reporter, bool conformToJUnit,
             deterministic: deterministic);
         filtered.forEach((file, results) {
           _addTestCases(
-              builder, file, results.detectedMutations, TestResult.Detected);
-          _addTestCases(builder, file, results.undetectedMutations,
-              TestResult.Undetected);
+              builder, file, results.detectedMutations, TestResult.Detected,
+              deterministic: deterministic);
           _addTestCases(
-              builder, file, results.timeoutMutations, TestResult.Timeout);
+              builder, file, results.undetectedMutations, TestResult.Undetected,
+              deterministic: deterministic);
           _addTestCases(
-              builder, file, results.notCoveredByTests, TestResult.NotCovered);
+              builder, file, results.timeoutMutations, TestResult.Timeout,
+              deterministic: deterministic);
+          _addTestCases(
+              builder, file, results.notCoveredByTests, TestResult.NotCovered,
+              deterministic: deterministic);
         });
         if (conformToJUnit) {
           builder.element('system-out');
@@ -121,7 +125,7 @@ void _addAttributesToTestSuite(Map<String, FileMutationResults> filtered,
   builder.attribute('tests', tests);
   builder.attribute('failures', failures);
   builder.attribute('errors', errors);
-  builder.attribute('time', total.inMilliseconds * 0.001);
+  builder.attribute('time', deterministic ? 0.0 : total.inMilliseconds * 0.001);
   builder.attribute('timestamp', now);
   final hostname = deterministic ? 'localhost' : Platform.localHostname;
   builder.attribute('hostname', hostname);
@@ -141,13 +145,15 @@ void _addAttributesToTestSuite(Map<String, FileMutationResults> filtered,
 }
 
 void _addTestCases(xml.XmlBuilder builder, String file, List<MutatedLine> lines,
-    TestResult type) {
+    TestResult type,
+    {bool deterministic = false}) {
   for (final line in lines) {
     builder.element('testcase', nest: () {
       builder.attribute('name',
           'Line${line.line}_${line.mutation.xUnitId}_${line.replacementIndex}');
       builder.attribute('classname', file);
-      final elapsedSeconds = line.elapsed.inMilliseconds * 0.001;
+      final elapsedSeconds =
+          deterministic ? 0.0 : line.elapsed.inMilliseconds * 0.001;
       builder.attribute('time', elapsedSeconds);
       if (type == TestResult.Timeout) {
         builder.element('error', nest: () {
