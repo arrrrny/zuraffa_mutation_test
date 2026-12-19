@@ -360,7 +360,24 @@ class Configuration {
             'The fail-fast attribute of a <command> must be "true" or "false", got "$failFast"!');
       }
     }
-    cmd.reporter = element.getAttribute('reporter');
+    final reporter = element.getAttribute('reporter');
+    if (reporter != null) {
+      final trimmed = reporter.trim();
+      if (trimmed.isEmpty) {
+        throw MutationError(
+            'The reporter attribute of a <command> must not be empty!');
+      }
+      cmd.reporter = trimmed;
+    }
+    final retry = element.getAttribute('retry');
+    if (retry != null) {
+      final parsed = int.tryParse(retry);
+      if (parsed == null || parsed < 0) {
+        throw MutationError(
+            'The retry attribute of a <command> must be a non negative integer, got "$retry"!');
+      }
+      cmd.retry = parsed;
+    }
     cmd.directory = element.getAttribute('working-directory');
     commands.add(cmd);
   }

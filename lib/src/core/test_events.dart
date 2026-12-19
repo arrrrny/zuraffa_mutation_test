@@ -12,6 +12,17 @@ import 'dart:convert';
 /// reports the first observed test failure or load error. The caller is
 /// expected to kill the test process as soon as [failed] becomes true.
 class TestEventMonitor {
+  /// Creates a monitor.
+  ///
+  /// [retry] is the number of retries the test runner performs for a failed
+  /// test. While retries are possible, attempt level failures are ignored:
+  /// the runner reports the final result of a test only after the last
+  /// attempt.
+  TestEventMonitor({this.retry = 0});
+
+  /// The number of retries the test runner performs for a failed test.
+  final int retry;
+
   final StringBuffer _pending = StringBuffer();
   final Map<int, String> _testNames = {};
 
@@ -93,7 +104,12 @@ class TestEventMonitor {
         }
         break;
       case 'error':
-        _recordFailure(_asInt(decoded['testID']));
+        // A failed attempt is reported as an error event even when the test
+        // will be retried. With retries configured, defer to the final
+        // testDone and done events instead.
+        if (retry == 0) {
+          _recordFailure(_asInt(decoded['testID']));
+        }
         break;
       case 'done':
         if (decoded['success'] == false) {

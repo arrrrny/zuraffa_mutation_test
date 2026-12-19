@@ -53,6 +53,38 @@ void main() {
       expect(monitor.killingTest, 'broken');
     });
 
+    test('ignores attempt level failures while retries are possible', () {
+      final monitor = TestEventMonitor(retry: 1);
+      monitor
+          .feedChunk('{"type":"testStart","test":{"id":3,"name":"flaky"}}\n');
+      expect(
+          monitor.feedChunk(
+              '{"type":"error","testID":3,"error":"first attempt"}\n'),
+          false);
+      expect(monitor.failed, false);
+      expect(monitor.killingTest, isNull);
+      expect(
+          monitor
+              .feedChunk('{"type":"testDone","testID":3,"result":"success"}\n'),
+          false);
+      expect(monitor.failed, false);
+    });
+
+    test('detects a final testDone failure with retries', () {
+      final monitor = TestEventMonitor(retry: 1);
+      monitor
+          .feedChunk('{"type":"testStart","test":{"id":4,"name":"broken"}}\n');
+      expect(
+          monitor.feedChunk(
+              '{"type":"error","testID":4,"error":"first attempt"}\n'),
+          false);
+      expect(
+          monitor
+              .feedChunk('{"type":"testDone","testID":4,"result":"failure"}\n'),
+          true);
+      expect(monitor.killingTest, 'broken');
+    });
+
     test('ignores non json noise lines', () {
       final monitor = TestEventMonitor();
       expect(monitor.feedChunk('a plain log line\n'), false);

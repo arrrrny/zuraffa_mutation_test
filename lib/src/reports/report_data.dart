@@ -116,6 +116,7 @@ class ReportData {
           _groupStatistics.update(test.command!.group, (v) => v + 1,
               ifAbsent: () => 1);
         }
+        mutation.killingTest = test.killingTest;
         _totalFound += 1;
         addDetectedMutation(file, mutation);
         break;

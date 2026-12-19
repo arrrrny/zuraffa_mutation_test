@@ -49,8 +49,25 @@ void main() {
     test('honors an explicit no-fail-fast flag', () {
       final cmd = Command(
           'dart test --no-fail-fast', 'dart', ['test', '--no-fail-fast']);
+      expect(cmd.resolvesJsonMonitor(true), false);
+      expect(cmd.resolvedArguments(true), ['test', '--no-fail-fast']);
+    });
+
+    test('no-fail-fast disables the monitor of an explicit json reporter', () {
+      final cmd = Command('dart test --no-fail-fast -r json', 'dart',
+          ['test', '--no-fail-fast', '-r', 'json']);
+      expect(cmd.resolvesJsonMonitor(true), false);
       expect(cmd.resolvedArguments(true),
-          ['test', '--no-fail-fast', '--reporter', 'json']);
+          ['test', '--no-fail-fast', '-r', 'json']);
+    });
+
+    test('retry is resolved from the attribute and no-retry', () {
+      final cmd = Command('dart test', 'dart', ['test'])..retry = 2;
+      expect(cmd.resolvesRetry, 2);
+      final noRetry =
+          Command('dart test --no-retry', 'dart', ['test', '--no-retry'])
+            ..retry = 2;
+      expect(noRetry.resolvesRetry, 0);
     });
 
     test('a per command fail-fast attribute overrides the global setting', () {

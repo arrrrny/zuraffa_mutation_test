@@ -19,8 +19,18 @@ class Command {
   /// The reporter the test program is started with, e.g. "json".
   ///
   /// If null, the reporter is detected from the [arguments] or chosen
-  /// automatically for dart and flutter test commands.
+  /// automatically for dart and flutter test commands. A non json reporter
+  /// disables the event monitor of the early termination, even when
+  /// fail fast is enabled.
   String? reporter;
+
+  /// The number of retries the test runner performs for a failed test.
+  ///
+  /// Mirrors the retry setting of the test runner (e.g. the retry option in
+  /// dart_test.yaml). While retries are possible, the early termination
+  /// ignores attempt level failures: a test reports its final result only
+  /// after the last attempt.
+  int retry = 0;
 
   final String original;
   final String command;
@@ -58,8 +68,14 @@ class Command {
   /// The effective fail fast setting, [global] is the command line default.
   bool resolvesFailFast(bool global) => failFast ?? global;
 
+  /// The effective retry count, honoring an explicit `--no-retry`.
+  int get resolvesRetry => arguments.contains('--no-retry') ? 0 : retry;
+
   /// Whether the json event monitor should watch this command.
   bool resolvesJsonMonitor(bool global) {
+    if (arguments.contains('--no-fail-fast')) {
+      return false;
+    }
     if (reporter != null) {
       return reporter == 'json';
     }

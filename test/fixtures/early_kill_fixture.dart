@@ -21,6 +21,14 @@ Future<void> main(List<String> args) async {
       stdout.writeln('{"type":"testDone","testID":1,"result":"success"}');
       stdout.writeln('{"type":"done","success":true}');
       exit(0);
+    case 'retry-pass':
+      stdout
+          .writeln('{"type":"testStart","test":{"id":8,"name":"flaky test"}}');
+      stdout.writeln(
+          '{"type":"error","testID":8,"isFailure":true,"error":"first attempt"}');
+      stdout.writeln('{"type":"testDone","testID":8,"result":"success"}');
+      stdout.writeln('{"type":"done","success":true}');
+      exit(0);
     case 'fail':
       stdout.writeln('some log line');
       stdout.writeln(

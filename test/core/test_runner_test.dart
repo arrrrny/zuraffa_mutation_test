@@ -108,6 +108,29 @@ void main() async {
       expect(alive, false);
     });
 
+    test('a retried test is not killed on an attempt failure', () async {
+      final mock = MockSystemInteractions();
+      final config = Configuration(mock, false);
+      config.commands.add(_fixtureCommand(['retry-pass'])
+        ..reporter = 'json'
+        ..retry = 1
+        ..timeout = const Duration(seconds: 20));
+      final report = await TestRunner().run(config, mock);
+      expect(report.result, TestResult.Undetected);
+      expect(report.killingTest, isNull);
+    });
+
+    test('an attempt failure without retries is killed', () async {
+      final mock = MockSystemInteractions();
+      final config = Configuration(mock, false);
+      config.commands.add(_fixtureCommand(['retry-pass'])
+        ..reporter = 'json'
+        ..timeout = const Duration(seconds: 20));
+      final report = await TestRunner().run(config, mock);
+      expect(report.result, TestResult.Detected);
+      expect(report.killingTest, 'flaky test');
+    });
+
     test('a passing json suite is undetected', () async {
       final mock = MockSystemInteractions();
       final config = Configuration(mock, false);

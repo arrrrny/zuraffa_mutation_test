@@ -164,6 +164,11 @@ void _addTestCases(xml.XmlBuilder builder, String file, List<MutatedLine> lines,
               '\nFile: $file\nLine: ${line.line}\nOriginal line: ${line.original}\nMutation: ${line.mutated}\n');
         });
       }
+      if (type == TestResult.Detected && line.killingTest != null) {
+        builder.element('system-out', nest: () {
+          builder.text('Killed by test: ${line.killingTest}');
+        });
+      }
     });
   }
 }

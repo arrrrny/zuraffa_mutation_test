@@ -30,7 +30,9 @@ class TestRunner {
           ? cmd.resolvedArguments(config.failFastTests)
           : cmd.arguments;
       final report = await _start(cmd, system, arguments,
-          monitorJson: monitorJson, outputOnFailure: outputOnFailure);
+          monitorJson: monitorJson,
+          retry: cmd.resolvesRetry,
+          outputOnFailure: outputOnFailure);
       if (report.result != TestResult.Undetected) {
         return report;
       }
@@ -44,10 +46,14 @@ class TestRunner {
   /// in [cmd], so the caller can add flags without modifying the
   /// configuration. When [monitorJson] is true, stdout is parsed for dart test
   /// protocol events and the whole process tree is killed on the first test
-  /// failure or load error.
+  /// failure or load error. [retry] is the number of retries the test runner
+  /// performs for a failed test; while retries are possible only final
+  /// failures are acted on.
   Future<TestReport> _start(
       Command cmd, SystemInteractions system, List<String> arguments,
-      {bool monitorJson = false, bool outputOnFailure = false}) async {
+      {bool monitorJson = false,
+      int retry = 0,
+      bool outputOnFailure = false}) async {
     var timeout = false;
     final stopwatch = Stopwatch();
     stopwatch.start();
@@ -57,7 +63,7 @@ class TestRunner {
     _started = true;
     var stdout = '';
     var stderr = '';
-    final monitor = monitorJson ? TestEventMonitor() : null;
+    final monitor = monitorJson ? TestEventMonitor(retry: retry) : null;
     var earlyKilled = false;
     String? killingTest;
 
