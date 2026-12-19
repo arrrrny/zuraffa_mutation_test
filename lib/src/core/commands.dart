@@ -14,7 +14,8 @@ class Command {
   final String command;
   final List<String> arguments;
 
-  Command(this.original, this.command, this.arguments);
+  Command(this.original, this.command, List<String> arguments)
+      : arguments = List.unmodifiable(arguments);
 
   @override
   String toString() {
