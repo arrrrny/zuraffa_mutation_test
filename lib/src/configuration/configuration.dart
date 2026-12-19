@@ -323,22 +323,28 @@ class Configuration {
   /// Parses a &lt;command&gt; token from [element] and adds it to the internal structure.
   void _addCommand(xml.XmlElement element) {
     final original = element.innerText;
-    var text = original.split(' ');
-    if (text.isEmpty) {
+    final tokens = _splitCommandLine(original);
+    if (tokens.isEmpty) {
       throw MutationError('Received empty text for a <command>');
     }
-    final process = text[0].trim();
-    final args = <String>[];
-    args.addAll(text);
-    args.removeAt(0);
+    final process = tokens[0];
+    final args = tokens.sublist(1);
     final cmd = Command(original, process, args);
     final group = element.getAttribute('group');
     if (group != null) {
       cmd.group = group;
     }
     final expected = element.getAttribute('expected');
-    if (expected != null) {
-      cmd.expectedReturnValue = int.parse(expected);
+    final expectedReturn = element.getAttribute('expected-return');
+    if (expected != null &&
+        expectedReturn != null &&
+        expected != expectedReturn) {
+      throw MutationError(
+          'Conflicting return values in <command>: expected="$expected" and expected-return="$expectedReturn"!');
+    }
+    final parsedExpected = expectedReturn ?? expected;
+    if (parsedExpected != null) {
+      cmd.expectedReturnValue = int.parse(parsedExpected);
     }
     final timeout = element.getAttribute('timeout');
     if (timeout != null) {
@@ -387,4 +393,62 @@ class Configuration {
     }
     mutations.add(mutation);
   }
+}
+
+/// Splits the text of a &lt;command&gt; element into process and arguments.
+///
+/// Single quotes, double quotes and backslash escapes keep whitespace inside
+/// one token; all other whitespace separates tokens and collapses.
+List<String> _splitCommandLine(String input) {
+  final tokens = <String>[];
+  final current = StringBuffer();
+  var inSingleQuotes = false;
+  var inDoubleQuotes = false;
+  var hasToken = false;
+  for (var i = 0; i < input.length; i++) {
+    final char = input[i];
+    if (inSingleQuotes) {
+      if (char == "'") {
+        inSingleQuotes = false;
+      } else {
+        current.write(char);
+      }
+      continue;
+    }
+    if (inDoubleQuotes) {
+      if (char == '"') {
+        inDoubleQuotes = false;
+      } else if (char == '\\' && i + 1 < input.length) {
+        i++;
+        current.write(input[i]);
+      } else {
+        current.write(char);
+      }
+      continue;
+    }
+    if (char == '\\' && i + 1 < input.length) {
+      i++;
+      current.write(input[i]);
+      hasToken = true;
+    } else if (char == "'") {
+      inSingleQuotes = true;
+      hasToken = true;
+    } else if (char == '"') {
+      inDoubleQuotes = true;
+      hasToken = true;
+    } else if (char.trim().isEmpty) {
+      if (hasToken) {
+        tokens.add(current.toString());
+        current.clear();
+        hasToken = false;
+      }
+    } else {
+      current.write(char);
+      hasToken = true;
+    }
+  }
+  if (hasToken) {
+    tokens.add(current.toString());
+  }
+  return tokens;
 }
