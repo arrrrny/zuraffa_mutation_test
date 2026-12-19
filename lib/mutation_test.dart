@@ -13,6 +13,7 @@ library;
 // See LICENSE for the full text of the license
 
 export 'package:mutation_test/src/mutation_test.dart';
+export 'package:mutation_test/src/core/concurrency.dart';
 export 'package:mutation_test/src/reports/report_formats.dart';
 export 'package:mutation_test/src/configuration/builtin_rules.dart';
 export 'package:mutation_test/src/version.dart';

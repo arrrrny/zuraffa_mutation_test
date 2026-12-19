@@ -9,6 +9,12 @@ import 'dart:convert';
 
 /// Runs the tests for mutations and stores the results.
 class TestRunner {
+  /// Optional mapper for the working directory of every command.
+  ///
+  /// Parallel workers set this so that each command runs inside their
+  /// isolated workspace instead of the primary working tree.
+  String? Function(String? directory)? mapWorkingDirectory;
+
   /// Runs all test commands from [config] in document order.
   ///
   /// The method will report aggregate of the result in and some other data.
@@ -30,8 +36,11 @@ class TestRunner {
     var timeout = false;
     final stopwatch = Stopwatch();
     stopwatch.start();
+    final workingDirectory = mapWorkingDirectory != null
+        ? mapWorkingDirectory!(cmd.directory)
+        : cmd.directory;
     var future = await Process.start(cmd.command, cmd.arguments,
-        workingDirectory: cmd.directory, runInShell: Platform.isWindows);
+        workingDirectory: workingDirectory, runInShell: Platform.isWindows);
     _pid = future.pid;
     _started = true;
     var stdout = '';

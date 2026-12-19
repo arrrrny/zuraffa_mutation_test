@@ -2,6 +2,8 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
+import 'dart:io';
+
 import 'package:mutation_test/src/core/core.dart';
 import 'package:mutation_test/src/reports/create_report.dart';
 import 'package:mutation_test/src/reports/report_data.dart';
@@ -56,6 +58,22 @@ class MutationTest {
 
   late ProjectLineCoverage coverageData;
 
+  /// The number of mutants that are executed in parallel.
+  int concurrency;
+
+  /// If true, mutations run in an isolated workspace even with one worker.
+  bool sandbox;
+
+  /// The root directory of the project. Worker sandboxes are derived from it.
+  String projectRoot;
+
+  /// Base directory for the worker sandboxes. A temporary directory is
+  /// created (and removed) per run when this is null.
+  String? sandboxBasePath;
+
+  /// Whether a worker workspace may be created with a copy-on-write clone.
+  bool useCopyOnWrite;
+
   /// Runs the mutation tests using the inputs from [inputs].
   /// Undetected modifications are written to a file in [outputPath] using the
   /// specified [format].
@@ -81,7 +99,16 @@ class MutationTest {
       this.quiet = false,
       PlatformFactory? platform,
       String? coverage,
-      this.excludeStrings = false}) {
+      this.excludeStrings = false,
+      this.concurrency = 1,
+      this.sandbox = false,
+      String? projectRoot,
+      this.sandboxBasePath,
+      this.useCopyOnWrite = true})
+      : projectRoot = projectRoot ?? Directory.current.path {
+    if (concurrency < 1) {
+      throw ArgumentError.value(concurrency, 'concurrency', 'must be >= 1');
+    }
     platformFactory = platform ?? PlatformFactory();
     system = platformFactory.createSystemInteractions(
         verbose: verbose, quiet: quiet);
@@ -137,31 +164,57 @@ class MutationTest {
 
     await checkTests(data.configuration, data.test);
 
-    for (final current in data.configuration.files) {
-      final source = system.readFile(current.path);
-      data.filename = current;
-      data.contents = source;
+    final pooled = _runsInSandbox(data) ? _createWorkerPool(data) : null;
+    try {
+      for (final current in data.configuration.files) {
+        final source = system.readFile(current.path);
+        data.filename = current;
+        data.contents = source;
 
-      var count = await _countMutations(data);
-      data.results.startFileTest(current.path, data.contents);
-      data.bar.startFile(current.path, count);
-      if (count == 0) {
-        continue;
-      }
+        var count = await _countMutations(data);
+        data.results.startFileTest(current.path, data.contents);
+        data.bar.startFile(current.path, count);
+        if (count == 0) {
+          continue;
+        }
 
-      var failed = await _doMutationTests(data);
-      data.bar.endFile(failed);
-      if (dry) {
-        continue;
-      }
+        var failed = await _doMutationTests(data, pool: pooled);
+        data.bar.endFile(failed);
+        if (dry) {
+          continue;
+        }
 
-      // restore original
-      system.writeFile(current.path, source);
-      if (!_continue) {
-        break;
+        if (pooled == null) {
+          // restore original - the primary tree was mutated in place
+          system.writeFile(current.path, source);
+        }
+        if (!_continue) {
+          break;
+        }
       }
+    } finally {
+      pooled?.dispose();
     }
     return data.results.success;
+  }
+
+  /// Whether mutations for [data] run inside worker sandboxes.
+  bool _runsInSandbox(MutationData data) =>
+      !data.configuration.dry && (concurrency > 1 || sandbox);
+
+  _WorkerPool _createWorkerPool(MutationData data) {
+    final ownsBase = sandboxBasePath == null;
+    final base = sandboxBasePath ??
+        Directory.systemTemp.createTempSync('mutation_test_').path;
+    return _WorkerPool(
+      projectRoot: projectRoot,
+      sandboxBase: base,
+      ownsBase: ownsBase,
+      targetFiles: [for (final file in data.configuration.files) file.path],
+      useCopyOnWrite: useCopyOnWrite,
+      platformFactory: platformFactory,
+      activeRunners: _activeTestRunners,
+    );
   }
 
   /// Counts all mutations done by all input files
@@ -215,7 +268,7 @@ class MutationTest {
     final configuration = Configuration(system, dry);
     final tests = platformFactory.createTestRunner();
     reporter.addInputFile(inputFile);
-    _testRunner = tests;
+    _activeTestRunners.add(tests);
     if (ruleFiles != null && ruleFiles.isNotEmpty) {
       for (final rf in ruleFiles) {
         configuration.addRulesFromFile(rf);
@@ -270,7 +323,7 @@ class MutationTest {
   Future<int> _countMutations(MutationData data) async {
     system
         .verboseWriteLine('Counting mutations in file "${data.filename.path}"');
-    return _doMutationTests(data,
+    return _doMutationTests(data, allowParallel: false,
         functor: (MutationData data, MutatedCode mutated) async {
       return true;
     });
@@ -282,7 +335,12 @@ class MutationTest {
   /// Returns the number of undetected mutations.
   Future<int> _doMutationTests(MutationData data,
       {Future<bool> Function(MutationData data, MutatedCode mutated) functor =
-          _runTest}) async {
+          _runTest,
+      bool allowParallel = true,
+      _WorkerPool? pool}) async {
+    if (allowParallel && pool != null) {
+      return _runParallel(data, pool);
+    }
     var failed = 0;
     for (final mutation in data.configuration.mutations) {
       data.results.system.verboseWriteLine('Pattern: ${mutation.pattern}');
@@ -299,13 +357,93 @@ class MutationTest {
           }
         }
       } catch (e) {
-        var errorText =
-            'There was an error while processing file "${data.filename.path}" with pattern ';
-        if (mutation.id != null) {
-          errorText += '(id: "${mutation.id}") ';
+        throw _mutationProcessingError(data.filename.path, mutation, e);
+      }
+    }
+    return failed;
+  }
+
+  /// Materializes all mutants of [data] in canonical order.
+  List<_MutantTask> _materializeMutations(MutationData data) {
+    final tasks = <_MutantTask>[];
+    for (final mutation in data.configuration.mutations) {
+      data.results.system.verboseWriteLine('Pattern: ${mutation.pattern}');
+      try {
+        for (final mutated in mutation.allMutations(data.contents,
+            data.filename.whitelist, data.configuration.exclusions)) {
+          data.results.system.verboseWriteLine('${mutated.line}');
+          tasks.add(_MutantTask(mutated));
         }
-        throw MutationError(
-            '$errorText"${mutation.pattern}"\n\n $e \n\n Rerun with -v to see a more detailed report.');
+      } catch (e) {
+        throw _mutationProcessingError(data.filename.path, mutation, e);
+      }
+    }
+    return tasks;
+  }
+
+  /// Runs the mutants of [data] on the workers of [pool].
+  ///
+  /// The test results are applied to the report in canonical order after all
+  /// workers finished, so the generated reports do not depend on the order in
+  /// which the workers complete.
+  Future<int> _runParallel(MutationData data, _WorkerPool pool) async {
+    final tasks = _materializeMutations(data);
+    if (tasks.isEmpty) {
+      return 0;
+    }
+    final workerCount = concurrency < tasks.length ? concurrency : tasks.length;
+    await pool.ensure(workerCount);
+    final outcomes = List<_MutantOutcome?>.filled(tasks.length, null);
+    Object? error;
+    StackTrace? stackTrace;
+    var stop = false;
+    var next = 0;
+
+    Future<void> work(int index) async {
+      final workspace = pool.workspaces[index];
+      final runner = pool.runners[index];
+      final target = workspace.mapPath(data.filename.path);
+      while (!stop && _continue) {
+        final taskIndex = next;
+        if (taskIndex >= tasks.length) {
+          return;
+        }
+        next += 1;
+        try {
+          final outcome = await _evaluate(data, tasks[taskIndex].mutated,
+              targetPath: target, runner: runner);
+          outcomes[taskIndex] = outcome;
+          if (outcome.ranTest) {
+            // This block has no await, so exactly one worker updates the
+            // progress bar at a time and no lines can interleave.
+            data.bar.increment();
+            data.bar.render();
+          }
+        } catch (e, st) {
+          error ??= e;
+          stackTrace ??= st;
+          stop = true;
+          for (final active in pool.runners) {
+            active.kill();
+          }
+          return;
+        }
+      }
+    }
+
+    await Future.wait([for (var i = 0; i < workerCount; ++i) work(i)]);
+    if (error != null) {
+      Error.throwWithStackTrace(error!, stackTrace!);
+    }
+    var failed = 0;
+    for (var i = 0; i < tasks.length; ++i) {
+      final outcome = outcomes[i];
+      if (outcome == null) {
+        continue;
+      }
+      _applyOutcome(data, tasks[i].mutated, outcome);
+      if (outcome.failed) {
+        failed += 1;
       }
     }
     return failed;
@@ -314,41 +452,145 @@ class MutationTest {
   /// No new tests are started if this is set to false
   bool _continue = true;
 
-  /// Reference to the test process. We need to sent a sigkill to the child process, otherwise the program might hang
-  TestRunner? _testRunner;
+  /// All test runners that may currently have a child process running.
+  final Set<TestRunner> _activeTestRunners = {};
 
   /// Aborts the tests and restores the original state of the source code.
   void abortMutationTest() {
     _continue = false;
     system.writeLine('Abort requested! Waiting for unfinished tasks...');
-    if (_testRunner != null) {
-      _testRunner!.kill();
+    for (final runner in _activeTestRunners.toList()) {
+      runner.kill();
     }
   }
+}
+
+/// Creates the error reported when a mutation rule cannot be applied.
+MutationError _mutationProcessingError(
+    String path, Mutation mutation, Object error) {
+  var errorText =
+      'There was an error while processing file "$path" with pattern ';
+  if (mutation.id != null) {
+    errorText += '(id: "${mutation.id}") ';
+  }
+  return MutationError(
+      '$errorText"${mutation.pattern}"\n\n $error \n\n Rerun with -v to see a more detailed report.');
 }
 
 /// Writes the [mutated] code to disk and runs the tests.
 /// Undetected Mutations are added to the TestRunner in [data].
 /// Returns true if the mutation was not found by the tests.
 Future<bool> _runTest(MutationData data, MutatedCode mutated) async {
+  final outcome = await _evaluate(data, mutated,
+      targetPath: data.filename.path, runner: data.test);
+  _applyOutcome(data, mutated, outcome);
+  if (outcome.ranTest) {
+    data.bar.increment();
+    data.bar.render();
+  }
+  return outcome.failed;
+}
+
+/// Runs the tests for [mutated] in [targetPath] with [runner].
+Future<_MutantOutcome> _evaluate(MutationData data, MutatedCode mutated,
+    {required String targetPath, required TestRunner runner}) async {
   if (!data.coverageData
       .isCoveredByTests(data.filename.path, mutated.line.line)) {
-    data.results.addTestReport(
-        data.filename.path, mutated.line, TestReport(TestResult.NotCovered));
-    return true;
+    return _MutantOutcome(TestReport(TestResult.NotCovered), null, true);
   }
   if (data.configuration.dry) {
-    data.results.addTestReport(
-        data.filename.path, mutated.line, TestReport(TestResult.Undetected));
-    return true;
+    return _MutantOutcome(TestReport(TestResult.Undetected), null, true);
   }
-  final Stopwatch timer = Stopwatch()..start();
-  data.results.system.writeFile(data.filename.path, mutated.text);
-  final test = await data.test.run(data.configuration, data.results.system);
+  final timer = Stopwatch()..start();
+  data.results.system.writeFile(targetPath, mutated.text);
+  final test = await runner.run(data.configuration, data.results.system);
   timer.stop();
-  mutated.line.elapsed = timer.elapsed;
-  data.results.addTestReport(data.filename.path, mutated.line, test);
-  data.bar.increment();
-  data.bar.render();
-  return test.result == TestResult.Undetected;
+  return _MutantOutcome(
+      test, timer.elapsed, test.result == TestResult.Undetected);
+}
+
+/// Records the [outcome] of [mutated] in the report of [data].
+void _applyOutcome(
+    MutationData data, MutatedCode mutated, _MutantOutcome outcome) {
+  if (outcome.elapsed != null) {
+    mutated.line.elapsed = outcome.elapsed!;
+  }
+  data.results.addTestReport(data.filename.path, mutated.line, outcome.report);
+}
+
+/// A mutant that waits for its test run.
+class _MutantTask {
+  _MutantTask(this.mutated);
+
+  final MutatedCode mutated;
+}
+
+/// The result of running the tests for one mutant.
+class _MutantOutcome {
+  _MutantOutcome(this.report, this.elapsed, this.failed);
+
+  final TestReport report;
+  final Duration? elapsed;
+  final bool failed;
+
+  /// Whether the tests were actually executed (no dry run, covered line).
+  bool get ranTest => elapsed != null;
+}
+
+/// The isolated workspaces and test runners of a parallel run.
+class _WorkerPool {
+  _WorkerPool({
+    required this.projectRoot,
+    required this.sandboxBase,
+    required this.ownsBase,
+    required this.targetFiles,
+    required this.useCopyOnWrite,
+    required this.platformFactory,
+    required this.activeRunners,
+  });
+
+  final String projectRoot;
+  final String sandboxBase;
+  final bool ownsBase;
+  final List<String> targetFiles;
+  final bool useCopyOnWrite;
+  final PlatformFactory platformFactory;
+  final Set<TestRunner> activeRunners;
+  final List<WorkerWorkspace> workspaces = [];
+  final List<TestRunner> runners = [];
+
+  /// Creates workers until [count] workers exist.
+  Future<void> ensure(int count) async {
+    while (workspaces.length < count) {
+      final workspace = await WorkerWorkspace.create(
+        projectRoot: projectRoot,
+        sandboxBase: sandboxBase,
+        index: workspaces.length,
+        targetFiles: targetFiles,
+        useCopyOnWrite: useCopyOnWrite,
+      );
+      workspaces.add(workspace);
+      final runner = platformFactory.createTestRunner();
+      runner.mapWorkingDirectory = workspace.mapDirectory;
+      runners.add(runner);
+      activeRunners.add(runner);
+    }
+  }
+
+  /// Removes the workers and their sandboxes.
+  void dispose() {
+    for (final runner in runners) {
+      activeRunners.remove(runner);
+    }
+    for (final workspace in workspaces) {
+      workspace.dispose();
+    }
+    if (ownsBase) {
+      try {
+        Directory(sandboxBase).deleteSync(recursive: true);
+      } on FileSystemException {
+        // best effort cleanup
+      }
+    }
+  }
 }

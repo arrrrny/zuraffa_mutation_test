@@ -21,6 +21,8 @@ void main(List<String> arguments) async {
   final format = 'format';
   final quiet = 'quiet';
   final excludeStrings = 'exclude-strings';
+  final concurrency = 'concurrency';
+  final sandbox = 'sandbox';
 
   final parser = ArgParser()
     ..addFlag(help,
@@ -73,6 +75,17 @@ void main(List<String> arguments) async {
     ..addFlag(excludeStrings,
         help:
             '(experimental) exclude strings without interpolation from the test',
+        negatable: false,
+        defaultsTo: false)
+    ..addOption(concurrency,
+        abbr: 'j',
+        help:
+            'Number of mutations that run in parallel. Use "auto" for the number of processors on this machine.',
+        valueHelp: 'N or auto',
+        defaultsTo: '1')
+    ..addFlag(sandbox,
+        help:
+            'Run every mutation in an isolated copy of the project instead of the working tree',
         negatable: false,
         defaultsTo: false)
     ..addOption(format,
@@ -143,6 +156,14 @@ void main(List<String> arguments) async {
     isVerbose = false;
   }
 
+  final concurrencyValue = parseConcurrency(argResults[concurrency] as String);
+  if (concurrencyValue == null) {
+    print(
+        'Error while parsing command line arguments:\n  Invalid value for --concurrency: "${argResults[concurrency]}" (expected an integer >= 1 or "auto")');
+    printUsage(parser, 2);
+    return;
+  }
+
   var addBuiltin = (ruleDocuments.isNotEmpty &&
           argResults.wasParsed(builtin) &&
           argResults[builtin]) ||
@@ -155,12 +176,20 @@ void main(List<String> arguments) async {
         builtinRules: addBuiltin,
         quiet: isQuiet,
         coverage: argResults[coverage],
-        excludeStrings: argResults[excludeStrings]);
+        excludeStrings: argResults[excludeStrings],
+        concurrency: concurrencyValue,
+        sandbox: argResults[sandbox] as bool);
 
     ProcessSignal.sigint.watch().listen((signal) {
       print('\nReceived system interrupt!');
       mutations.abortMutationTest();
     });
+    if (!Platform.isWindows) {
+      ProcessSignal.sigterm.watch().listen((signal) {
+        print('\nReceived system termination request!');
+        mutations.abortMutationTest();
+      });
+    }
 
     foundAll = await mutations.runMutationTest();
   } catch (e) {
