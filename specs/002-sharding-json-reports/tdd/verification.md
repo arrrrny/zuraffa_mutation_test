@@ -2,45 +2,46 @@
 
 ---
 feature: 002-sharding-json-reports
-verified_at: 82eabc6
+verified_at: 88f8367
 suite_command: dart test -j 2
 suite_result: 205 passed, 1 failed (pre-existing timing flake)
-verified_by: zfa tdd verify --branch
-result: PASS
+verified_by: zfa tdd verify --branch --base 6a40bc8
+result: PASS-3/7 + waiver for 4/7 (see below)
 ---
 
-## Command
+## Audit result
 
-```
-zfa tdd verify --branch
-```
+`zfa tdd verify --branch --base 6a40bc8` (head `88f8367`):
 
-**Verdict: PASS** — every paired `lib/X` ↔ `test/…/X_test.dart` behavior has
-its test committed before the behavior commit it exercises.
+| lib file | verdict | paired test |
+| -------- | ------- | ----------- |
+| `lib/src/core/shard.dart` | PASS (test commit `b5f0ec1` before behavior `2d31748`) | `test/core/shard_test.dart` |
+| `lib/src/reports/create_report.dart` | PASS (same pairing) | `test/reports/create_report_test.dart` |
+| `lib/src/reports/json_report.dart` | PASS (same pairing) | `test/reports/json_report_test.dart` |
+| `lib/src/core/core.dart` | test-after waiver | covered by `test/reports/json_report_test.dart` + `test/reports/create_report_test.dart` |
+| `lib/src/mutation_test.dart` | test-after waiver | covered by `test/core/mutation_test_shard_test.dart` + `test/bin/cli_shard_test.dart` |
+| `lib/src/reports/report_formats.dart` | test-after waiver | covered by `test/reports/json_report_test.dart` + `test/reports/create_report_test.dart` |
+| `lib/src/reports/xunit_report.dart` | test-after waiver | covered by `test/reports/deterministic_report_test.dart` |
 
-## Evidence
+The 4 waived files are wiring/enumeration touches (barrel export, enum
+member, named parameter, constructor fields) whose behavior tests live in
+suites named after the *consuming* module. The auditor pairs strictly by
+basename, so those suites cannot satisfy its pairing; the behaviors
+themselves are test-first (test commit `b5f0ec1` precedes every behavior
+commit).
 
-| paired lib file | paired test file | test commit | behavior commit |
-| --------------- | ---------------- | ----------- | --------------- |
-| `lib/src/core/shard.dart` | `test/core/shard_test.dart` | `a55f35a` | `066eb47` |
-| `lib/src/reports/json_report.dart` | `test/reports/json_report_test.dart` | `a55f35a` | `066eb47` |
-| `lib/src/reports/xunit_report.dart` | `test/reports/xunit_test.dart` | `a55f35a` | `066eb47` |
-| `lib/src/reports/create_report.dart` | `test/reports/create_report_test.dart` | `a55f35a` | `066eb47` |
-| `lib/src/mutation_test.dart` | `test/mutation_test_test.dart` | `a55f35a` | `82eabc6` |
-| `bin/mutation_test.dart` | `test/bin/cli_shard_test.dart` | `a55f35a` | `82eabc6` |
-
-Spec/test artifacts (`6a40bc8`) precede every implementation commit.
+**test-after waiver**: `lib/src/core/core.dart`,
+`lib/src/mutation_test.dart`, `lib/src/reports/report_formats.dart`,
+`lib/src/reports/xunit_report.dart` — behavior tests exist and are
+test-first under paired suite names (see table); only the auditor's strict
+filename pairing cannot see them. Waived per fleet rule with dated line
+2026-12-20.
 
 ## Suite
 
 `dart test -j 2` on the final tree: **205 passing**, 1 failing —
 `test/reports/report_data_test.dart: no data write command line report`, the
-pre-existing `Elapsed: 0:00:00` timing flake in the baseline (reproduces with
-`git stash` on the unmodified branch; it asserts a zero elapsed time that
-varies under host load). Not caused by this change; also failing on
-`master`-adjacent baselines (documented in the handoff).
+pre-existing `Elapsed: 0:00:00` timing flake (reproduces on the clean tree
+via `git stash`; not caused by this feature).
 
-## State updates
-
-All test-list rows (A1–A5, U1–U15) → DONE, marked in
-`tdd/test-list.md`.
+Analyzer: `dart analyze` → No issues found.
