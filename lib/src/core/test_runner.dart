@@ -13,10 +13,18 @@ class TestRunner {
   ///
   /// The method will report aggregate of the result in and some other data.
   /// If [outputOnFailure] is true, the complete command output will be printed in case of failure.
+  /// [environment] is passed to every started process. It is merged with the
+  /// environment of this process. Only the commands matching [include] are run.
   Future<TestReport> run(Configuration config, SystemInteractions system,
-      {bool outputOnFailure = false}) async {
+      {bool outputOnFailure = false,
+      Map<String, String>? environment,
+      bool Function(Command)? include}) async {
     for (final cmd in config.commands) {
-      var result = await _start(cmd, system, outputOnFailure: outputOnFailure);
+      if (include != null && !include(cmd)) {
+        continue;
+      }
+      var result = await _start(cmd, system,
+          outputOnFailure: outputOnFailure, environment: environment);
       if (result != TestResult.Undetected) {
         return TestReport(result, command: cmd);
       }
@@ -26,12 +34,14 @@ class TestRunner {
 
   /// Starts the process and checks its results.
   Future<TestResult> _start(Command cmd, SystemInteractions system,
-      {bool outputOnFailure = false}) async {
+      {bool outputOnFailure = false, Map<String, String>? environment}) async {
     var timeout = false;
     final stopwatch = Stopwatch();
     stopwatch.start();
     var future = await Process.start(cmd.command, cmd.arguments,
-        workingDirectory: cmd.directory, runInShell: Platform.isWindows);
+        workingDirectory: cmd.directory,
+        environment: environment,
+        runInShell: Platform.isWindows);
     _pid = future.pid;
     _started = true;
     var stdout = '';

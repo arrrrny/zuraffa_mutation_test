@@ -54,7 +54,8 @@ class MutationIterator implements Iterator<MutatedCode> {
       mutation,
     );
     line.replacementIndex = _index;
-    _current = MutatedCode(mutatedText, line);
+    _current = MutatedCode(mutatedText, line,
+        start: _matches.current.start, end: _matches.current.end);
 
     _index += 1;
     return true;

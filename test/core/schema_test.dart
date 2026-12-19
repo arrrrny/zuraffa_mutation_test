@@ -1,0 +1,244 @@
+// Copyright 2021, domohuhn.
+// License: BSD-3-Clause
+// See LICENSE for the full text of the license
+
+import 'package:mutation_test/src/core/schema.dart';
+import 'package:test/test.dart';
+
+SchemaMutant mutantAt(
+    String id, String source, String needle, String replacement,
+    {int offset = 0}) {
+  final start = source.indexOf(needle, offset);
+  expect(start, greaterThanOrEqualTo(0),
+      reason: 'needle "$needle" must be part of the source');
+  return SchemaMutant(id, start, start + needle.length, needle, replacement);
+}
+
+int lineCount(String text) => '\n'.allMatches(text).length;
+
+void main() {
+  group('expression guards', () {
+    test('if condition is guarded inside the parentheses', () {
+      const source =
+          'void main() {\n  if (a == b) {\n    print("x");\n  }\n}\n';
+      final plan =
+          SchemaEngine.plan(source, [mutantAt('m0', source, '==', '!=')]);
+      expect(plan.fallbacks, isEmpty);
+      expect(plan.batches.length, 1);
+      final rendered = SchemaEngine.render(source, plan.batches.first);
+      expect(rendered, contains("if ((_mtOn('m0') ? (a != b) : (a == b))) {"));
+      expect(lineCount(rendered), lineCount(source));
+    });
+
+    test('list element is guarded after splitting on commas', () {
+      const source = 'var xs = [a == b, c];\n';
+      final plan =
+          SchemaEngine.plan(source, [mutantAt('m0', source, '==', '!=')]);
+      expect(plan.fallbacks, isEmpty);
+      final rendered = SchemaEngine.render(source, plan.batches.first);
+      expect(rendered, contains("[(_mtOn('m0') ? (a != b) : (a == b)), c]"));
+    });
+
+    test('call argument is guarded after splitting on commas', () {
+      const source = 'foo(a + b, c);\n';
+      final plan =
+          SchemaEngine.plan(source, [mutantAt('m0', source, '+', '-')]);
+      expect(plan.fallbacks, isEmpty);
+      final rendered = SchemaEngine.render(source, plan.batches.first);
+      expect(rendered, contains("foo((_mtOn('m0') ? (a - b) : (a + b)), c);"));
+    });
+
+    test('for loop parts are split on semicolons', () {
+      const source = 'for (var i = 0; i < n; i++) {}\n';
+      final plan =
+          SchemaEngine.plan(source, [mutantAt('m0', source, '<', '>')]);
+      expect(plan.fallbacks, isEmpty);
+      final rendered = SchemaEngine.render(source, plan.batches.first);
+      expect(
+          rendered,
+          contains(
+              "for (var i = 0; (_mtOn('m0') ? (i > n) : (i < n)); i++) {}"));
+    });
+
+    test('expression bodied function is guarded after the arrow', () {
+      const source = 'int add(int a, int b) => a + b;\n';
+      final plan =
+          SchemaEngine.plan(source, [mutantAt('m0', source, '+', '-')]);
+      expect(plan.fallbacks, isEmpty);
+      final rendered = SchemaEngine.render(source, plan.batches.first);
+      expect(
+          rendered,
+          contains(
+              "int add(int a, int b) => (_mtOn('m0') ? (a - b) : (a + b));"));
+      expect(lineCount(rendered), lineCount(source));
+    });
+
+    test('return expression is guarded', () {
+      const source = 'int f() {\n  return a * b;\n}\n';
+      final plan =
+          SchemaEngine.plan(source, [mutantAt('m0', source, '*', '/')]);
+      expect(plan.fallbacks, isEmpty);
+      final rendered = SchemaEngine.render(source, plan.batches.first);
+      expect(rendered, contains("return (_mtOn('m0') ? (a / b) : (a * b));"));
+    });
+  });
+
+  group('statement guards', () {
+    test('whole line is guarded when there is no enclosing expression', () {
+      const source = 'void main() {\n  foo();\n}\n';
+      final plan =
+          SchemaEngine.plan(source, [mutantAt('m0', source, 'foo', 'bar')]);
+      expect(plan.fallbacks, isEmpty);
+      final rendered = SchemaEngine.render(source, plan.batches.first);
+      expect(
+          rendered, contains("  if (_mtOn('m0')) { bar(); } else { foo(); }"));
+      expect(lineCount(rendered), lineCount(source));
+    });
+
+    test('trailing comment is kept outside of the guard', () {
+      const source = 'void main() {\n  foo(); // keep me\n}\n';
+      final plan =
+          SchemaEngine.plan(source, [mutantAt('m0', source, 'foo', 'bar')]);
+      expect(plan.fallbacks, isEmpty);
+      final rendered = SchemaEngine.render(source, plan.batches.first);
+      expect(rendered,
+          contains("  if (_mtOn('m0')) { bar(); } else { foo(); } // keep me"));
+    });
+
+    test('declaration initializer is guarded as an expression', () {
+      const source = 'void main() {\n  final x = a == b;\n}\n';
+      final plan =
+          SchemaEngine.plan(source, [mutantAt('m0', source, '==', '!=')]);
+      expect(plan.fallbacks, isEmpty);
+      final rendered = SchemaEngine.render(source, plan.batches.first);
+      expect(
+          rendered, contains("final x = (_mtOn('m0') ? (a != b) : (a == b));"));
+    });
+
+    test('lines that are not statements are rejected', () {
+      const source =
+          'void main() {\n  switch (x) {\n    case 1:\n      break;\n  }\n}\n';
+      final plan =
+          SchemaEngine.plan(source, [mutantAt('m0', source, '1', '2')]);
+      expect(plan.batches, isEmpty);
+      expect(plan.fallbacks.length, 1);
+    });
+  });
+
+  group('fallbacks', () {
+    test('mutation inside a string is not schema eligible', () {
+      const source = 'var s = "abc";\n';
+      final plan =
+          SchemaEngine.plan(source, [mutantAt('m0', source, 'abc', 'xyz')]);
+      expect(plan.batches, isEmpty);
+      expect(plan.fallbacks.length, 1);
+    });
+
+    test('multi line mutations are not schema eligible', () {
+      const source = 'var s = "a\nb";\n';
+      final plan =
+          SchemaEngine.plan(source, [mutantAt('m0', source, 'a\nb', 'ab')]);
+      expect(plan.batches, isEmpty);
+      expect(plan.fallbacks.length, 1);
+    });
+
+    test('part files are not schema eligible', () {
+      const source = "part of 'main.dart';\n\nvoid foo() {\n  bar();\n}\n";
+      final plan =
+          SchemaEngine.plan(source, [mutantAt('m0', source, 'bar', 'baz')]);
+      expect(plan.batches, isEmpty);
+      expect(plan.fallbacks.length, 1);
+      expect(plan.fallbacks.first.reason, contains('part'));
+    });
+  });
+
+  group('batches', () {
+    test('overlapping mutations are split into separate batches', () {
+      const source = 'void main() {\n  if (a == b) {}\n}\n';
+      final plan = SchemaEngine.plan(source, [
+        mutantAt('m0', source, '==', '!='),
+        mutantAt('m1', source, 'a', 'c', offset: source.indexOf('if (')),
+      ]);
+      expect(plan.fallbacks, isEmpty);
+      expect(plan.batches.length, 2);
+      for (final batch in plan.batches) {
+        expect(batch.length, 1);
+      }
+    });
+
+    test('non overlapping mutations share one batch', () {
+      const source = 'void main() {\n  foo();\n  bar();\n}\n';
+      final plan = SchemaEngine.plan(source, [
+        mutantAt('m0', source, 'foo', 'foo2'),
+        mutantAt('m1', source, 'bar', 'bar2'),
+      ]);
+      expect(plan.fallbacks, isEmpty);
+      expect(plan.batches.length, 1);
+      expect(plan.batches.first.length, 2);
+    });
+
+    test('planning is deterministic', () {
+      const source = 'void main() {\n  if (a == b) {}\n}\n';
+      final mutants = [
+        mutantAt('m0', source, '==', '!='),
+        mutantAt('m1', source, 'a', 'c', offset: source.indexOf('if (')),
+      ];
+      final first = SchemaEngine.plan(source, mutants);
+      final second = SchemaEngine.plan(source, mutants);
+      expect(first.batches.length, second.batches.length);
+      for (var i = 0; i < first.batches.length; ++i) {
+        expect(first.batches[i].map((g) => g.guard).toList(),
+            second.batches[i].map((g) => g.guard).toList());
+      }
+    });
+  });
+
+  group('helpers', () {
+    test('are inserted after the last directive', () {
+      const source = "import 'dart:math';\n\nvoid main() {\n  foo();\n}\n";
+      final plan =
+          SchemaEngine.plan(source, [mutantAt('m0', source, 'foo', 'bar')]);
+      final rendered = SchemaEngine.render(source, plan.batches.first);
+      final import = rendered.indexOf("import 'dart:io' as _mtIo;");
+      expect(import, greaterThan(rendered.indexOf("import 'dart:math';")));
+      expect(import, lessThan(rendered.indexOf('void main()')));
+    });
+
+    test('do not collide with identifiers of the source', () {
+      const source =
+          'var _mtOn = 1;\nvar _mtIo = 2;\nvar _mtId = 3;\nvoid main() {\n  foo();\n}\n';
+      final helpers = SchemaEngine.helpers(source);
+      expect(helpers.guardFunction, isNot('_mtOn'));
+      expect(helpers.ioPrefix, isNot('_mtIo'));
+      expect(helpers.activeId, isNot('_mtId'));
+      final plan =
+          SchemaEngine.plan(source, [mutantAt('m0', source, 'foo', 'bar')]);
+      final rendered = SchemaEngine.render(source, plan.batches.first);
+      expect(rendered, contains('${helpers.guardFunction}(\'m0\')'));
+    });
+  });
+
+  group('mutant spans', () {
+    test('replacement is derived from the mutated text', () {
+      const source = 'foo(a);\n';
+      final start = source.indexOf('a');
+      final mutant = SchemaMutant.fromMutatedCode(
+          'm0', start, start + 1, 'foo(bb);\n', source);
+      expect(mutant.original, 'a');
+      expect(mutant.replacement, 'bb');
+    });
+
+    test('guard keeps the line number of the mutated line', () {
+      const source =
+          'void main() {\n  if (a == b) {\n    print("x");\n  }\n}\n';
+      final mutant = mutantAt('m0', source, '==', '!=');
+      final plan = SchemaEngine.plan(source, [mutant]);
+      final rendered = SchemaEngine.render(source, plan.batches.first);
+      int lineOf(String text, int position) =>
+          '\n'.allMatches(text.substring(0, position)).length;
+      final guardPosition = rendered.indexOf("_mtOn('m0')");
+      expect(guardPosition, greaterThanOrEqualTo(0));
+      expect(lineOf(rendered, guardPosition), lineOf(source, mutant.start));
+    });
+  });
+}

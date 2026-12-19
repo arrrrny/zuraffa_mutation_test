@@ -21,6 +21,8 @@ void main(List<String> arguments) async {
   final format = 'format';
   final quiet = 'quiet';
   final excludeStrings = 'exclude-strings';
+  final schemata = 'schemata';
+  final mode = 'mode';
 
   final parser = ArgParser()
     ..addFlag(help,
@@ -75,6 +77,15 @@ void main(List<String> arguments) async {
             '(experimental) exclude strings without interpolation from the test',
         negatable: false,
         defaultsTo: false)
+    ..addFlag(schemata,
+        help:
+            '(experimental) inject all mutants of a file at once and switch them at runtime by setting MUTATION_TEST_ACTIVE_ID - saves the recompilation per mutant',
+        negatable: false,
+        defaultsTo: false)
+    ..addOption(mode,
+        help: 'Sets the execution mode',
+        allowed: ['classic', 'schemata'],
+        defaultsTo: 'classic')
     ..addOption(format,
         abbr: 'f',
         help: 'Sets the report file format',
@@ -147,6 +158,7 @@ void main(List<String> arguments) async {
           argResults.wasParsed(builtin) &&
           argResults[builtin]) ||
       (ruleDocuments.isEmpty && argResults[builtin]);
+  final useSchemata = argResults[schemata] || argResults[mode] == 'schemata';
   var foundAll = true;
   try {
     var mutations = MutationTest(
@@ -155,7 +167,8 @@ void main(List<String> arguments) async {
         builtinRules: addBuiltin,
         quiet: isQuiet,
         coverage: argResults[coverage],
-        excludeStrings: argResults[excludeStrings]);
+        excludeStrings: argResults[excludeStrings],
+        schemata: useSchemata);
 
     ProcessSignal.sigint.watch().listen((signal) {
       print('\nReceived system interrupt!');

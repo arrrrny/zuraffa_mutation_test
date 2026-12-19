@@ -50,6 +50,10 @@ class MockSystemInteractions extends SystemInteractions {
   int reads = 0;
   int writes = 0;
 
+  /// file contents written by writeFile, in order
+  List<String> filePaths = [];
+  List<String> fileTexts = [];
+
   @override
   String readFile(String path) {
     ++reads;
@@ -68,6 +72,8 @@ class MockSystemInteractions extends SystemInteractions {
     ++writes;
     argPaths.add(path);
     argTexts.add(text);
+    filePaths.add(path);
+    fileTexts.add(text);
     if (useRealFileSystem) {
       super.writeFile(path, text);
     }
