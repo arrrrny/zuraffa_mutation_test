@@ -29,6 +29,6 @@ enum TestResult { Timeout, Detected, Undetected, NotCovered }
 /// A report after running a test command.
 class TestReport {
   TestReport(this.result, {this.command});
-  TestResult result;
-  Command? command;
+  final TestResult result;
+  final Command? command;
 }

@@ -163,8 +163,8 @@ void main(List<String> arguments) async {
     });
 
     foundAll = await mutations.runMutationTest();
-  } catch (e) {
-    handleProcessingError(e.toString());
+  } catch (e, stackTrace) {
+    handleProcessingError('$e\n$stackTrace');
   }
   if (!foundAll) {
     exit(1);

@@ -25,14 +25,15 @@ void main() {
     work = Directory.systemTemp.createTempSync('zmt-cli-');
     File('${work.path}/tiny.dart')
         .writeAsStringSync('int add(int a, int b) => a + b;\n');
-    // `true` always returns 0: every mutation survives -> the gate fails.
+    // `dart --version` always returns 0: every mutation survives -> the gate
+    // fails.
     File('${work.path}/gate.xml').writeAsStringSync('''
 <mutations version="1.0">
   <files>
     <file>tiny.dart</file>
   </files>
   <commands>
-    <command group="test" expected-return="0">true</command>
+    <command group="test" expected-return="0">dart --version</command>
   </commands>
 </mutations>
 ''');
@@ -43,12 +44,8 @@ void main() {
 
   /// Runs the CLI with [arguments] inside the fixture [work] directory.
   Future<(int, String, String)> runInWork(List<String> arguments) async {
-    final process = await Process.start(
-        _exec,
-        [
-          '/tmp/zuraffa_mutation_test-issue-12/bin/mutation_test.dart',
-          ...arguments
-        ],
+    final entryPoint = '${Directory.current.path}/bin/mutation_test.dart';
+    final process = await Process.start(_exec, [entryPoint, ...arguments],
         workingDirectory: work.path);
     final stdoutText = process.stdout.transform(utf8.decoder).join();
     final stderrText = process.stderr.transform(utf8.decoder).join();

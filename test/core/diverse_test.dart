@@ -11,6 +11,11 @@ void main() {
     expect(cmd.toString(), 'Command: "original"');
   });
 
+  test('Command - arguments are unmodifiable', () {
+    final cmd = Command('original', 'make', []);
+    expect(() => cmd.arguments.add('x'), throwsUnsupportedError);
+  });
+
   test('MutationError - toString', () {
     final err = MutationError('moo');
     expect(err.toString(), 'Error: moo');
