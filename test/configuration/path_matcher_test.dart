@@ -369,4 +369,29 @@ void main() {
       }
     });
   });
+
+  group('regression fixes', () {
+    test('directoryBeforeFirstWildcard returns . without a slash', () {
+      expect(PathMatcher('foo*.dart', false).directoryBeforeFirstWildcard, '.');
+    });
+
+    test('matches when the next token starts at offset 0', () {
+      expect(PathMatcher('*a', false).matches('a'), isTrue);
+    });
+
+    test('backtracks ** across segments', () {
+      expect(PathMatcher('lib/**/foo.dart', false).matches('lib/foo/foo.dart'),
+          isTrue);
+      expect(PathMatcher('a/**/b/*.dart', false).matches('a/b/c/b/x.dart'),
+          isTrue);
+      // The first occurrence of the next token is not the matching one.
+      expect(
+          PathMatcher('**/x.dart', false).matches('a/x.dart/x.dart'), isTrue);
+    });
+
+    test('rejects leading ../ traversal paths', () {
+      expect(() => PathMatcher('../outside.dart', false),
+          throwsA(isA<MutationError>()));
+    });
+  });
 }
