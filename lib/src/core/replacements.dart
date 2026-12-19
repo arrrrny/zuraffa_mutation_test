@@ -103,10 +103,10 @@ class RegexReplacement extends Replacement {
 
   /// Finds the positions and indices of the groups in the given replacement pattern.
   void _findGroups() {
-    var pattern = RegExp(r'(^|[^\\]|[\\][\\])[$]([0-9]+)');
+    final pattern = RegExp(r'(^|[^\\]|[\\][\\])[$]([0-9]+)');
     for (final m in pattern.allMatches(_text)) {
-      var prefix = m.group(1);
-      var grp = m.group(2);
+      final prefix = m.group(1);
+      final grp = m.group(2);
       if (prefix == null || grp == null) {
         throw MutationError(
             'Internal error - matched group without number. This should not happen!');
@@ -139,7 +139,7 @@ class RegexReplacement extends Replacement {
     var shift = 0;
     try {
       for (final grp in _groups) {
-        var repl = match.group(grp.index);
+        final repl = match.group(grp.index);
 
         if (repl == null) {
           throw MutationError(

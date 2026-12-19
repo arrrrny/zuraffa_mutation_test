@@ -27,7 +27,8 @@ class MockTestRunner extends TestRunner {
   Future<TestReport> run(Configuration config, SystemInteractions system,
       {bool outputOnFailure = false,
       Map<String, String>? environment,
-      bool Function(Command)? include}) async {
+      bool Function(Command)? include,
+      bool allowEarlyKill = true}) async {
     runCallCount++;
     environments.add(environment);
     if (scripted.isNotEmpty) {

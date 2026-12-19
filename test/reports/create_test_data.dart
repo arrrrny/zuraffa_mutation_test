@@ -10,7 +10,7 @@ import 'package:mutation_test/src/core/commands.dart';
 import '../core/mock_system_interactions.dart';
 
 ReportData createTestData() {
-  var reporter = ReportData(true, MockSystemInteractions());
+  final reporter = ReportData(true, MockSystemInteractions());
   reporter.addInputFile('test.xml');
   reporter.startFileTest('path.dart', 'var x = 0;\n\n// mooo\n');
   reporter.addTestReport(
@@ -33,16 +33,16 @@ ReportData createTestData() {
 }
 
 ProjectLineCoverage createCodeCoverage() {
-  FileCoverage f = FileCoverage('path.dart');
+  final FileCoverage f = FileCoverage('path.dart');
   f.coverage[1] = 10;
   f.coverage[2] = 0;
-  ProjectLineCoverage coverage = ProjectLineCoverage();
+  final ProjectLineCoverage coverage = ProjectLineCoverage();
   coverage.coveredFiles['path.dart'] = f;
   return coverage;
 }
 
 ReportData createTestDataWithNotCovered() {
-  var reporter = createTestData();
+  final reporter = createTestData();
   reporter.addTestReport(
     'path.dart',
     MutatedLine(1, 0, 5, 'var x = 0;', 'var x = d;',

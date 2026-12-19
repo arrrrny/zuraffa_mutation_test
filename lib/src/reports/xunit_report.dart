@@ -112,7 +112,7 @@ void _addAttributesToTestSuite(Map<String, FileMutationResults> filtered,
   builder.attribute('errors', errors);
   builder.attribute('time', total.inMilliseconds * 0.001);
   builder.attribute('timestamp', now);
-  String hostname = Platform.localHostname;
+  final String hostname = Platform.localHostname;
   builder.attribute('hostname', hostname);
 
   if (conformToJUnit) {
@@ -162,6 +162,11 @@ void _addTestCases(xml.XmlBuilder builder, String file, List<MutatedLine> lines,
               'message', 'All tests passed despite changing the code!');
           builder.text(
               '\nFile: $file\nLine: ${line.line}\nOriginal line: ${line.original}\nMutation: ${line.mutated}\n');
+        });
+      }
+      if (type == TestResult.Detected && line.killingTest != null) {
+        builder.element('system-out', nest: () {
+          builder.text('Killed by test: ${line.killingTest}');
         });
       }
     });

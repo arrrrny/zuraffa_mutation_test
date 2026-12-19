@@ -7,17 +7,17 @@ import 'package:test/test.dart';
 import 'dart:io';
 
 void main() {
-  var text1 = 'smoe\nthing/**s\n*f\nsdf */*x;\n';
-  var text2 = 'smoe\nthing// comment ad\n*x;\n';
-  var text3 = 'ghbh\nfor(asd;sdf;sd++){\n*x;\n';
-  var exclusion1 = TokenRange('/*', '*/');
-  var exclusion2 = TokenRange('//', '\n');
-  var exclusion3 = LineRange(2, 3);
-  var exclusion4 = RegexRange(RegExp(r'\/[*].*?[*]\/', dotAll: true));
-  var exclusion5 = RegexRange(RegExp(
+  final text1 = 'smoe\nthing/**s\n*f\nsdf */*x;\n';
+  final text2 = 'smoe\nthing// comment ad\n*x;\n';
+  final text3 = 'ghbh\nfor(asd;sdf;sd++){\n*x;\n';
+  final exclusion1 = TokenRange('/*', '*/');
+  final exclusion2 = TokenRange('//', '\n');
+  final exclusion3 = LineRange(2, 3);
+  final exclusion4 = RegexRange(RegExp(r'\/[*].*?[*]\/', dotAll: true));
+  final exclusion5 = RegexRange(RegExp(
     r'//.*\n',
   ));
-  var exclusion6 = RegexRange(RegExp(r'[\s]for[\s]*\([\s\S].*?\)[\s]*{'));
+  final exclusion6 = RegexRange(RegExp(r'[\s]for[\s]*\([\s\S].*?\)[\s]*{'));
 
   test('exclusion multiline 1', () {
     for (var i = 0; i < text1.length; i++) {

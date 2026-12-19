@@ -54,7 +54,13 @@ class MutationTest {
   /// mutant, all mutants of a batch are injected at once behind a runtime
   /// switch reading [activeMutantEnvironmentVariable]. Mutants that cannot be
   /// expressed that way fall back to the classic per mutant path.
-  bool schemata;
+  final bool schemata;
+
+  /// Stops test commands on the first failing test.
+  final bool failFastTests;
+
+  /// Stops the run after this many surviving mutants.
+  final int? maxSurvivors;
 
   /// Abstraction for the system.
   late SystemInteractions system;
@@ -90,7 +96,9 @@ class MutationTest {
       PlatformFactory? platform,
       String? coverage,
       this.excludeStrings = false,
-      this.schemata = false}) {
+      this.schemata = false,
+      this.failFastTests = false,
+      this.maxSurvivors}) {
     platformFactory = platform ?? PlatformFactory();
     system = platformFactory.createSystemInteractions(
         verbose: verbose, quiet: quiet);
@@ -112,7 +120,11 @@ class MutationTest {
     var foundAll = true;
     if (inputs.isNotEmpty) {
       for (final file in inputs) {
-        var result = await _runMutationTest(file, dry,
+        if (!_continue) {
+          foundAll = false;
+          break;
+        }
+        final result = await _runMutationTest(file, dry,
             ruleFiles: ruleFiles, addBuiltin: builtinRules);
         foundAll = result && foundAll;
       }
@@ -123,7 +135,7 @@ class MutationTest {
           useDefaultConfig: true);
     }
     createReport(reporter, outputPath, format, coverageData);
-    return foundAll;
+    return foundAll && !_bailTriggered;
   }
 
   /// Runs the mutation tests using the xml configuration file [inputFile].
@@ -139,7 +151,7 @@ class MutationTest {
       {List<String>? ruleFiles,
       bool addBuiltin = true,
       bool useDefaultConfig = false}) async {
-    var data = _createMutationData(inputFile, outputPath, dry, format,
+    final data = _createMutationData(inputFile, outputPath, dry, format,
         ruleFiles: ruleFiles,
         addBuiltin: addBuiltin,
         useDefaultConfig: useDefaultConfig);
@@ -151,7 +163,7 @@ class MutationTest {
       data.filename = current;
       data.contents = source;
 
-      var count = await _countMutations(data);
+      final count = await _countMutations(data);
       data.results.startFileTest(current.path, data.contents);
       data.bar.startFile(current.path, count);
       if (count == 0) {
@@ -159,13 +171,16 @@ class MutationTest {
       }
 
       try {
-        var failed = await _doMutationTests(data, schemata: schemata);
+        final failed = await _doMutationTests(data, schemata: schemata);
         data.bar.endFile(failed);
       } finally {
         // restore original, no matter what happened
         if (!dry) {
           system.writeFile(current.path, source);
         }
+      }
+      if (dry) {
+        continue;
       }
       if (!_continue) {
         break;
@@ -255,8 +270,10 @@ class MutationTest {
       configuration.parseXMLString(dartExcludeStringsConfiguration());
     }
     configuration.inferCommandsIfEmpty();
+    configuration.failFastTests = failFastTests;
     configuration.validate();
     reporter.quality = configuration.ratings;
+    reporter.maxSurvivors = maxSurvivors;
     bar.threshold = configuration.ratings.failure;
     return MutationData(configuration, tests, TargetFile('', []), '', reporter,
         bar, coverageData);
@@ -269,7 +286,8 @@ class MutationTest {
     if (cfg.dry) {
       return;
     }
-    var test = await executor.run(cfg, system, outputOnFailure: true);
+    final test = await executor.run(cfg, system,
+        outputOnFailure: true, allowEarlyKill: false);
     if (test.result != TestResult.Undetected) {
       throw MutationError(
           'Running the test commands failed with unmodified code! Aborting.');
@@ -310,9 +328,16 @@ class MutationTest {
           if (!_continue) {
             return failed;
           }
-          var result = await functor(data, m);
+          final result = await functor(data, m);
           if (result) {
             failed += 1;
+          }
+          if (data.results.bailTriggered) {
+            _bailTriggered = true;
+            _continue = false;
+            data.results.system.writeLine(
+                'Bail limit reached: ${data.results.maxSurvivors} surviving mutant(s). Stopping the mutation test run.');
+            return failed;
           }
         }
       } catch (e) {
@@ -515,6 +540,12 @@ class MutationTest {
   /// No new tests are started if this is set to false
   bool _continue = true;
 
+  bool _bailTriggered = false;
+
+  /// Whether the run was stopped because the maximum number of surviving
+  /// mutants was reached.
+  bool get bailTriggered => _bailTriggered;
+
   /// Reference to the test process. We need to sent a sigkill to the child process, otherwise the program might hang
   TestRunner? _testRunner;
 
@@ -549,6 +580,16 @@ Future<bool> _runTest(MutationData data, MutatedCode mutated) async {
   timer.stop();
   mutated.line.elapsed = timer.elapsed;
   data.results.addTestReport(data.filename.path, mutated.line, test);
+  if (test.killingTest != null) {
+    data.results.system.verboseWriteLine('Killed by test: ${test.killingTest}');
+  }
+  if (test.result == TestResult.Undetected &&
+      data.results.maxSurvivors != null) {
+    data.results.survivorCount += 1;
+    if (data.results.survivorCount >= data.results.maxSurvivors!) {
+      data.results.bailTriggered = true;
+    }
+  }
   data.bar.increment();
   data.bar.render();
   return test.result == TestResult.Undetected;
