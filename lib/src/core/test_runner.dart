@@ -62,7 +62,7 @@ class TestRunner {
         }
         effective = selected;
       }
-      var result =
+      final result =
           await _start(effective, system, outputOnFailure: outputOnFailure);
       if (result != TestResult.Undetected) {
         return TestReport(result, command: effective);
@@ -77,7 +77,7 @@ class TestRunner {
     var timeout = false;
     final stopwatch = Stopwatch();
     stopwatch.start();
-    var future = await Process.start(cmd.command, cmd.arguments,
+    final future = await Process.start(cmd.command, cmd.arguments,
         workingDirectory: cmd.directory, runInShell: Platform.isWindows);
     _pid = future.pid;
     _started = true;

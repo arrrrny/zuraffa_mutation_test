@@ -41,7 +41,8 @@ class Command {
   final String command;
   final List<String> arguments;
 
-  Command(this.original, this.command, this.arguments);
+  Command(this.original, this.command, List<String> arguments)
+      : arguments = List.unmodifiable(arguments);
 
   /// Returns true if any argument contains the [testsPlaceholder].
   bool get hasTestsPlaceholder =>
@@ -71,6 +72,6 @@ enum TestResult { Timeout, Detected, Undetected, NotCovered }
 /// A report after running a test command.
 class TestReport {
   TestReport(this.result, {this.command});
-  TestResult result;
-  Command? command;
+  final TestResult result;
+  final Command? command;
 }

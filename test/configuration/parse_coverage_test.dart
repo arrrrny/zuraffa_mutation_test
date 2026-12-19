@@ -7,13 +7,13 @@ import 'package:mutation_test/src/core/system_interactions.dart';
 import 'package:test/test.dart';
 
 void main() {
-  var reader = SystemInteractions(true, true);
+  final reader = SystemInteractions(true, true);
   group('Dart coverage', () {
     final contents =
         reader.readFile('test/configuration/dart_coverage_lcov.info');
 
     test('parse without error', () {
-      var coverage = ProjectLineCoverage.fromLCOV(contents);
+      final coverage = ProjectLineCoverage.fromLCOV(contents);
       expect(
           coverage.isCoveredByTests(
               'lib\\src\\configuration\\configuration.dart', 84),
@@ -95,7 +95,7 @@ void main() {
 
     test('parse without error', () {
       try {
-        var coverage = ProjectLineCoverage.fromLCOV(contents);
+        final coverage = ProjectLineCoverage.fromLCOV(contents);
         expect(coverage.isCoveredByTests('/usr/include/c++/9/bits/move.h', 98),
             true);
         expect(coverage.isCoveredByTests('/usr/include/c++/9/bits/move.h', 99),

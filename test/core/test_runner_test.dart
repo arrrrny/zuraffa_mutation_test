@@ -12,20 +12,20 @@ import 'mock_system_interactions.dart';
 void main() async {
   final mock = MockSystemInteractions();
   test('Run simple process', () async {
-    Configuration config = Configuration(mock, false);
+    final Configuration config = Configuration(mock, false);
     config.commands.add(Command('dart --version', 'dart', ['--version']));
-    var runner = TestRunner();
+    final runner = TestRunner();
     final report = await runner.run(config, mock, outputOnFailure: true);
     expect(report.result, TestResult.Undetected);
     expect(mock.argLine.length, 0);
   });
 
   test('Run simple process 2', () async {
-    Configuration config = Configuration(mock, false);
-    var cmd = Command('dart --version', 'dart', ['--version']);
+    final Configuration config = Configuration(mock, false);
+    final cmd = Command('dart --version', 'dart', ['--version']);
     cmd.expectedReturnValue = 1;
     config.commands.add(cmd);
-    var runner = TestRunner();
+    final runner = TestRunner();
     final report = await runner.run(config, mock, outputOnFailure: true);
     expect(report.result, TestResult.Detected);
     expect(mock.argLine.length, 5);
@@ -37,7 +37,7 @@ void main() async {
   });
 
   test('kill', () {
-    var runner = TestRunner();
+    final runner = TestRunner();
     expect(runner.kill(), false);
   });
 }

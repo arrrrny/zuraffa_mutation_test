@@ -61,7 +61,7 @@ class ProjectLineCoverage {
     if (coveredFiles.containsKey(path)) {
       return coveredFiles[path];
     }
-    var absPath = canonicalize(path);
+    final absPath = canonicalize(path);
     if (coveredFiles.containsKey(absPath)) {
       return coveredFiles[absPath];
     }
@@ -73,9 +73,9 @@ class ProjectLineCoverage {
   ///
   /// Returns true if there is no coverage information for the given file.
   bool isCoveredByTests(String file, int lineStart, [int lineEnd = -1]) {
-    var info = getFileOrNull(file);
+    final info = getFileOrNull(file);
     if (info != null) {
-      var rv = info.isUncovered(lineStart, lineEnd);
+      final rv = info.isUncovered(lineStart, lineEnd);
       return !rv;
     }
     return true;
@@ -83,7 +83,7 @@ class ProjectLineCoverage {
 
   /// Checks if the [line] in [file] is instrumented and covered.
   bool lineIsCovered(String file, int line) {
-    var info = getFileOrNull(file);
+    final info = getFileOrNull(file);
     if (info != null) {
       return info.lineIsCovered(line);
     }
@@ -92,7 +92,7 @@ class ProjectLineCoverage {
 
   /// Checks if the [line] in [file] is instrumented.
   bool lineIsInstrumented(String file, int line) {
-    var info = getFileOrNull(file);
+    final info = getFileOrNull(file);
     if (info != null) {
       return info.lineIsInstrumented(line);
     }
@@ -117,7 +117,7 @@ class ProjectLineCoverage {
         }
         recordStarted = true;
         file = line.substring(3);
-        var canonPath = canonicalize(file);
+        final canonPath = canonicalize(file);
         fileData =
             coveredFiles.putIfAbsent(canonPath, () => FileCoverage(file));
       }
