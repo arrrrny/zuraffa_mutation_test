@@ -73,4 +73,33 @@ void main() {
     final list = sys.listDirectoryContents(dir, true, [RegExp(r'.*\.dart$')]);
     expect(list.length, 4);
   });
+
+  group('listDirectoryContents deduplication', () {
+    late Directory dedupeDir;
+    setUp(() {
+      dedupeDir = Directory.systemTemp.createTempSync('zmt-dedupe-');
+    });
+    tearDown(() => dedupeDir.deleteSync(recursive: true));
+
+    test('a file matching multiple patterns is added only once', () {
+      File('${dedupeDir.path}/a.dart').writeAsStringSync('x');
+      final sys = SystemInteractions(true, true);
+      final list = sys.listDirectoryContents(dedupeDir.path, false, [
+        RegExp(r'\.dart$'),
+        RegExp(r'a\.dart$'),
+      ]);
+      expect(list.where((f) => f.endsWith('a.dart')).length, 1);
+    });
+
+    test('results are sorted deterministically', () {
+      File('${dedupeDir.path}/c.dart').writeAsStringSync('x');
+      File('${dedupeDir.path}/a.dart').writeAsStringSync('x');
+      File('${dedupeDir.path}/b.dart').writeAsStringSync('x');
+      final sys = SystemInteractions(true, true);
+      final list = sys
+          .listDirectoryContents(dedupeDir.path, false, [RegExp(r'\.dart$')]);
+      final names = list.map((f) => f.split('/').last).toList();
+      expect(names, ['a.dart', 'b.dart', 'c.dart']);
+    });
+  });
 }
