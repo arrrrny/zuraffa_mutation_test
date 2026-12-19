@@ -64,10 +64,10 @@ class MutationIterator implements Iterator<MutatedCode> {
 /// Checks if a [position] in [text] is inside the whitelists or if it is excluded.
 bool _isPositionOk(List<Range> whitelist, List<Range> exclusions, String text,
     Match position) {
-  var whitelisted = whitelist.isEmpty ||
+  final whitelisted = whitelist.isEmpty ||
       (_isInRange(whitelist, text, position.start) &&
           _isInRange(whitelist, text, position.end));
-  var blacklisted = _isInRange(exclusions, text, position.start) ||
+  final blacklisted = _isInRange(exclusions, text, position.start) ||
       _isInRange(exclusions, text, position.end);
   return whitelisted && !blacklisted;
 }

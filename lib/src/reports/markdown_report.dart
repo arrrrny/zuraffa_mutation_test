@@ -14,7 +14,7 @@ import 'package:mutation_test/src/version.dart';
 /// [system] is used to make the file system interactions testable.
 void writeMarkdownReport(
     String outPath, ReportData data, SystemInteractions system) {
-  var text = createMarkdownReport(data);
+  final text = createMarkdownReport(data);
   final name = createReportFileName(defaultReportName(), outPath, 'md');
   system.createPathsAndWriteFile(name, text);
 }
