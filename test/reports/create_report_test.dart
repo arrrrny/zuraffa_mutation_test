@@ -87,13 +87,14 @@ void main() {
       createReport(data, 'fake_dir', ReportFormat.ALL);
       var mock = data.system as MockSystemInteractions;
 
-      expect(mock.argPaths.length, 6);
+      expect(mock.argPaths.length, 7);
       expect(mock.argPaths[0], 'fake_dir/mutation-test-report.xml');
       expect(mock.argPaths[1], 'fake_dir/mutation-test-report.md');
       expect(mock.argPaths[2], 'fake_dir/mutation-test-report.html');
       expect(mock.argPaths[3], 'fake_dir/path.dart.html');
       expect(mock.argPaths[4], 'fake_dir/mutation-test.xunit.xml');
       expect(mock.argPaths[5], 'fake_dir/mutation-test.junit.xml');
+      expect(mock.argPaths[6], 'fake_dir/mutation-test-report.json');
     });
   });
 }

@@ -1,6 +1,8 @@
 import 'package:mutation_test/src/configuration/coverage.dart';
+import 'package:mutation_test/src/core/shard.dart';
 import 'package:mutation_test/src/reports/command_line_report.dart';
 import 'package:mutation_test/src/reports/html_report.dart';
+import 'package:mutation_test/src/reports/json_report.dart';
 import 'package:mutation_test/src/reports/markdown_report.dart';
 import 'package:mutation_test/src/reports/report_data.dart';
 import 'package:mutation_test/src/reports/report_formats.dart';
@@ -11,8 +13,13 @@ import 'package:mutation_test/src/reports/xunit_report.dart';
 /// in the specified [format] using the [results].
 /// If the [coverage] is provided, then html reports will show the instrumented and
 /// executed lines in the report.
+///
+/// [scopedFiles] lists every file in mutation scope (used by the JSON report
+/// to list 0-mutant files). [shard] carries the shard metadata of this run.
 void createReport(ReportData results, String outputPath, ReportFormat format,
-    [ProjectLineCoverage? coverage]) {
+    [ProjectLineCoverage? coverage,
+    List<String> scopedFiles = const [],
+    Shard? shard]) {
   writeCommandLineReport(results, results.system);
   results.sort();
   switch (format) {
@@ -33,12 +40,18 @@ void createReport(ReportData results, String outputPath, ReportFormat format,
     case ReportFormat.JUNIT:
       writeJUnitReport(outputPath, results, results.system);
       break;
+    case ReportFormat.json:
+      writeJsonReport(outputPath, results, results.system,
+          scopedFiles: scopedFiles, shard: shard);
+      break;
     case ReportFormat.ALL:
       writeXMLReport(outputPath, results, results.system);
       writeMarkdownReport(outputPath, results, results.system);
       writeHTMLReport(outputPath, results, results.system, coverage);
       writeXUnitReport(outputPath, results, results.system);
       writeJUnitReport(outputPath, results, results.system);
+      writeJsonReport(outputPath, results, results.system,
+          scopedFiles: scopedFiles, shard: shard);
       break;
   }
   results.system.writeLine('Output has been written to $outputPath');
