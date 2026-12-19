@@ -99,7 +99,8 @@ void main() {
       expect(shard['mutantsInShard'], executed(first));
       expect(shard['totalInScope'], executed(full),
           reason: 'totalInScope is the whole plan, not this shard');
-      expect(shard['totalInScope'], greaterThan(shard['mutantsInShard']));
+      expect(
+          shard['totalInScope'], greaterThan(shard['mutantsInShard'] as int));
     });
   });
 }

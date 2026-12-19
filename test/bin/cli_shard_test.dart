@@ -18,7 +18,7 @@ void main() {
     final result = await runCli(['--shard', 'nope', 'example/config.xml']);
 
     expect(result.exitCode, 2);
-    expect(result.stdout, contains('--shard expects'));
-    expect(result.stdout, contains('--shard=<index/total>'));
+    expect(result.stderr, contains('--shard expects'));
+    expect(result.stderr, contains('--shard=<index/total>'));
   });
 }
