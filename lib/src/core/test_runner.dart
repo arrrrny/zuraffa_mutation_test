@@ -16,7 +16,8 @@ class TestRunner {
   Future<TestReport> run(Configuration config, SystemInteractions system,
       {bool outputOnFailure = false}) async {
     for (final cmd in config.commands) {
-      var result = await _start(cmd, system, outputOnFailure: outputOnFailure);
+      final result =
+          await _start(cmd, system, outputOnFailure: outputOnFailure);
       if (result != TestResult.Undetected) {
         return TestReport(result, command: cmd);
       }
@@ -30,7 +31,7 @@ class TestRunner {
     var timeout = false;
     final stopwatch = Stopwatch();
     stopwatch.start();
-    var future = await Process.start(cmd.command, cmd.arguments,
+    final future = await Process.start(cmd.command, cmd.arguments,
         workingDirectory: cmd.directory, runInShell: Platform.isWindows);
     _pid = future.pid;
     _started = true;

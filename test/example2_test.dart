@@ -8,7 +8,7 @@ import 'package:test/test.dart';
 // It is used to generate the reports in directory example.
 
 void main() {
-  var data = TestData();
+  final data = TestData();
   test('TestData calc', () {
     expect(data.calc(0.0), 0.0);
   });

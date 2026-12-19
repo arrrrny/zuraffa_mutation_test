@@ -124,7 +124,7 @@ class MutationTest {
     var foundAll = true;
     if (inputs.isNotEmpty) {
       for (final file in inputs) {
-        var result = await _runMutationTest(file, dry, planTotal,
+        final result = await _runMutationTest(file, dry, planTotal,
             ruleFiles: ruleFiles, addBuiltin: builtinRules);
         foundAll = result && foundAll;
       }
@@ -152,7 +152,7 @@ class MutationTest {
       {List<String>? ruleFiles,
       bool addBuiltin = true,
       bool useDefaultConfig = false}) async {
-    var data = _createMutationData(inputFile, outputPath, dry, format,
+    final data = _createMutationData(inputFile, outputPath, dry, format,
         ruleFiles: ruleFiles,
         addBuiltin: addBuiltin,
         useDefaultConfig: useDefaultConfig);
@@ -164,7 +164,7 @@ class MutationTest {
       data.filename = current;
       data.contents = source;
 
-      var count = await _countMutations(data);
+      final count = await _countMutations(data);
       data.results.startFileTest(current.path, data.contents);
       var shardCount = count;
       var shardOffset = 0;
@@ -180,7 +180,7 @@ class MutationTest {
         continue;
       }
 
-      var failed =
+      final failed =
           await _doMutationTests(data, skip: shardOffset, limit: shardCount);
       data.bar.endFile(failed);
       if (dry) {
@@ -291,7 +291,7 @@ class MutationTest {
     if (cfg.dry) {
       return;
     }
-    var test = await executor.run(cfg, system, outputOnFailure: true);
+    final test = await executor.run(cfg, system, outputOnFailure: true);
     if (test.result != TestResult.Undetected) {
       throw MutationError(
           'Running the test commands failed with unmodified code! Aborting.');
@@ -340,7 +340,7 @@ class MutationTest {
           if (!_continue) {
             return failed;
           }
-          var result = await functor(data, m);
+          final result = await functor(data, m);
           if (result) {
             failed += 1;
           }

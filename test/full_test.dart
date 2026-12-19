@@ -39,7 +39,7 @@ void main() async {
       final mutations = createMutationTest(false, true);
       final factory = mutations.platformFactory as MockPlatformFactory;
       final system = factory.system!;
-      bool foundAll = await mutations.runMutationTest();
+      final bool foundAll = await mutations.runMutationTest();
       expect(foundAll, false);
       // runs count then mutations => every file read twice
       expect(system.reads, total_reads);
@@ -60,7 +60,7 @@ void main() async {
       final mutations = createMutationTest(false, false);
       final factory = mutations.platformFactory as MockPlatformFactory;
       final system = factory.system!;
-      bool foundAll = await mutations.runMutationTest();
+      final bool foundAll = await mutations.runMutationTest();
       expect(foundAll, false);
       expect(system.reads, total_reads);
       expect(system.writes, total_mutations + 2);
@@ -89,7 +89,7 @@ void main() async {
       final mutations = createMutationTest(false, true);
       final factory = mutations.platformFactory as MockPlatformFactory;
       final system = factory.system!;
-      int count = await mutations.count();
+      final int count = await mutations.count();
       expect(system.reads, 3);
       expect(system.writes, 0);
       expect(count, total_mutations);
@@ -107,7 +107,7 @@ void main() async {
       final mutations = createMutationTest(true, true);
       final factory = mutations.platformFactory as MockPlatformFactory;
       final system = factory.system!;
-      bool foundAll = await mutations.runMutationTest();
+      final bool foundAll = await mutations.runMutationTest();
       expect(foundAll, false);
       // runs count then mutations => every file read twice
       expect(system.argPaths.length, 6);
@@ -126,7 +126,7 @@ void main() async {
       final mutations = createMutationTest(true, false);
       final factory = mutations.platformFactory as MockPlatformFactory;
       final system = factory.system!;
-      bool foundAll = await mutations.runMutationTest();
+      final bool foundAll = await mutations.runMutationTest();
       expect(foundAll, false);
       expect(system.reads, 6);
       expect(system.writes, total_mutations + 2);
@@ -143,7 +143,7 @@ void main() async {
       final mutations = createMutationTest(true, true);
       final factory = mutations.platformFactory as MockPlatformFactory;
       final system = factory.system!;
-      int count = await mutations.count();
+      final int count = await mutations.count();
       expect(count, total_mutations);
       expect(system.argPaths.length, 3);
       expect(system.argPaths[0], configPath);
