@@ -112,7 +112,7 @@ void _addAttributesToTestSuite(Map<String, FileMutationResults> filtered,
   builder.attribute('errors', errors);
   builder.attribute('time', total.inMilliseconds * 0.001);
   builder.attribute('timestamp', now);
-  String hostname = Platform.localHostname;
+  final String hostname = Platform.localHostname;
   builder.attribute('hostname', hostname);
 
   if (conformToJUnit) {

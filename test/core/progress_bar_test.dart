@@ -7,20 +7,20 @@ import 'package:test/test.dart';
 
 void main() {
   test('Progress bar - Empty ', () {
-    var bar = ProgressBar(80);
+    final bar = ProgressBar(80);
     bar.totalSuffix = 'MB';
     expect(bar.toString(), '[               ]   0% (0/80MB)');
   });
 
   test('Progress bar - Start ', () {
-    var bar = ProgressBar(80);
+    final bar = ProgressBar(80);
     bar.totalSuffix = 'MB';
     bar.update(1);
     expect(bar.toString(), '[>              ]   1% (1/80MB)');
   });
 
   test('Progress bar - Half ', () {
-    var bar = ProgressBar(80, width: 50);
+    final bar = ProgressBar(80, width: 50);
     bar.totalSuffix = 'MB';
     bar.update(40);
     expect(
@@ -28,7 +28,7 @@ void main() {
   });
 
   test('Progress bar - Almost full ', () {
-    var bar = ProgressBar(80, width: 50);
+    final bar = ProgressBar(80, width: 50);
     bar.totalSuffix = 'MB';
     bar.update(79);
     expect(
@@ -36,7 +36,7 @@ void main() {
   });
 
   test('Progress bar - Full ', () {
-    var bar = ProgressBar(80, width: 50);
+    final bar = ProgressBar(80, width: 50);
     bar.totalSuffix = 'MB';
     bar.update(80);
     expect(
@@ -44,7 +44,7 @@ void main() {
   });
 
   test('Progress bar - No total ', () {
-    var bar = ProgressBar(80, width: 50);
+    final bar = ProgressBar(80, width: 50);
     bar.showTotal = false;
     bar.totalSuffix = 'MB';
     bar.update(40);
@@ -53,7 +53,7 @@ void main() {
   });
 
   test('Progress bar - No percent ', () {
-    var bar = ProgressBar(80, width: 50);
+    final bar = ProgressBar(80, width: 50);
     bar.showPercent = false;
     bar.totalSuffix = 'MB';
     bar.update(40);
@@ -62,7 +62,7 @@ void main() {
   });
 
   test('Progress bar - No text ', () {
-    var bar = ProgressBar(80, width: 30);
+    final bar = ProgressBar(80, width: 30);
     bar.showPercent = false;
     bar.showTotal = false;
     bar.update(40);
@@ -70,9 +70,37 @@ void main() {
   });
 
   test('Progress bar - Ignore text for width', () {
-    var bar = ProgressBar(80, widthIncludesText: false);
+    final bar = ProgressBar(80, widthIncludesText: false);
     bar.totalSuffix = 'MB';
     bar.update(40);
     expect(bar.toString(), '[=============>              ]  50% (40/80MB)');
+  });
+
+  test('Progress bar - Zero maximum does not crash (NaN)', () {
+    final bar = ProgressBar(0);
+    expect(bar.toString(), isA<String>());
+    expect(bar.toString(), isNot(contains('NaN')));
+  });
+
+  test('Progress bar - Zero maximum shows 100 percent', () {
+    final bar = ProgressBar(0);
+    expect(bar.toString(), contains('100%'));
+  });
+
+  test('Progress bar - Negative maximum does not crash', () {
+    final bar = ProgressBar(-5);
+    expect(bar.toString(), isA<String>());
+  });
+
+  test('Progress bar - Narrow width degrades without throwing', () {
+    final bar = ProgressBar(10000, width: 10);
+    expect(bar.toString(), '0% (0/10000)',
+        reason: 'no dangling closing bracket when the bar is dropped');
+  });
+
+  test('Progress bar - High counts with default width do not throw', () {
+    final bar = ProgressBar(10000, width: 30);
+    bar.update(9999);
+    expect(bar.toString(), isA<String>());
   });
 }

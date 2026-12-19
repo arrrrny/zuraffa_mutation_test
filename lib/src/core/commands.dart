@@ -26,7 +26,8 @@ class Command {
   final String command;
   final List<String> arguments;
 
-  Command(this.original, this.command, this.arguments);
+  Command(this.original, this.command, List<String> arguments)
+      : arguments = List.unmodifiable(arguments);
 
   /// Whether this command invokes the dart or flutter test runner.
   bool get runsDartOrFlutterTests {
@@ -110,10 +111,10 @@ enum TestResult { Timeout, Detected, Undetected, NotCovered }
 /// A report after running a test command.
 class TestReport {
   TestReport(this.result, {this.command, this.killingTest});
-  TestResult result;
-  Command? command;
+  final TestResult result;
+  final Command? command;
 
   /// The test that proved the mutation was detected, when the early
   /// termination observed a failing test event.
-  String? killingTest;
+  final String? killingTest;
 }

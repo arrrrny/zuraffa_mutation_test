@@ -7,12 +7,17 @@ import 'package:test/test.dart';
 
 void main() {
   test('Command - toString', () {
-    var cmd = Command('original', 'make', []);
+    final cmd = Command('original', 'make', []);
     expect(cmd.toString(), 'Command: "original"');
   });
 
+  test('Command - arguments are unmodifiable', () {
+    final cmd = Command('original', 'make', []);
+    expect(() => cmd.arguments.add('x'), throwsUnsupportedError);
+  });
+
   test('MutationError - toString', () {
-    var err = MutationError('moo');
+    final err = MutationError('moo');
     expect(err.toString(), 'Error: moo');
   });
 }

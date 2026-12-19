@@ -225,8 +225,8 @@ String selectBarColor(double pct) {
 
 String createHtmlFileHeader(ReportData reporter, String current, int total,
     int detected, int blocked, bool isTopLevel, String topLevelFileName) {
-  var detectedFraction = total > 0 ? 100.0 * detected / total : 100.0;
-  var blockedFraction = total > 0 ? 100.0 * blocked / total : 0.0;
+  final detectedFraction = total > 0 ? 100.0 * detected / total : 100.0;
+  final blockedFraction = total > 0 ? 100.0 * blocked / total : 0.0;
   var locationText = current;
   if (!isTopLevel) {
     locationText +=
@@ -307,8 +307,8 @@ String createHtmlFileHeader(ReportData reporter, String current, int total,
 
 String createFileReportLine(
     String path, int mutations, int detected, int blocked) {
-  var percentage = mutations > 0 ? 100.0 * detected / mutations : 100.0;
-  var timeoutPercentage = mutations > 0 ? 100.0 * blocked / mutations : 0.0;
+  final percentage = mutations > 0 ? 100.0 * detected / mutations : 100.0;
+  final timeoutPercentage = mutations > 0 ? 100.0 * blocked / mutations : 0.0;
   return '''
 <tr><td class="FileLink" width="60%"><a href="$path.html">$path</a></td>
   <td class="ItemReport" width="10%">

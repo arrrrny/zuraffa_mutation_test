@@ -2,8 +2,6 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
-import 'package:mutation_test/src/core/errors.dart';
-
 /// Renders a progress bar as string.
 class ProgressBar {
   ProgressBar(this.maximum,
@@ -34,13 +32,17 @@ class ProgressBar {
     current += count;
   }
 
-  double get progress =>
-      (current.toDouble() / maximum.toDouble()).clamp(0.0, 1.0);
+  double get progress {
+    if (maximum <= 0) {
+      return current >= maximum ? 1.0 : 0.0;
+    }
+    return (current.toDouble() / maximum.toDouble()).clamp(0.0, 1.0);
+  }
 
   @override
   String toString() {
     var rv = left;
-    var percent = 100 * progress;
+    final percent = 100 * progress;
 
     var suffix = right;
     var textLength = rv.length + suffix.length;
@@ -49,19 +51,23 @@ class ProgressBar {
       textLength += 4;
     }
     if (showTotal) {
-      var tmp = current != maximum
+      final tmp = current != maximum
           ? ' ($current/$maximum$totalSuffix)'
           : ' ($maximum$totalSuffix)';
       textLength += tmp.length;
       suffix += tmp;
     }
-    if (widthIncludesText && textLength >= width) {
-      throw MutationError(
-          'Progress bar is too small! width: $width text width: $textLength');
-    }
     final space = widthIncludesText
         ? width - textLength
         : width - left.length - right.length;
+    if (widthIncludesText && space < 3) {
+      // The terminal is too narrow to render the text and a useful bar:
+      // degrade to the plain text instead of aborting the run. The closing
+      // bracket belongs to the bar, so drop it with the bar.
+      final text =
+          suffix.startsWith(right) ? suffix.substring(right.length) : suffix;
+      return text.trimLeft();
+    }
     var lower = (space * progress).truncate();
     final real = space.toDouble() * progress;
     if (current != maximum) {
@@ -75,7 +81,7 @@ class ProgressBar {
     } else {
       rv += bar * lower;
     }
-    var rest = space - lower;
+    final rest = space - lower;
     if (rest > 0) {
       rv += blank * rest;
     }

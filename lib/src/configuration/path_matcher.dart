@@ -3,7 +3,6 @@
 // See LICENSE for the full text of the license
 
 import 'dart:io';
-import 'dart:math';
 
 import 'package:mutation_test/src/core/core.dart';
 
@@ -19,6 +18,9 @@ class PathMatcher {
       return '.';
     }
     final end = patternParts[0].lastIndexOf('/');
+    if (end < 0) {
+      return '.';
+    }
     return patternParts[0].substring(0, end);
   }
 
@@ -30,7 +32,7 @@ class PathMatcher {
     int lastTokenStart = 0;
     var lastWasWildcard = false;
     final normalized = normalizedPath;
-    if (normalized.isEmpty || normalized.contains('/..')) {
+    if (normalized.isEmpty || _containsParentTraversal(normalized)) {
       throw MutationError(
           'Paths must not be empty or contain "/.." - got "$path"');
     }
@@ -64,76 +66,76 @@ class PathMatcher {
     return normalized;
   }
 
-  int _countPaths(String text, int start) {
-    int count = 0;
-    for (int i = start; i < text.length; i++) {
-      if (text.codeUnits[i] == 47) {
-        count += 1;
-      }
-    }
-    return count;
-  }
-
-  // loop over substrings
-  // if text -> exact match, move forward
-  // if * -> ignore until next /, (or until next pattern, if text) done if last
-  // if ** -> search for next text or done if last
+  // Matches [patternParts] against [normalized] with backtracking.
+  // '*', '*' matches any run of characters inside one path segment.
+  // '**', matches any run of characters including '/'.
+  // A trailing wildcard matches the remainder (directories always, files only
+  // when no '/' remains for '*').
   bool matches(String path) {
     final normalized = normalizePath(path);
-    int lastChecked = 0;
-    for (int index = 0;
-        index < patternParts.length && lastChecked < normalized.length;
-        index++) {
-      final compare = patternParts[index];
-      if (compare == '*') {
-        // if last pattern and no more / -> match
-        if (index + 1 >= patternParts.length) {
-          return normalized.length >= lastChecked &&
-              (_isDirectory || _countPaths(normalized, lastChecked) == 0);
-        } else {
-          // ignore until next / or start of next pattern
-          final nextDirectory = normalized.indexOf('/', lastChecked);
-          final nextMatch =
-              normalized.indexOf(patternParts[index + 1], lastChecked);
-          if (nextDirectory > 0 && nextMatch > 0) {
-            lastChecked = min(nextMatch, nextDirectory);
-          } else if (nextDirectory > 0) {
-            lastChecked = nextDirectory;
-          } else if (nextMatch > 0) {
-            lastChecked = nextMatch;
-          } else {
-            return false;
-          }
-        }
-      } else if (compare == '**') {
-        // if last pattern -> match
-        if (index + 1 >= patternParts.length &&
-            normalized.length >= lastChecked) {
-          return true;
-        } else {
-          // ignore until start of next pattern
-          final nextMatch =
-              normalized.indexOf(patternParts[index + 1], lastChecked);
-          if (nextMatch > 0) {
-            lastChecked = nextMatch;
-          } else {
-            return false;
-          }
-        }
+    final memo = <int, bool>{};
+    bool visit(int part, int offset) {
+      final key = part * (normalized.length + 1) + offset;
+      final cached = memo[key];
+      if (cached != null) {
+        return cached;
+      }
+      var result = false;
+      if (part >= patternParts.length) {
+        result = _isDirectory || offset == normalized.length;
       } else {
-        final endOfNextMatch = lastChecked + compare.length;
-        if (normalized.length >= endOfNextMatch &&
-            normalized.startsWith(compare, lastChecked)) {
-          if (index + 1 >= patternParts.length) {
-            return _isDirectory || normalized.length == endOfNextMatch;
+        final compare = patternParts[part];
+        if (compare == '*') {
+          final isLast = part + 1 >= patternParts.length;
+          if (isLast && _isDirectory) {
+            result = true;
           } else {
-            lastChecked = endOfNextMatch;
+            result = false;
+            var next = offset;
+            while (true) {
+              if (visit(part + 1, next)) {
+                result = true;
+                break;
+              }
+              if (next >= normalized.length || normalized[next] == '/') {
+                break;
+              }
+              next += 1;
+            }
           }
+        } else if (compare == '**') {
+          final isLast = part + 1 >= patternParts.length;
+          if (isLast) {
+            result = true;
+          } else {
+            result = false;
+            for (var next = offset; next <= normalized.length; next += 1) {
+              if (visit(part + 1, next)) {
+                result = true;
+                break;
+              }
+            }
+          }
+        } else if (normalized.startsWith(compare, offset)) {
+          result = visit(part + 1, offset + compare.length);
         } else {
-          return false;
+          result = false;
         }
       }
+      memo[key] = result;
+      return result;
     }
-    return false;
+
+    return visit(0, 0);
   }
+}
+
+/// Checks whether any path segment is '..'.
+bool _containsParentTraversal(String normalized) {
+  for (final segment in normalized.split('/')) {
+    if (segment == '..') {
+      return true;
+    }
+  }
+  return false;
 }

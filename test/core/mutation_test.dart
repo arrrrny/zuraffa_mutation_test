@@ -9,13 +9,13 @@ import 'package:mutation_test/src/core/range.dart';
 import 'package:test/test.dart';
 
 void main() {
-  var mut = Mutation(0, 'aaa');
+  final mut = Mutation(0, 'aaa');
   mut.replacements.addAll([
     LiteralReplacement('bbb'),
     LiteralReplacement('ccc'),
     LiteralReplacement('ddd')
   ]);
-  var text = 'moo aaa xxx aaa';
+  final text = 'moo aaa xxx aaa';
 
   test('Mutation Iteration with literal replacement', () {
     var index = 0;
@@ -33,10 +33,10 @@ void main() {
     }
   });
 
-  var exclusion = RegexRange(RegExp(r'/[*].*?[*]/', dotAll: true));
+  final exclusion = RegexRange(RegExp(r'/[*].*?[*]/', dotAll: true));
   test('Mutation Iteration with literal replacement in exclusion', () {
     var index = 0;
-    var text2 = 'moo /* aaa */ xxx /* aaa */';
+    final text2 = 'moo /* aaa */ xxx /* aaa */';
     for (final modified in mut.allMutations(text2, [], [exclusion])) {
       index += 1;
       print(modified);
@@ -45,9 +45,9 @@ void main() {
   });
 
   test('Mutation with whitelist', () {
-    var whitelist = LineRange(3, 10);
+    final whitelist = LineRange(3, 10);
     var index = 0;
-    var text2 = 'aaa \n aaa \n aaa \n aaa \n';
+    final text2 = 'aaa \n aaa \n aaa \n aaa \n';
     final expected = [
       'aaa \n aaa \n bbb \n aaa \n',
       'aaa \n aaa \n ccc \n aaa \n',
@@ -76,14 +76,15 @@ void main() {
     expect(index, 6);
   });
   group('regex', () {
-    var reg = RegexReplacement(r'$2 masd o\r\n $3 asdas \\\\$4\t\$123a $e $1');
+    final reg =
+        RegexReplacement(r'$2 masd o\r\n $3 asdas \\\\$4\t\$123a $e $1');
     test('Regex string without escape sequences', () {
       final expected = '\$2 masd o\r\n \$3 asdas \\\\\\\$4\t\$123a \$e \$1';
       expect(reg.text, expected);
     });
-    var mutation2 = Mutation(0, RegExp(r'([a]+) ([b]+) ([c]+) ([d]+)'));
+    final mutation2 = Mutation(0, RegExp(r'([a]+) ([b]+) ([c]+) ([d]+)'));
 
-    var reg2 = RegexReplacement(r'($4 $3 $2 $1)');
+    final reg2 = RegexReplacement(r'($4 $3 $2 $1)');
     mutation2.replacements.add(reg2);
     mutation2.replacements.add(reg);
     test('Mutation Iteration with regex replacement', () {
@@ -100,7 +101,7 @@ void main() {
     });
 
     test('Mutation Iteration with regex but wrong group count', () {
-      var mutation3 = Mutation(0, RegExp(r'([a]+) ([b]+)'));
+      final mutation3 = Mutation(0, RegExp(r'([a]+) ([b]+)'));
       mutation3.replacements.add(reg2);
       expect(() {
         final input = 'xxx aa bbbb ccc ddd xxx';
@@ -113,7 +114,7 @@ void main() {
 
   group('mutated line', () {
     test('mutation on linebreak', () {
-      var mut = createMutatedLine(
+      final mut = createMutatedLine(
         4,
         8,
         'smoe\n.collapsible {\nsdfsfsf\n',
@@ -134,7 +135,7 @@ void main() {
     });
 
     test('range inverted', () {
-      var mut = createMutatedLine(
+      final mut = createMutatedLine(
         8,
         4,
         'smoe\n.collapsible {\nsdfsfsf\n',
@@ -153,7 +154,7 @@ void main() {
     });
 
     test('out of range 1', () {
-      var mut = createMutatedLine(
+      final mut = createMutatedLine(
         -10,
         -5,
         'smoe\n.collapsible {\nsdfsfsf\n',
@@ -172,7 +173,7 @@ void main() {
     });
 
     test('out of range 2', () {
-      var mut = createMutatedLine(
+      final mut = createMutatedLine(
         -10,
         4,
         'smoe\n.collapsible {\nsdfsfsf\n',
@@ -191,7 +192,7 @@ void main() {
     });
 
     test('out of range 3', () {
-      var mut = createMutatedLine(
+      final mut = createMutatedLine(
         4,
         500,
         'smoe\n.collapsible {\nsdfsfsf\n',
@@ -210,7 +211,7 @@ void main() {
     });
 
     test('out of range 4', () {
-      var mut = createMutatedLine(
+      final mut = createMutatedLine(
         400,
         500,
         'smoe\n.collapsible {\nsdfsfsf\n',

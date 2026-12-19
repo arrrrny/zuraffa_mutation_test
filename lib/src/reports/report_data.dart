@@ -26,7 +26,7 @@ class ReportData {
   /// for a single rule. This method uses the parsed [index]
   /// for filtering.
   Map<String, FileMutationResults> filterResultsByRuleIndex(int index) {
-    Map<String, FileMutationResults> rv = {};
+    final Map<String, FileMutationResults> rv = {};
     testedFiles.forEach((file, results) {
       final tmp = FileMutationResults(results.path, results.contents);
       results.detectedMutations
