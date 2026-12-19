@@ -56,18 +56,24 @@ void writeJUnitReport(
 /// If [conformToJUnit] is set to true, the produced output will match
 /// the first schema, otherwise the second one.
 ///
+/// When [deterministic] is true, volatile fields (timestamp, hostname) are
+/// normalized to fixed values so identical inputs produce byte-identical
+/// output.
+///
 /// Layout:
 /// Each mutation rule is converted to a test suite.
 /// Each mutated line is a test case.
 ///
-String createXUnitReport(ReportData reporter, bool conformToJUnit) {
+String createXUnitReport(ReportData reporter, bool conformToJUnit,
+    {bool deterministic = false}) {
   final builder = xml.XmlBuilder();
   builder.processing('xml', 'version="1.0"');
   builder.element('testsuites', nest: () {
     for (final rule in reporter.rules) {
       builder.element('testsuite', nest: () {
         final filtered = reporter.filterResultsByRuleIndex(rule.index);
-        _addAttributesToTestSuite(filtered, rule, builder, conformToJUnit);
+        _addAttributesToTestSuite(filtered, rule, builder, conformToJUnit,
+            deterministic: deterministic);
         filtered.forEach((file, results) {
           _addTestCases(
               builder, file, results.detectedMutations, TestResult.Detected);
@@ -93,9 +99,12 @@ String createXUnitReport(ReportData reporter, bool conformToJUnit) {
 }
 
 void _addAttributesToTestSuite(Map<String, FileMutationResults> filtered,
-    Mutation rule, xml.XmlBuilder builder, bool conformToJUnit) {
+    Mutation rule, xml.XmlBuilder builder, bool conformToJUnit,
+    {bool deterministic = false}) {
   final tmpNow = DateTime.now().toIso8601String();
-  final now = tmpNow.substring(0, tmpNow.lastIndexOf('.'));
+  final now = deterministic
+      ? '1970-01-01T00:00:00'
+      : tmpNow.substring(0, tmpNow.lastIndexOf('.'));
   int tests = 0;
   int failures = 0;
   int errors = 0;
@@ -114,7 +123,7 @@ void _addAttributesToTestSuite(Map<String, FileMutationResults> filtered,
   builder.attribute('errors', errors);
   builder.attribute('time', total.inMilliseconds * 0.001);
   builder.attribute('timestamp', now);
-  String hostname = Platform.localHostname;
+  final hostname = deterministic ? 'localhost' : Platform.localHostname;
   builder.attribute('hostname', hostname);
 
   if (conformToJUnit) {

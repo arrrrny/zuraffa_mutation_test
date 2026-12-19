@@ -19,6 +19,9 @@ enum ReportFormat {
   /// Creates the report as xunit xml document.
   XUNIT,
 
+  /// Creates the report as structured JSON document.
+  json,
+
   /// Creates all reports at once.
   ALL,
 

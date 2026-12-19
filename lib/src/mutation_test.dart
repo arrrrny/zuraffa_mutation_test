@@ -169,7 +169,8 @@ class MutationTest {
       var shardCount = count;
       var shardOffset = 0;
       if (shard != null) {
-        final (start, end) = shard!.sliceBoundsAt(count, _globalMutantIndex);
+        final (start, end) =
+            shard!.sliceBoundsAt(count, _globalMutantIndex);
         shardCount = end - start;
         shardOffset = start;
         _globalMutantIndex += count;

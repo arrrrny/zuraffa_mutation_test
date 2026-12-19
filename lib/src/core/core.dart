@@ -15,3 +15,4 @@ export 'package:mutation_test/src/core/range.dart';
 export 'package:mutation_test/src/core/replacements.dart';
 export 'package:mutation_test/src/core/system_interactions.dart';
 export 'package:mutation_test/src/core/test_runner.dart';
+export 'package:mutation_test/src/core/shard.dart';
