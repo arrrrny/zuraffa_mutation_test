@@ -23,6 +23,9 @@ void main(List<String> arguments) async {
   final excludeStrings = 'exclude-strings';
   final concurrency = 'concurrency';
   final sandbox = 'sandbox';
+  final failFastTests = 'fail-fast-tests';
+  final bail = 'bail';
+  final maxSurvivors = 'max-survivors';
 
   final parser = ArgParser()
     ..addFlag(help,
@@ -88,6 +91,20 @@ void main(List<String> arguments) async {
             'Run every mutation in an isolated copy of the project instead of the working tree',
         negatable: false,
         defaultsTo: false)
+    ..addFlag(failFastTests,
+        help:
+            'Stop a test command as soon as a test fails. Adds --fail-fast and streams the json events of dart/flutter test commands',
+        negatable: true,
+        defaultsTo: false)
+    ..addFlag(bail,
+        abbr: 'B',
+        help:
+            'Stop the mutation test run after the first surviving mutant (same as --max-survivors 1)',
+        negatable: false,
+        defaultsTo: false)
+    ..addOption(maxSurvivors,
+        help: 'Stop the mutation test run after N surviving mutants',
+        valueHelp: 'N')
     ..addOption(format,
         abbr: 'f',
         help: 'Sets the report file format',
@@ -168,6 +185,17 @@ void main(List<String> arguments) async {
           argResults.wasParsed(builtin) &&
           (argResults[builtin] as bool)) ||
       (ruleDocuments.isEmpty && (argResults[builtin] as bool));
+  int? survivorLimit;
+  final maxSurvivorsValue = argResults[maxSurvivors] as String?;
+  if (maxSurvivorsValue != null) {
+    survivorLimit = int.tryParse(maxSurvivorsValue);
+    if (survivorLimit == null || survivorLimit <= 0) {
+      handleCommandLineError(
+          parser, '--$maxSurvivors must be a positive integer');
+    }
+  } else if (argResults[bail] as bool) {
+    survivorLimit = 1;
+  }
   var foundAll = true;
   try {
     final mutations = MutationTest(argResults.rest,
@@ -178,7 +206,9 @@ void main(List<String> arguments) async {
         coverage: argResults[coverage] as String?,
         excludeStrings: argResults[excludeStrings] as bool,
         concurrency: concurrencyValue,
-        sandbox: argResults[sandbox] as bool);
+        sandbox: argResults[sandbox] as bool,
+        failFastTests: argResults[failFastTests] as bool,
+        maxSurvivors: survivorLimit);
 
     ProcessSignal.sigint.watch().listen((signal) {
       print('\nReceived system interrupt!');

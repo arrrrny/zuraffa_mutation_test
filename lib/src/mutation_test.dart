@@ -50,6 +50,12 @@ class MutationTest {
   /// If strings should be excluded.
   bool excludeStrings;
 
+  /// Stops test commands on the first failing test.
+  final bool failFastTests;
+
+  /// Stops the run after this many surviving mutants.
+  final int? maxSurvivors;
+
   /// Abstraction for the system.
   late SystemInteractions system;
 
@@ -104,7 +110,9 @@ class MutationTest {
       this.sandbox = false,
       String? projectRoot,
       this.sandboxBasePath,
-      this.useCopyOnWrite = true})
+      this.useCopyOnWrite = true,
+      this.failFastTests = false,
+      this.maxSurvivors})
       : projectRoot = projectRoot ?? Directory.current.path {
     if (concurrency < 1) {
       throw ArgumentError.value(concurrency, 'concurrency', 'must be >= 1');
@@ -130,6 +138,10 @@ class MutationTest {
     var foundAll = true;
     if (inputs.isNotEmpty) {
       for (final file in inputs) {
+        if (!_continue) {
+          foundAll = false;
+          break;
+        }
         final result = await _runMutationTest(file, dry,
             ruleFiles: ruleFiles, addBuiltin: builtinRules);
         foundAll = result && foundAll;
@@ -141,7 +153,7 @@ class MutationTest {
           useDefaultConfig: true);
     }
     createReport(reporter, outputPath, format, coverageData);
-    return foundAll;
+    return foundAll && !_bailTriggered;
   }
 
   /// Runs the mutation tests using the xml configuration file [inputFile].
@@ -298,8 +310,10 @@ class MutationTest {
       configuration.parseXMLString(dartExcludeStringsConfiguration());
     }
     configuration.inferCommandsIfEmpty();
+    configuration.failFastTests = failFastTests;
     configuration.validate();
     reporter.quality = configuration.ratings;
+    reporter.maxSurvivors = maxSurvivors;
     bar.threshold = configuration.ratings.failure;
     return MutationData(configuration, tests, TargetFile('', []), '', reporter,
         bar, coverageData);
@@ -312,7 +326,8 @@ class MutationTest {
     if (cfg.dry) {
       return;
     }
-    final test = await executor.run(cfg, system, outputOnFailure: true);
+    final test = await executor.run(cfg, system,
+        outputOnFailure: true, allowEarlyKill: false);
     if (test.result != TestResult.Undetected) {
       throw MutationError(
           'Running the test commands failed with unmodified code! Aborting.');
@@ -354,6 +369,13 @@ class MutationTest {
           final result = await functor(data, m);
           if (result) {
             failed += 1;
+          }
+          if (data.results.bailTriggered) {
+            _bailTriggered = true;
+            _continue = false;
+            data.results.system.writeLine(
+                'Bail limit reached: ${data.results.maxSurvivors} surviving mutant(s). Stopping the mutation test run.');
+            return failed;
           }
         }
       } catch (e) {
@@ -455,6 +477,12 @@ class MutationTest {
   /// All test runners that may currently have a child process running.
   final Set<TestRunner> _activeTestRunners = {};
 
+  bool _bailTriggered = false;
+
+  /// Whether the run was stopped because the maximum number of surviving
+  /// mutants was reached.
+  bool get bailTriggered => _bailTriggered;
+
   /// Aborts the tests and restores the original state of the source code.
   void abortMutationTest() {
     _continue = false;
@@ -512,10 +540,22 @@ Future<_MutantOutcome> _evaluate(MutationData data, MutatedCode mutated,
 /// Records the [outcome] of [mutated] in the report of [data].
 void _applyOutcome(
     MutationData data, MutatedCode mutated, _MutantOutcome outcome) {
+  final report = outcome.report;
   if (outcome.elapsed != null) {
     mutated.line.elapsed = outcome.elapsed!;
   }
-  data.results.addTestReport(data.filename.path, mutated.line, outcome.report);
+  data.results.addTestReport(data.filename.path, mutated.line, report);
+  if (report.killingTest != null) {
+    data.results.system
+        .verboseWriteLine('Killed by test: ${report.killingTest}');
+  }
+  if (report.result == TestResult.Undetected &&
+      data.results.maxSurvivors != null) {
+    data.results.survivorCount += 1;
+    if (data.results.survivorCount >= data.results.maxSurvivors!) {
+      data.results.bailTriggered = true;
+    }
+  }
 }
 
 /// A mutant that waits for its test run.

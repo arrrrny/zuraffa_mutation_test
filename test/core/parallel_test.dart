@@ -327,7 +327,7 @@ class _TimedRunner extends TestRunner {
 
   @override
   Future<TestReport> run(Configuration config, SystemInteractions sys,
-      {bool outputOnFailure = false}) async {
+      {bool outputOnFailure = false, bool allowEarlyKill = true}) async {
     runCallCount += 1;
     final mutated = system.lastWrittenText ?? '';
     final verdict = mutated.contains('bbb')
@@ -372,7 +372,7 @@ class _BlockingRunner extends TestRunner {
 
   @override
   Future<TestReport> run(Configuration config, SystemInteractions sys,
-      {bool outputOnFailure = false}) async {
+      {bool outputOnFailure = false, bool allowEarlyKill = true}) async {
     if (system.lastWrittenText == null) {
       // The pre-flight check on unmodified sources.
       return TestReport(TestResult.Undetected);
@@ -419,7 +419,7 @@ class _ThrowingRunner extends TestRunner {
 
   @override
   Future<TestReport> run(Configuration config, SystemInteractions sys,
-      {bool outputOnFailure = false}) async {
+      {bool outputOnFailure = false, bool allowEarlyKill = true}) async {
     if (system.lastWrittenText == null) {
       return TestReport(TestResult.Undetected);
     }
