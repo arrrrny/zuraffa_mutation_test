@@ -114,7 +114,7 @@ void main(List<String> arguments) async {
     exit(0);
   }
 
-  var reportFormatStr = argResults[format];
+  final reportFormatStr = argResults[format] as String;
   var fmt = ReportFormat.NONE;
   if (reportFormatStr == 'html') {
     fmt = ReportFormat.HTML;
@@ -131,31 +131,31 @@ void main(List<String> arguments) async {
   } else if (reportFormatStr == 'all') {
     fmt = ReportFormat.ALL;
   } else {
-    print('Unsupported output format: $reportFormatStr');
-    printUsage(parser);
+    stderr.writeln('Unsupported output format: $reportFormatStr');
+    printUsage(parser, 2);
   }
 
-  var ruleDocuments = argResults[rules];
-  var isVerbose = argResults[verbose];
-  var isQuiet = argResults[quiet];
+  final ruleDocuments = argResults[rules] as List<String>;
+  var isVerbose = argResults[verbose] as bool;
+  final isQuiet = argResults[quiet] as bool;
 
   if (isQuiet) {
     isVerbose = false;
   }
 
-  var addBuiltin = (ruleDocuments.isNotEmpty &&
+  final addBuiltin = (ruleDocuments.isNotEmpty &&
           argResults.wasParsed(builtin) &&
-          argResults[builtin]) ||
-      (ruleDocuments.isEmpty && argResults[builtin]);
+          (argResults[builtin] as bool)) ||
+      (ruleDocuments.isEmpty && (argResults[builtin] as bool));
   var foundAll = true;
   try {
-    var mutations = MutationTest(
-        argResults.rest, argResults[output], isVerbose, argResults[dry], fmt,
+    final mutations = MutationTest(argResults.rest,
+        argResults[output] as String, isVerbose, argResults[dry] as bool, fmt,
         ruleFiles: ruleDocuments,
         builtinRules: addBuiltin,
         quiet: isQuiet,
-        coverage: argResults[coverage],
-        excludeStrings: argResults[excludeStrings]);
+        coverage: argResults[coverage] as String?,
+        excludeStrings: argResults[excludeStrings] as bool);
 
     ProcessSignal.sigint.watch().listen((signal) {
       print('\nReceived system interrupt!');
@@ -167,24 +167,25 @@ void main(List<String> arguments) async {
     handleProcessingError(e.toString());
   }
   if (!foundAll) {
-    exit(-1);
+    exit(1);
   }
   exit(0);
 }
 
-void handleCommandLineError(dynamic parser, [String errorMessage = '']) {
+void handleCommandLineError(ArgParser parser, [String errorMessage = '']) {
   if (errorMessage != '') {
-    print('Error while parsing command line arguments:\n  $errorMessage');
+    stderr.writeln(
+        'Error while parsing command line arguments:\n  $errorMessage');
   }
   printUsage(parser, 2);
 }
 
 void handleProcessingError([String errorMessage = '']) {
-  print('Error while processing:\n  $errorMessage');
-  exit(1);
+  stderr.writeln('Error while processing:\n  $errorMessage');
+  exit(2);
 }
 
-void printHelp(dynamic parser) {
+void printHelp(ArgParser parser) {
   print('''
 Usage : mutation-test <options> <input xml or source files...>  
 A program that mutates your source code and verifies that the test commands
@@ -235,11 +236,11 @@ Options:''');
   print(parser.usage);
 }
 
-void printUsage(dynamic parser, [int exitCode = 0]) {
-  print('''
+void printUsage(ArgParser parser, [int exitCode = 0]) {
+  stderr.writeln('''
 Usage : mutation-test <options> <input xml or source files...>  
 Options:''');
-  print(parser.usage);
+  stderr.writeln(parser.usage);
   exit(exitCode);
 }
 
