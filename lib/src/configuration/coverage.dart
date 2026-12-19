@@ -14,27 +14,26 @@ class FileCoverage {
 
   FileCoverage(this.filename) : coverage = {};
 
-  /// Checks if any line in between start and end is not covered.
+  /// Checks if every instrumented line in between start and end is not covered.
   ///
-  /// Returns true if the line was instrumented and not covered by tests.
+  /// Returns true if at least one line in the range was instrumented and
+  /// none of the instrumented lines were covered by tests. A range without
+  /// any instrumented line returns false (fail closed).
   bool isUncovered(int start, int end) {
-    if (start < end) {
-      int notCoveredCount = 0;
-      for (int line = start; line <= end; ++line) {
-        if (_containsUncoveredLine(line)) {
-          notCoveredCount += 1;
+    var instrumented = 0;
+    var uncoveredCount = 0;
+    for (int line = start; line <= end; ++line) {
+      if (coverage.containsKey(line)) {
+        instrumented += 1;
+        if (coverage[line] == 0) {
+          uncoveredCount += 1;
         }
       }
-      return notCoveredCount == end - start;
     }
-    return _containsUncoveredLine(start);
-  }
-
-  bool _containsUncoveredLine(int line) {
-    if (coverage.containsKey(line)) {
-      return coverage[line] == 0;
+    if (instrumented == 0) {
+      return false;
     }
-    return false;
+    return uncoveredCount == instrumented;
   }
 
   /// Returns true if a [line] is instrumented and executed
@@ -75,7 +74,9 @@ class ProjectLineCoverage {
   bool isCoveredByTests(String file, int lineStart, [int lineEnd = -1]) {
     final info = getFileOrNull(file);
     if (info != null) {
-      final rv = info.isUncovered(lineStart, lineEnd);
+      // lineEnd < 0 means "single line": treat the range as [lineStart, lineStart].
+      final end = lineEnd < lineStart ? lineStart : lineEnd;
+      var rv = info.isUncovered(lineStart, end);
       return !rv;
     }
     return true;
