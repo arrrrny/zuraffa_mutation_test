@@ -30,6 +30,10 @@ class Configuration {
   /// The commands to execute to detect mutations
   List<Command> commands;
 
+  /// Enables test level early termination for all commands that do not
+  /// override it. Set from the command line.
+  bool failFastTests = false;
+
   /// Lists the excluded sections in files
   List<Range> exclusions;
 
@@ -344,6 +348,18 @@ class Configuration {
     if (timeout != null) {
       cmd.timeout = Duration(seconds: int.parse(timeout));
     }
+    final failFast = element.getAttribute('fail-fast');
+    if (failFast != null) {
+      if (failFast == 'true') {
+        cmd.failFast = true;
+      } else if (failFast == 'false') {
+        cmd.failFast = false;
+      } else {
+        throw MutationError(
+            'The fail-fast attribute of a <command> must be "true" or "false", got "$failFast"!');
+      }
+    }
+    cmd.reporter = element.getAttribute('reporter');
     cmd.directory = element.getAttribute('working-directory');
     commands.add(cmd);
   }

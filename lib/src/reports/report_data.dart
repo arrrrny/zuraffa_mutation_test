@@ -60,6 +60,15 @@ class ReportData {
   List<String> inputFiles = [];
   Ratings quality = Ratings();
 
+  /// Stops the run after this many surviving mutants were recorded.
+  int? maxSurvivors;
+
+  /// The number of surviving mutants recorded so far.
+  int survivorCount = 0;
+
+  /// Whether the run was stopped because [maxSurvivors] was reached.
+  bool bailTriggered = false;
+
   final Stopwatch _timer = Stopwatch();
 
   Duration get elapsed => _timer.elapsed;

@@ -1,0 +1,125 @@
+// Copyright 2021, domohuhn.
+// License: BSD-3-Clause
+// See LICENSE for the full text of the license
+
+import 'dart:convert';
+
+/// Parses the machine readable json events of `dart test` and `flutter test`
+/// incrementally while the test process is running.
+///
+/// The class keeps the trailing partial line between chunks, ignores lines
+/// that are not json (the test runners interleave plain log output) and
+/// reports the first observed test failure or load error. The caller is
+/// expected to kill the test process as soon as [failed] becomes true.
+class TestEventMonitor {
+  final StringBuffer _pending = StringBuffer();
+  final Map<int, String> _testNames = {};
+
+  bool _failed = false;
+  String? _killingTest;
+
+  /// True once an event proved that the suite has a failure or load error.
+  bool get failed => _failed;
+
+  /// The name (or id) of the test that proved the failure, if available.
+  String? get killingTest => _killingTest;
+
+  /// Feeds one raw stdout [chunk].
+  ///
+  /// Returns true as soon as a failure or load error was observed. The
+  /// method is safe to call with partial lines, multiple lines and non json
+  /// content.
+  bool feedChunk(String chunk) {
+    if (_failed) {
+      return true;
+    }
+    final text = _pending.toString() + chunk;
+    _pending.clear();
+    final lines = text.split('\n');
+    _pending.write(lines.removeLast());
+    for (final line in lines) {
+      _parseLine(line);
+      if (_failed) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Parses the pending line if the stream ended without a trailing newline.
+  ///
+  /// Returns true as soon as a failure or load error was observed.
+  bool finish() {
+    if (_failed) {
+      return true;
+    }
+    if (_pending.isNotEmpty) {
+      final line = _pending.toString();
+      _pending.clear();
+      _parseLine(line);
+    }
+    return _failed;
+  }
+
+  void _parseLine(String line) {
+    final trimmed = line.trim();
+    if (!trimmed.startsWith('{')) {
+      return;
+    }
+    Object? decoded;
+    try {
+      decoded = jsonDecode(trimmed);
+    } catch (_) {
+      return;
+    }
+    if (decoded is! Map) {
+      return;
+    }
+    switch (decoded['type']) {
+      case 'testStart':
+        final test = decoded['test'];
+        if (test is Map) {
+          final id = _asInt(test['id']);
+          final name = test['name'];
+          if (id != null && name is String) {
+            _testNames[id] = name;
+          }
+        }
+        break;
+      case 'testDone':
+        final result = decoded['result'];
+        if (result == 'failure' || result == 'error') {
+          _recordFailure(_asInt(decoded['testID']));
+        }
+        break;
+      case 'error':
+        _recordFailure(_asInt(decoded['testID']));
+        break;
+      case 'done':
+        if (decoded['success'] == false) {
+          _recordFailure(null);
+        }
+        break;
+    }
+  }
+
+  void _recordFailure(int? testId) {
+    _failed = true;
+    if (testId != null) {
+      _killingTest ??= _testNames[testId] ?? 'test $testId';
+    }
+  }
+
+  static int? _asInt(Object? value) {
+    if (value is int) {
+      return value;
+    }
+    if (value is num) {
+      return value.toInt();
+    }
+    if (value is String) {
+      return int.tryParse(value);
+    }
+    return null;
+  }
+}

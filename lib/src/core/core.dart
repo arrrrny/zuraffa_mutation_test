@@ -14,4 +14,5 @@ export 'package:mutation_test/src/core/progress_bar.dart';
 export 'package:mutation_test/src/core/range.dart';
 export 'package:mutation_test/src/core/replacements.dart';
 export 'package:mutation_test/src/core/system_interactions.dart';
+export 'package:mutation_test/src/core/test_events.dart';
 export 'package:mutation_test/src/core/test_runner.dart';

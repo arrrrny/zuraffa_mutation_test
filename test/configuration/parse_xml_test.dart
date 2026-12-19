@@ -163,7 +163,48 @@ void main() {
       configuration.parseXMLString(_noRoot);
     }, throwsException);
   });
+
+  test('Parse command early termination attributes', () {
+    final configuration = Configuration(mock, true);
+    configuration.parseXMLString(_earlyTerminationCommands);
+    expect(configuration.commands.length, 4);
+    expect(configuration.commands[0].failFast, true);
+    expect(configuration.commands[0].reporter, 'json');
+    expect(configuration.commands[1].failFast, false);
+    expect(configuration.commands[1].reporter, isNull);
+    expect(configuration.commands[2].failFast, isNull);
+    expect(configuration.commands[2].reporter, isNull);
+    expect(configuration.commands[3].reporter, 'expanded');
+  });
+
+  test('Input error - invalid fail-fast attribute', () {
+    final configuration = Configuration(mock, true);
+    expect(() {
+      configuration.parseXMLString(_invalidFailFast);
+    }, throwsException);
+  });
 }
+
+String _earlyTerminationCommands = '''
+<?xml version="1.0" encoding="UTF-8"?>
+<mutations version="1.2">
+  <commands>
+    <command fail-fast="true" reporter="json">dart test</command>
+    <command fail-fast="false">dart test</command>
+    <command>dart test</command>
+    <command reporter="expanded">dart test</command>
+  </commands>
+</mutations>
+''';
+
+String _invalidFailFast = '''
+<?xml version="1.0" encoding="UTF-8"?>
+<mutations version="1.2">
+  <commands>
+    <command fail-fast="maybe">dart test</command>
+  </commands>
+</mutations>
+''';
 
 String _wrongVersion = '''
 <?xml version="1.0" encoding="UTF-8"?>
