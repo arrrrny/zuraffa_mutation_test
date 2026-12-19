@@ -4,21 +4,68 @@
 import 'package:mutation_test/src/core/commands.dart';
 import 'package:mutation_test/src/configuration/configuration.dart';
 import 'package:mutation_test/src/core/system_interactions.dart';
+import 'package:mutation_test/src/core/test_selection.dart';
 import 'dart:io';
 import 'dart:convert';
 
 /// Runs the tests for mutations and stores the results.
 class TestRunner {
+  Configuration? _selectionConfiguration;
+  TestSelectionEngine? _selection;
+
+  TestSelectionEngine _selectionEngine(
+      Configuration config, SystemInteractions system) {
+    if (_selection == null || !identical(_selectionConfiguration, config)) {
+      _selectionConfiguration = config;
+      _selection = TestSelectionEngine(system, config);
+    }
+    return _selection!;
+  }
+
+  /// Prints the number of test files the import graph selected for
+  /// [targetFile], so test selection can be audited. Verbose runs print it
+  /// for every file, dry runs always print it.
+  void reportSelection(
+      Configuration config, SystemInteractions system, String targetFile,
+      {bool dry = false}) {
+    for (final command in config.commands) {
+      final engine = _selectionEngine(config, system);
+      if (engine.effectiveSelection(command) != TestSelection.imports) {
+        continue;
+      }
+      final count = engine.impactedTests(command, targetFile).length;
+      final line = 'select-tests: $targetFile -> $count impacted test file(s)';
+      if (dry) {
+        system.writeLine(line);
+      } else {
+        system.verboseWriteLine(line);
+      }
+      return;
+    }
+  }
+
   /// Runs all test commands from [config] in document order.
   ///
+  /// When [targetFile] is given and test selection is active, each command
+  /// runs only the tests that can observe a mutation in that file.
   /// The method will report aggregate of the result in and some other data.
   /// If [outputOnFailure] is true, the complete command output will be printed in case of failure.
   Future<TestReport> run(Configuration config, SystemInteractions system,
-      {bool outputOnFailure = false}) async {
+      {bool outputOnFailure = false, String? targetFile}) async {
     for (final cmd in config.commands) {
-      var result = await _start(cmd, system, outputOnFailure: outputOnFailure);
+      var effective = cmd;
+      if (targetFile != null) {
+        final selected =
+            _selectionEngine(config, system).commandFor(cmd, targetFile);
+        if (selected == null) {
+          return TestReport(TestResult.NotCovered, command: cmd);
+        }
+        effective = selected;
+      }
+      var result =
+          await _start(effective, system, outputOnFailure: outputOnFailure);
       if (result != TestResult.Undetected) {
-        return TestReport(result, command: cmd);
+        return TestReport(result, command: effective);
       }
     }
     return TestReport(TestResult.Undetected);

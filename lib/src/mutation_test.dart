@@ -6,6 +6,7 @@ import 'package:mutation_test/src/core/core.dart';
 import 'package:mutation_test/src/reports/create_report.dart';
 import 'package:mutation_test/src/reports/report_data.dart';
 import 'package:mutation_test/src/configuration/configuration.dart';
+import 'package:mutation_test/src/configuration/path_matcher.dart';
 import 'package:mutation_test/src/reports/report_formats.dart';
 import 'package:mutation_test/src/configuration/builtin_rules.dart';
 import 'package:mutation_test/src/configuration/coverage.dart';
@@ -48,6 +49,15 @@ class MutationTest {
   /// If strings should be excluded.
   bool excludeStrings;
 
+  /// How tests are selected for a mutation.
+  TestSelection selectTests;
+
+  /// What to do when no test statically depends on a mutated file.
+  UntestedPolicy untestedPolicy;
+
+  /// Test globs that are always run, regardless of the import graph.
+  List<String> alwaysRunTests;
+
   /// Abstraction for the system.
   late SystemInteractions system;
 
@@ -81,7 +91,10 @@ class MutationTest {
       this.quiet = false,
       PlatformFactory? platform,
       String? coverage,
-      this.excludeStrings = false}) {
+      this.excludeStrings = false,
+      this.selectTests = TestSelection.none,
+      this.untestedPolicy = UntestedPolicy.fullSuite,
+      this.alwaysRunTests = const []}) {
     platformFactory = platform ?? PlatformFactory();
     system = platformFactory.createSystemInteractions(
         verbose: verbose, quiet: quiet);
@@ -149,12 +162,14 @@ class MutationTest {
         continue;
       }
 
+      data.test.reportSelection(
+          data.configuration, data.results.system, current.path,
+          dry: dry);
       var failed = await _doMutationTests(data);
       data.bar.endFile(failed);
       if (dry) {
         continue;
       }
-
       // restore original
       system.writeFile(current.path, source);
       if (!_continue) {
@@ -244,6 +259,10 @@ class MutationTest {
       system.writeLine('[experimental] exclusion of strings is enabled');
       configuration.parseXMLString(dartExcludeStringsConfiguration());
     }
+    configuration.selectTests = selectTests;
+    configuration.untestedPolicy = untestedPolicy;
+    configuration.alwaysRunTests =
+        alwaysRunTests.map((pattern) => PathMatcher(pattern, false)).toList();
     configuration.inferCommandsIfEmpty();
     configuration.validate();
     reporter.quality = configuration.ratings;
@@ -344,7 +363,8 @@ Future<bool> _runTest(MutationData data, MutatedCode mutated) async {
   }
   final Stopwatch timer = Stopwatch()..start();
   data.results.system.writeFile(data.filename.path, mutated.text);
-  final test = await data.test.run(data.configuration, data.results.system);
+  final test = await data.test.run(data.configuration, data.results.system,
+      targetFile: data.filename.path);
   timer.stop();
   mutated.line.elapsed = timer.elapsed;
   data.results.addTestReport(data.filename.path, mutated.line, test);

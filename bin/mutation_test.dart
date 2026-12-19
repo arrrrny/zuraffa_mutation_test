@@ -21,6 +21,9 @@ void main(List<String> arguments) async {
   final format = 'format';
   final quiet = 'quiet';
   final excludeStrings = 'exclude-strings';
+  final selectTests = 'select-tests';
+  final untestedPolicy = 'untested-policy';
+  final alwaysRunTests = 'always-run-tests';
 
   final parser = ArgParser()
     ..addFlag(help,
@@ -80,6 +83,19 @@ void main(List<String> arguments) async {
         help: 'Sets the report file format',
         allowed: ['html', 'md', 'xml', 'junit', 'xunit', 'all', 'none'],
         defaultsTo: 'html')
+    ..addOption(selectTests,
+        help:
+            'Static Dart test selection. "imports" runs only the test files that transitively import the mutated file',
+        allowed: ['none', 'imports'],
+        defaultsTo: 'none')
+    ..addOption(untestedPolicy,
+        help:
+            'What to do when no test depends on a mutated file: run the full suite or skip it and report the mutation as uncovered',
+        allowed: ['full-suite', 'skip'],
+        defaultsTo: 'full-suite')
+    ..addMultiOption(alwaysRunTests,
+        help: 'Test file globs that are always run (e.g. integration tests)',
+        valueHelp: 'glob')
     ..addMultiOption(rules,
         abbr: 'r',
         help: 'Load the rules from the given XML Document',
@@ -147,6 +163,13 @@ void main(List<String> arguments) async {
           argResults.wasParsed(builtin) &&
           argResults[builtin]) ||
       (ruleDocuments.isEmpty && argResults[builtin]);
+  final selection = argResults[selectTests] == 'imports'
+      ? TestSelection.imports
+      : TestSelection.none;
+  final policy = argResults[untestedPolicy] == 'skip'
+      ? UntestedPolicy.skip
+      : UntestedPolicy.fullSuite;
+  final alwaysRun = argResults[alwaysRunTests] as List<String>;
   var foundAll = true;
   try {
     var mutations = MutationTest(
@@ -155,7 +178,10 @@ void main(List<String> arguments) async {
         builtinRules: addBuiltin,
         quiet: isQuiet,
         coverage: argResults[coverage],
-        excludeStrings: argResults[excludeStrings]);
+        excludeStrings: argResults[excludeStrings],
+        selectTests: selection,
+        untestedPolicy: policy,
+        alwaysRunTests: alwaysRun);
 
     ProcessSignal.sigint.watch().listen((signal) {
       print('\nReceived system interrupt!');
