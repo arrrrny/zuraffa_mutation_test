@@ -70,7 +70,7 @@ class SystemInteractions {
   List<String> listDirectoryContents(
       String path, bool recurse, List<RegExp> patterns) {
     final files = <String>{};
-    var tree = Directory(path).listSync(recursive: recurse);
+    final tree = Directory(path).listSync(recursive: recurse);
     for (var f in tree) {
       if (f is Link || f is Directory) {
         continue;

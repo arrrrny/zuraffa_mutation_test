@@ -54,7 +54,7 @@ class IterableMutation extends Iterable<MutatedCode> {
 /// Wrapper for the return value of the iterator.
 class MutatedCode {
   /// The full content of the mutated file
-  String text;
+  final String text;
 
   /// Information about the mutated line.
   MutatedLine line;
