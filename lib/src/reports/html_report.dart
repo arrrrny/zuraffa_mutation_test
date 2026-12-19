@@ -96,6 +96,10 @@ String _createMutationReportList(
       if (mut.mutation.id != null) {
         rv.write('<span class="tooltip">Id: ${mut.mutation.id}</span>');
       }
+      if (mut.killingTest != null) {
+        rv.write('<span class="tooltip">Killed by: '
+            '${escapeCharsForHtml(mut.killingTest!)}</span>');
+      }
       rv.write('</td></tr>');
 
       ++i;

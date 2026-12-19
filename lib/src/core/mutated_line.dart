@@ -27,6 +27,10 @@ class MutatedLine {
   /// The time needed to perform and verify this mutation
   Duration elapsed = Duration();
 
+  /// The test that detected this mutation, when the early termination
+  /// observed a failing test event.
+  String? killingTest;
+
   /// the order in the list of replacements for this rule
   int replacementIndex = 0;
 

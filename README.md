@@ -356,13 +356,15 @@ Here is a table of all XML elements that are parsed by this program:
 | file        | lines                           |             | Contains the path the to file as text. If there are lines children present, only the given lines are mutated. |
 | lines       |                                 | begin, end  | Specifies an interval of lines \[begin,end\] in the source file. |
 | matching    |                                 | pattern     | Specifies the pattern for the file names in the directory.
-| command     |                                 | name, group, expected-return, timeout      | Contains the command to execute as text. All attributes are optional. |
+| command     |                                 | name, group, expected-return, timeout, fail-fast, reporter, retry      | Contains the command to execute as text. All attributes are optional. |
 | token       |                                 | begin, end  | A range in the source file delimited by the begin and end tokens. |
 | literal     | mutation                        | id, text    | Matches the string in attribute text and replaces it with its children. |
 | regex       | mutation                        | id, pattern, dotAll | A pattern for a regular expression. The expression is always multiline and processes the complete file. You can use "." to match newlines if the optional attribute dotAll is set to true. |
 | mutation    |                                 | text        | A replacement for a match. If this element is a child of a regex node, then capture groups can be used in the text via $i. |
 | threshold   | rating                          | failure     | Configures the limit for a failed analysis and the quality ratings |
 | rating      |                                 | over, name  | A quality rating. Attribute over is the lowest percentage for this rating.  |
+
+When `--fail-fast-tests` is enabled, commands that run `dart test` or `flutter test` are started with `--fail-fast` and the `json` reporter, and the process tree is killed as soon as a test failure is streamed. The `command` attributes `fail-fast`, `reporter` and `retry` fine tune this per command. Set `retry` to the retry count of your test runner (for example the `retry` option in dart_test.yaml): a retried test reports a failure for every attempt, but its final result only after the last attempt, so early termination must not act on attempt failures while retries are possible.
 
 ## Command line arguments
 
@@ -388,6 +390,9 @@ The program accepts the following command line arguments:
 |                | --exclude-strings         | Adds experimental string exclusion                                                                         |
 |                | --shard=<index/total>     | Runs only the slice of the mutant plan for shard \<index\> of \<total\> (e.g. "2/8"), so one mutation run can be split across CI jobs. |
 |                | --deterministic           | Renders machine-readable reports with normalized volatile fields (timestamps, hostname, elapsed times) for byte-identical output. |
+|                | --fail-fast-tests        | Stops a test command as soon as a test fails (adds --fail-fast and reads the json events of dart/flutter test commands) |
+| -B             | --bail                    | Stops the mutation test run after the first surviving mutant (same as --max-survivors 1)                  |
+|                | --max-survivors=<N>       | Stops the mutation test run after N surviving mutants                                                    |
 
 The rest are excepted to be paths to input XML configuration files.
 
