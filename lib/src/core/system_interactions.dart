@@ -68,8 +68,8 @@ class SystemInteractions {
   /// If [recurse] is set to true, then the subdirectories will also be included.
   List<String> listDirectoryContents(
       String path, bool recurse, List<RegExp> patterns) {
-    List<String> files = [];
-    var tree = Directory(path).listSync(recursive: recurse);
+    final List<String> files = [];
+    final tree = Directory(path).listSync(recursive: recurse);
     for (var f in tree) {
       if (f is Link || f is Directory) {
         continue;

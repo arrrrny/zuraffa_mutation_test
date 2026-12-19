@@ -40,7 +40,7 @@ class ProgressBar {
   @override
   String toString() {
     var rv = left;
-    var percent = 100 * progress;
+    final percent = 100 * progress;
 
     var suffix = right;
     var textLength = rv.length + suffix.length;
@@ -49,7 +49,7 @@ class ProgressBar {
       textLength += 4;
     }
     if (showTotal) {
-      var tmp = current != maximum
+      final tmp = current != maximum
           ? ' ($current/$maximum$totalSuffix)'
           : ' ($maximum$totalSuffix)';
       textLength += tmp.length;
@@ -75,7 +75,7 @@ class ProgressBar {
     } else {
       rv += bar * lower;
     }
-    var rest = space - lower;
+    final rest = space - lower;
     if (rest > 0) {
       rv += blank * rest;
     }

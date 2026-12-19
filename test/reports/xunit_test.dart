@@ -13,15 +13,15 @@ import '../core/mock_system_interactions.dart';
 void main() {
   group('Xunit', () {
     test('Create Empty Xunit report', () {
-      var reporter = ReportData(true, MockSystemInteractions());
+      final reporter = ReportData(true, MockSystemInteractions());
       reporter.addInputFile('test.xml');
-      var result = createXUnitReport(reporter, false);
+      final result = createXUnitReport(reporter, false);
       expect(result, '<?xml version="1.0"?>\n<testsuites/>');
     });
 
     test('Create xunit report', () {
       final reporter = createTestData();
-      var result = createXUnitReport(reporter, false);
+      final result = createXUnitReport(reporter, false);
       // exclude report creation time and hostname
       expect(result.substring(0, _expectedXunit.length), _expectedXunit);
       final endOfDate = _expectedXunit.length + 19;
@@ -47,15 +47,15 @@ void main() {
 
   group('Junit', () {
     test('Create Empty Junit report', () {
-      var reporter = ReportData(true, MockSystemInteractions());
+      final reporter = ReportData(true, MockSystemInteractions());
       reporter.addInputFile('test.xml');
-      var result = createXUnitReport(reporter, true);
+      final result = createXUnitReport(reporter, true);
       expect(result, '<?xml version="1.0"?>\n<testsuites/>');
     });
 
     test('Create Junit report', () {
       final reporter = createTestData();
-      var result = createXUnitReport(reporter, true);
+      final result = createXUnitReport(reporter, true);
       // exclude report creation time and hostname
       expect(result.substring(0, _expectedXunit.length), _expectedXunit);
       final endOfDate = _expectedXunit.length + 19;

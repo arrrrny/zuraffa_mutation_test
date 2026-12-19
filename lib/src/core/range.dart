@@ -21,12 +21,12 @@ class TokenRange extends Range {
   /// defined by the start and end token in this instance.
   @override
   bool isInRange(String text, int position) {
-    var start = findFirstTokenBeforePosition(text, position, startToken);
+    final start = findFirstTokenBeforePosition(text, position, startToken);
     if (start < 0) {
       return false;
     }
-    var shiftEnd = endToken.length;
-    var end = findFirstTokenAfterPosition(text, start + 1, endToken);
+    final shiftEnd = endToken.length;
+    final end = findFirstTokenAfterPosition(text, start + 1, endToken);
     if (end < 0 || start >= end) {
       // check if the start of the new position might be the end token of previous range
       // it may be better to search exclusion zones from start of file ...
@@ -53,7 +53,7 @@ class LineRange extends Range {
   /// defined by the start and end token in this instance.
   @override
   bool isInRange(String text, int position) {
-    var line = findLineFromPosition(text, position);
+    final line = findLineFromPosition(text, position);
     return start <= line && line <= end;
   }
 }

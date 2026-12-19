@@ -101,6 +101,17 @@ dart run mutation_test --exclude-strings
   - You can add global exclusion rules for e.g. comments, loop conditions via regular expressions
   - Different report formats are supported: html, xunit/junit, markdown (deprecated) and XML (deprecated)
 
+## Exit codes
+The CLI uses a three-value exit contract, safe for CI scripting:
+
+| Code | Meaning |
+| ---- | ------- |
+| `0`  | All mutations were detected (or the quality threshold was met). |
+| `1`  | The quality gate failed: at least one mutation survived or the rating is below the threshold. |
+| `2`  | Usage, configuration or processing error (bad arguments, unreadable input, invalid XML). |
+
+Diagnostics for errors go to `stderr`; reports and progress go to `stdout`.
+
 ## A brief description of the program
 mutation_test is a program that mutates your source code and verifies that the test commands
 specified in the input xml files are sensitive to those changes. Mutations

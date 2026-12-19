@@ -12,9 +12,9 @@ import '../core/mock_system_interactions.dart';
 
 void main() {
   test('Create top level html file', () {
-    var reporter = ReportData(true, MockSystemInteractions());
+    final reporter = ReportData(true, MockSystemInteractions());
     reporter.addInputFile('test.xml');
-    var result = createTopLevelHtmlFile(reporter);
+    final result = createTopLevelHtmlFile(reporter);
     // exclude report creation time
     final end1 = emptyTopLevel.indexOf('Date:') + 49;
     final start2 = end1 + 26;
@@ -24,7 +24,7 @@ void main() {
 
   test('Create html source report', () {
     final reporter = createTestData();
-    var result = createSourceHtmlFile(
+    final result = createSourceHtmlFile(
         reporter, reporter.testedFiles.values.first, 'test.html');
     // exclude report creation time
     final end1 = htmlSourceFileReport.indexOf('Date:') + 49;
@@ -36,7 +36,7 @@ void main() {
   test('Create html source report with coverage', () {
     final reporter = createTestData();
     final coverage = createCodeCoverage();
-    var result = createSourceHtmlFile(
+    final result = createSourceHtmlFile(
         reporter, reporter.testedFiles.values.first, 'test.html', coverage);
     // exclude report creation time
     final end1 = htmlSourceFileReport.indexOf('Date:') + 49;
