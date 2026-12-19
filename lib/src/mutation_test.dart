@@ -149,18 +149,24 @@ class MutationTest {
         continue;
       }
 
-      var failed = await _doMutationTests(data);
+      var failed = 0;
+      try {
+        failed = await _doMutationTests(data);
+      } finally {
+        // restore original
+        if (!dry) {
+          system.writeFile(current.path, source);
+        }
+      }
       data.bar.endFile(failed);
       if (dry) {
         continue;
       }
-
-      // restore original
-      system.writeFile(current.path, source);
       if (!_continue) {
         break;
       }
     }
+    await _testRunner?.whenKilled();
     return data.results.success;
   }
 

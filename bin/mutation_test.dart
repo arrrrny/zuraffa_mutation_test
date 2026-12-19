@@ -157,10 +157,7 @@ void main(List<String> arguments) async {
         coverage: argResults[coverage],
         excludeStrings: argResults[excludeStrings]);
 
-    ProcessSignal.sigint.watch().listen((signal) {
-      print('\nReceived system interrupt!');
-      mutations.abortMutationTest();
-    });
+    registerAbortHandlers(mutations);
 
     foundAll = await mutations.runMutationTest();
   } catch (e) {
@@ -170,6 +167,24 @@ void main(List<String> arguments) async {
     exit(-1);
   }
   exit(0);
+}
+
+/// Registers the signal handlers that abort [mutations].
+///
+/// SIGINT is always handled; SIGTERM (sent by CI runners, container
+/// runtimes and process supervisors) is additionally watched on POSIX,
+/// because it cannot be watched on Windows.
+void registerAbortHandlers(MutationTest mutations) {
+  ProcessSignal.sigint.watch().listen((signal) {
+    print('\nReceived system interrupt!');
+    mutations.abortMutationTest();
+  });
+  if (!Platform.isWindows) {
+    ProcessSignal.sigterm.watch().listen((signal) {
+      print('\nReceived SIGTERM!');
+      mutations.abortMutationTest();
+    });
+  }
 }
 
 void handleCommandLineError(dynamic parser, [String errorMessage = '']) {
