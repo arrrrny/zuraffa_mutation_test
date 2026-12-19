@@ -75,4 +75,31 @@ void main() {
     bar.update(40);
     expect(bar.toString(), '[=============>              ]  50% (40/80MB)');
   });
+
+  test('Progress bar - Zero maximum does not crash (NaN)', () {
+    var bar = ProgressBar(0);
+    expect(bar.toString(), isA<String>());
+    expect(bar.toString(), isNot(contains('NaN')));
+  });
+
+  test('Progress bar - Zero maximum shows 100 percent', () {
+    var bar = ProgressBar(0);
+    expect(bar.toString(), contains('100%'));
+  });
+
+  test('Progress bar - Negative maximum does not crash', () {
+    var bar = ProgressBar(-5);
+    expect(bar.toString(), isA<String>());
+  });
+
+  test('Progress bar - Narrow width degrades without throwing', () {
+    var bar = ProgressBar(10000, width: 10);
+    expect(bar.toString(), isA<String>());
+  });
+
+  test('Progress bar - High counts with default width do not throw', () {
+    var bar = ProgressBar(10000, width: 30);
+    bar.update(9999);
+    expect(bar.toString(), isA<String>());
+  });
 }

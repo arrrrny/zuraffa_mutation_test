@@ -1,0 +1,30 @@
+// Copyright 2026, domohuhn.
+// License: BSD-3-Clause
+// See LICENSE for the full text of the license
+
+import 'package:mutation_test/src/core/core.dart';
+import 'package:test/test.dart';
+
+void main() {
+  group('MutatedLine.toHTML', () {
+    test('escapes HTML special characters in source code', () {
+      const line = 'if (a < b && c > d) List<int> x;';
+      final mutated = MutatedLine(
+          1, 4, 6, line, line.replaceRange(4, 6, '>='), Mutation(0, ''));
+      final html = mutated.toHTML();
+      expect(html, isNot(contains('<int>')),
+          reason: 'a raw generic must never reach the HTML DOM');
+      expect(html, contains('&lt;int&gt;'));
+      expect(html, contains('&amp;&amp;'));
+    });
+
+    test('escapes the mutated text too', () {
+      const line = 'var x = <String, int>{};';
+      final mutated = MutatedLine(
+          1, 8, 24, line, line.replaceRange(8, 24, '5;'), Mutation(0, ''));
+      final html = mutated.toHTML();
+      expect(html, isNot(contains('<String')));
+      expect(html, isNot(contains('<int>')));
+    });
+  });
+}
