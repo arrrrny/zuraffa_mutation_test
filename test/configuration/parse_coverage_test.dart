@@ -39,26 +39,35 @@ void main() {
               'lib\\src\\configuration\\configuration.dart', 87),
           true);
 
+      // single line: instrumented covered -> covered by tests (mutation runs)
+      expect(
+          coverage.isCoveredByTests(
+              'lib\\src\\configuration\\configuration.dart', 84, 84),
+          true);
+      // single line: instrumented uncovered -> NOT covered by tests (mutation skipped)
+      expect(
+          coverage.isCoveredByTests(
+              'lib\\src\\configuration\\configuration.dart', 85, 85),
+          false);
+      // degenerate range starts at an uncovered line -> NOT covered (skip)
       expect(
           coverage.isCoveredByTests(
               'lib\\src\\configuration\\configuration.dart', 85, 86),
           false);
+      // half-covered multi-line range (85 uncovered, 87 covered) -> mutation runs
       expect(
           coverage.isCoveredByTests(
               'lib\\src\\configuration\\configuration.dart', 85, 87),
           true);
 
+      // range over uninstrumented gap lines only -> runs (fail closed)
       expect(
           coverage.isCoveredByTests(
-              'lib\\src\\configuration\\configuration.dart', 85, 86),
-          false);
+              'lib\\src\\configuration\\configuration.dart', 88, 94),
+          true);
 
-      // path not found - should return true
+      // path not found - should return true (fail closed)
       expect(coverage.isCoveredByTests('configuration.dart', 85, 86), true);
-      expect(
-          coverage.isCoveredByTests(
-              'lib\\src\\configuration\\configuration.dart', 85, 87),
-          true);
     });
 
     test('no record started', () {
