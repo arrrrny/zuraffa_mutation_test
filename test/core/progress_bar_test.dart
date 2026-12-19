@@ -94,7 +94,8 @@ void main() {
 
   test('Progress bar - Narrow width degrades without throwing', () {
     var bar = ProgressBar(10000, width: 10);
-    expect(bar.toString(), isA<String>());
+    expect(bar.toString(), '0% (0/10000)',
+        reason: 'no dangling closing bracket when the bar is dropped');
   });
 
   test('Progress bar - High counts with default width do not throw', () {

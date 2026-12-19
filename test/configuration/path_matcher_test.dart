@@ -380,11 +380,10 @@ void main() {
     });
 
     test('backtracks ** across segments', () {
-      expect(
-          PathMatcher('lib/**/foo.dart', false).matches('lib/foo/foo.dart'),
+      expect(PathMatcher('lib/**/foo.dart', false).matches('lib/foo/foo.dart'),
           isTrue);
-      expect(
-          PathMatcher('a/**/b/*.dart', false).matches('a/b/c/b/x.dart'), isTrue);
+      expect(PathMatcher('a/**/b/*.dart', false).matches('a/b/c/b/x.dart'),
+          isTrue);
       // The first occurrence of the next token is not the matching one.
       expect(
           PathMatcher('**/x.dart', false).matches('a/x.dart/x.dart'), isTrue);

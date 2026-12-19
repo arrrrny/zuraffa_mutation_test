@@ -4,7 +4,7 @@ loop: outside-in
 profile: .specify/memory/tdd-profile.md
 spec_criteria: 7
 planned_at: 47674ad
-updated_at: 4228bd3
+updated_at: a740cf8
 suite_baseline: red
 ---
 

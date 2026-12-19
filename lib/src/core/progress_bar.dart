@@ -62,8 +62,11 @@ class ProgressBar {
         : width - left.length - right.length;
     if (widthIncludesText && space < 3) {
       // The terminal is too narrow to render the text and a useful bar:
-      // degrade to the plain text instead of aborting the run.
-      return '$left$suffix'.substring(left.length);
+      // degrade to the plain text instead of aborting the run. The closing
+      // bracket belongs to the bar, so drop it with the bar.
+      final text =
+          suffix.startsWith(right) ? suffix.substring(right.length) : suffix;
+      return text.trimLeft();
     }
     var lower = (space * progress).truncate();
     final real = space.toDouble() * progress;

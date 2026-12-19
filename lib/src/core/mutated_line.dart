@@ -104,7 +104,7 @@ class MutatedLine {
     if (doIt) {
       return convertToMarkdown(text);
     }
-    return escapeCharsForHtml(text);
+    return escapeCharsForHtml(text).replaceAll('"', '&quot;');
   }
 
   @override

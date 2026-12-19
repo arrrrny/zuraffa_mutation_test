@@ -26,5 +26,15 @@ void main() {
       expect(html, isNot(contains('<String')));
       expect(html, isNot(contains('<int>')));
     });
+
+    test('escapes double quotes in source code', () {
+      const line = 'print("hello");';
+      final mutated = MutatedLine(
+          1, 0, 1, line, line.replaceRange(0, 1, 'P'), Mutation(0, ''));
+      final html = mutated.toHTML();
+      expect(html, contains('&quot;hello&quot;'),
+          reason: 'quotes must be escaped as HTML entities');
+      expect(html, isNot(contains('"hello"')));
+    });
   });
 }

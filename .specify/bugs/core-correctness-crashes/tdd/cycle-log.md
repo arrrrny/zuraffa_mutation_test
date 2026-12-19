@@ -34,7 +34,7 @@ existed and failed before the implementation.
   width: 10 text width: 16`
 - green: `maximum <= 0` progress guard + narrow-width degradation to compact
   text. Cycle file runs -> all passed
-- commit: `00c5d68` (tests), `4228bd3` (fix)
+- commit: `00c5d68` (tests), `a740cf8` (fix)
 
 ## Cycle 3: MutationIterator aliasing
 
@@ -43,7 +43,7 @@ existed and failed before the implementation.
   element aliased the single mutable `_currentMutation`
 - green: fresh `MutatedCode` per `moveNext()`; `current` returns the
   per-iteration instance. Re-run -> passed
-- commit: `00c5d68` (tests), `4228bd3` (fix)
+- commit: `00c5d68` (tests), `a740cf8` (fix)
 
 ## Cycle 4: MutatedLine.toHTML escaping
 
@@ -54,7 +54,7 @@ existed and failed before the implementation.
   verified against the live formatter with a `tool/` probe, then removed)
 - green: `_escapeChars` non-markdown branch now returns
   `escapeCharsForHtml(text)`. Re-run -> passed
-- commit: `00c5d68` (tests), `4228bd3` (fix)
+- commit: `00c5d68` (tests), `a740cf8` (fix)
 
 ## Cycle 5: listDirectoryContents dedupe + sort
 
@@ -63,7 +63,7 @@ existed and failed before the implementation.
 - red: `Expected: <1> Actual: <2>` (duplicate entry);
   `Expected: ['a.dart','b.dart','c.dart'] Actual: ['c.dart','b.dart','a.dart']`
 - green: set-based dedupe + pattern `break` + sorted result. Re-run -> passed
-- commit: `00c5d68` (tests), `4228bd3` (fix)
+- commit: `00c5d68` (tests), `a740cf8` (fix)
 
 ## Notes and deviations
 
