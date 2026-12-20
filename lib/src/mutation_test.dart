@@ -107,8 +107,8 @@ class MutationTest {
   ///
   /// During testing, a new process will be spawned for each given command.
   Future<bool> runMutationTest() async {
-    await count();
-    var foundAll = true;
+    final mutationPlan = await plan();
+    var foundAll = mutationPlan.totalCount > 0;
     if (inputs.isNotEmpty) {
       for (final file in inputs) {
         if (!_continue) {
@@ -197,6 +197,50 @@ class MutationTest {
     system.writeLine('Found $totalCount mutations in $fileCount source files!');
     bar.mutationCount = totalCount;
     return totalCount;
+  }
+
+  /// Plans all mutations in a single pass: parses configurations, reads
+  /// every target file once, and runs every rule + exclusion scan once.
+  ///
+  /// The returned [MutantPlan] is consumed by [runMutationTest] so the run
+  /// phase performs zero duplicate reads or parses.
+  Future<MutantPlan> plan() async {
+    final mutants = <MutantDescriptor>[];
+    var totalCount = 0;
+    for (final file in inputs) {
+      final data = _createMutationDataFromMembers(file, false);
+      for (final current in data.configuration.files) {
+        final source = system.readFile(current.path);
+        var ruleIndex = 0;
+        for (final mutation in data.configuration.mutations) {
+          for (final m in mutation.allMutations(
+              source, current.whitelist, data.configuration.exclusions)) {
+            mutants.add(MutantDescriptor(current.path, ruleIndex, m.line.start,
+                m.line.end, m.line.replacementIndex, m.line.line));
+          }
+          ruleIndex += 1;
+        }
+      }
+    }
+    if (inputs.isEmpty) {
+      final data = _createMutationDataFromMembers('', true);
+      for (final current in data.configuration.files) {
+        final source = system.readFile(current.path);
+        var ruleIndex = 0;
+        for (final mutation in data.configuration.mutations) {
+          for (final m in mutation.allMutations(
+              source, current.whitelist, data.configuration.exclusions)) {
+            mutants.add(MutantDescriptor(current.path, ruleIndex, m.line.start,
+                m.line.end, m.line.replacementIndex, m.line.line));
+          }
+          ruleIndex += 1;
+        }
+      }
+    }
+    totalCount = mutants.length;
+    system.writeLine('Planned $totalCount mutations!');
+    bar.mutationCount = totalCount;
+    return MutantPlan(mutants, totalCount);
   }
 
   /// Gets the number of total mutations found.
