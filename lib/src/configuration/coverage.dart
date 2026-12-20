@@ -76,7 +76,7 @@ class ProjectLineCoverage {
     if (info != null) {
       // lineEnd < 0 means "single line": treat the range as [lineStart, lineStart].
       final end = lineEnd < lineStart ? lineStart : lineEnd;
-      var rv = info.isUncovered(lineStart, end);
+      final rv = info.isUncovered(lineStart, end);
       return !rv;
     }
     return true;
