@@ -16,13 +16,15 @@ class MutationIterator implements Iterator<MutatedCode> {
     this.exclusions, {
     FileMutationIndex? index,
   }) : _matches = mutation.pattern.allMatches(text).iterator,
-       _mutationIndex = index;
+       _mutationIndex = index,
+       _lineIndex = index?.lineIndex ?? LineIndex(text);
 
   final Mutation mutation;
   final String text;
   final List<Range> whitelist;
   final List<Range> exclusions;
   final FileMutationIndex? _mutationIndex;
+  final LineIndex _lineIndex;
   int _index = 0;
   bool _initialized = false;
 
@@ -42,20 +44,14 @@ class MutationIterator implements Iterator<MutatedCode> {
       _index = 0;
       while (advance) {
         if (_matches.moveNext()) {
-          if (_matches.current.start == _matches.current.end &&
-              text.length > _matches.current.start &&
-              text[_matches.current.start] == '\n') {
-            // Skip zero-width matches on a newline: no code is mutated and
-            // the line mapping cannot represent them.
-            continue;
-          }
-          if (_isPositionOk(
-            whitelist,
-            exclusions,
-            text,
-            _matches.current,
-            _mutationIndex,
-          )) {
+          if (!isDegenerateNewlineMatch(text, _matches.current) &&
+              _isPositionOk(
+                whitelist,
+                exclusions,
+                text,
+                _matches.current,
+                _mutationIndex,
+              )) {
             advance = false;
             _initialized = true;
           }
@@ -75,6 +71,7 @@ class MutationIterator implements Iterator<MutatedCode> {
       text,
       mutatedText,
       mutation,
+      lineIndex: _lineIndex,
     );
     line.replacementIndex = _index;
     _current = MutatedCode(
@@ -88,6 +85,37 @@ class MutationIterator implements Iterator<MutatedCode> {
     _index += 1;
     return true;
   }
+}
+
+/// True for a zero-width match positioned on a newline: no code is mutated
+/// and the line mapping cannot represent it, so discovery skips it.
+bool isDegenerateNewlineMatch(String text, Match match) {
+  return match.start == match.end &&
+      text.length > match.start &&
+      text[match.start] == '\n';
+}
+
+/// Counts every mutant [mutation] produces in [text] without materializing
+/// the mutated texts - the fast path for dry counting. Parity with
+/// [MutationIterator] is exact: same zero-width skip, same position checks,
+/// and each accepted match yields one mutant per replacement.
+int countMutationsFor(
+  Mutation mutation,
+  String text,
+  List<Range> whitelist,
+  List<Range> exclusions, {
+  FileMutationIndex? index,
+}) {
+  var count = 0;
+  for (final match in mutation.pattern.allMatches(text)) {
+    if (isDegenerateNewlineMatch(text, match)) {
+      continue;
+    }
+    if (_isPositionOk(whitelist, exclusions, text, match, index)) {
+      count += mutation.replacements.length;
+    }
+  }
+  return count;
 }
 
 /// Checks if a [position] in [text] is inside the whitelists or if it is excluded.

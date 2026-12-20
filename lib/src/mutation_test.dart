@@ -285,6 +285,7 @@ class MutationTest {
             skip: shardOffset,
             limit: shardCount,
             planned: planned.mutants,
+            lineIndex: planned.lineIndex,
           );
         } catch (error, stackTrace) {
           failure = error;
@@ -482,7 +483,9 @@ class MutationTest {
           }
           ruleIndex += 1;
         }
-        _plannedFiles.add(_PlannedFile(data, current, source, planned));
+        _plannedFiles.add(
+          _PlannedFile(data, current, source, planned, index.lineIndex),
+        );
       }
     }
     final totalCount = mutants.length;
@@ -629,13 +632,22 @@ class MutationTest {
     system.verboseWriteLine(
       'Counting mutations in file "${data.filename.path}"',
     );
-    return _doMutationTests(
-      data,
-      allowParallel: false,
-      functor: (MutationData data, MutatedCode mutated) async {
-        return true;
-      },
+    final index = FileMutationIndex(
+      data.contents,
+      data.filename.whitelist,
+      data.configuration.exclusions,
     );
+    var count = 0;
+    for (final mutation in _activeMutations(data)) {
+      count += countMutationsFor(
+        mutation,
+        data.contents,
+        data.filename.whitelist,
+        data.configuration.exclusions,
+        index: index,
+      );
+    }
+    return count;
   }
 
   /// Performs the mutation tests in [data].
@@ -658,12 +670,13 @@ class MutationTest {
     int skip = 0,
     int? limit,
     List<_PlannedMutant>? planned,
+    LineIndex? lineIndex,
   }) async {
     if (allowParallel && pool != null) {
       return _runParallel(data, pool, skip: skip, limit: limit);
     }
     if (schemata && !data.configuration.dry) {
-      final mutants = _collectMutants(data, planned);
+      final mutants = _collectMutants(data, planned, lineIndex);
       final end = limit == null ? mutants.length : skip + limit;
       return _doSchemataTests(
         data,
@@ -674,7 +687,14 @@ class MutationTest {
       );
     }
     if (planned != null) {
-      return _doPlannedTests(data, planned, functor, skip: skip, limit: limit);
+      return _doPlannedTests(
+        data,
+        planned,
+        functor,
+        skip: skip,
+        limit: limit,
+        lineIndex: lineIndex,
+      );
     }
     var failed = 0;
     var seen = 0;
@@ -732,6 +752,11 @@ class MutationTest {
     final tasks = <_MutantTask>[];
     var seen = 0;
     final end = limit == null ? null : skip + limit;
+    final index = FileMutationIndex(
+      data.contents,
+      data.filename.whitelist,
+      data.configuration.exclusions,
+    );
     for (final mutation in _activeMutations(data)) {
       data.results.system.verboseWriteLine('Pattern: ${mutation.pattern}');
       try {
@@ -739,6 +764,7 @@ class MutationTest {
           data.contents,
           data.filename.whitelist,
           data.configuration.exclusions,
+          index: index,
         )) {
           if (end != null && seen >= end) {
             return tasks;
@@ -844,6 +870,7 @@ class MutationTest {
     Future<bool> Function(MutationData data, MutatedCode mutated) functor, {
     int skip = 0,
     int? limit,
+    LineIndex? lineIndex,
   }) async {
     var failed = 0;
     final start = skip.clamp(0, planned.length);
@@ -862,7 +889,7 @@ class MutationTest {
         );
         lastRule = plannedMutant.mutation;
       }
-      final m = plannedMutant.replay(data.contents);
+      final m = plannedMutant.replay(data.contents, lineIndex);
       data.results.system.verboseWriteLine('${m.line}');
       var result = false;
       try {
@@ -889,9 +916,10 @@ class MutationTest {
   List<MutatedCode> _collectMutants(
     MutationData data, [
     List<_PlannedMutant>? planned,
+    LineIndex? lineIndex,
   ]) {
     if (planned != null) {
-      return [for (final p in planned) p.replay(data.contents)];
+      return [for (final p in planned) p.replay(data.contents, lineIndex)];
     }
     final index = FileMutationIndex(
       data.contents,
@@ -1192,7 +1220,7 @@ class _PlannedMutant {
 
   const _PlannedMutant(this.mutation, this.match, this.replacementIndex);
 
-  MutatedCode replay(String source) {
+  MutatedCode replay(String source, [LineIndex? lineIndex]) {
     final mutatedText = mutation.replacements[replacementIndex].replace(
       source,
       match,
@@ -1203,6 +1231,7 @@ class _PlannedMutant {
       source,
       mutatedText,
       mutation,
+      lineIndex: lineIndex,
     );
     line.replacementIndex = replacementIndex;
     return MutatedCode(
@@ -1222,8 +1251,15 @@ class _PlannedFile {
   final TargetFile target;
   final String source;
   final List<_PlannedMutant> mutants;
+  final LineIndex lineIndex;
 
-  const _PlannedFile(this.data, this.target, this.source, this.mutants);
+  const _PlannedFile(
+    this.data,
+    this.target,
+    this.source,
+    this.mutants,
+    this.lineIndex,
+  );
 }
 
 /// Writes the [mutated] code to disk and runs the tests.

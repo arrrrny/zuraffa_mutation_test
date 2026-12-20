@@ -27,5 +27,27 @@ void main() {
         );
       }
     });
+
+    test('skips zero-width newline matches like countMutationsFor', () {
+      // `x*` produces zero-width matches on the newline characters, which the
+      // line mapping cannot represent - both discovery paths must skip them.
+      final text = 'ax\nbx\ny';
+      final mutation = Mutation(0, RegExp('x*'));
+      mutation.replacements.add(LiteralReplacement('y'));
+      final collected = mutation.allMutations(text, [], []).toList();
+      expect(
+        collected.length,
+        countMutationsFor(mutation, text, [], []),
+        reason: 'iterator and count must agree on zero-width-capable rules',
+      );
+      for (final m in collected) {
+        final match = m.match!;
+        final degenerate =
+            match.start == match.end &&
+            match.start < text.length &&
+            text[match.start] == '\n';
+        expect(degenerate, isFalse, reason: 'skipped match reached the line');
+      }
+    });
   });
 }
