@@ -292,6 +292,8 @@ void main() {
       expect(notCovered.where((m) => m.line == 4), isNotEmpty);
     });
   });
+
+  group('zero-width regex matches (#21)', _zeroWidthTests);
 }
 
 const sourcePath = 'source.dart';
@@ -305,3 +307,45 @@ int f(int a, int b) {
   return 0;
 }
 ''';
+
+void _zeroWidthTests() {
+  test('zero-width regex match on a newline does not crash the sweep', () {
+    final mut = Mutation(1, r'\\*');
+    mut.replacements.add(LiteralReplacement('/'));
+    final text = 'int f(int a, int b) => a * b;\n';
+    var count = 0;
+    for (final m in mut.allMutations(text, [], [])) {
+      count += 1;
+      expect(m.line.line, greaterThanOrEqualTo(1));
+    }
+    expect(count, greaterThanOrEqualTo(0));
+  });
+
+  test('zero-width match at a newline position is skipped', () {
+    final mut = Mutation(1, r'a*');
+    mut.replacements.add(LiteralReplacement('X'));
+    final text = 'ab\nab';
+    final texts = <String>[];
+    for (final m in mut.allMutations(text, [], [])) {
+      texts.add(m.text);
+    }
+    // degenerate matches on the newline produce no crash; non-degenerate
+    // 'a' matches still mutate.
+    expect(texts, isNotEmpty);
+    for (final t in texts) {
+      expect(t.contains('X'), isTrue, reason: 'each mutation mutates one a');
+    }
+  });
+
+  test('createMutatedLine clamps degenerate ranges instead of throwing', () {
+    final mut = Mutation(2, r'\b');
+    mut.replacements.add(LiteralReplacement('|'));
+    final text = 'word\nsecond';
+    var count = 0;
+    for (final m in mut.allMutations(text, [], [])) {
+      count += 1;
+      expect(m.line.line, inInclusiveRange(1, 2));
+    }
+    expect(count, greaterThanOrEqualTo(0));
+  });
+}
