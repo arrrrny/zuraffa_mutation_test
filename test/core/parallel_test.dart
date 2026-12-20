@@ -5,7 +5,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:zuraffa_mutation_test/mutation_test.dart';
+import 'package:zuraffa_mutation_test/zuraffa_mutation_test.dart';
 import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
 import 'package:zuraffa_mutation_test/src/core/core.dart';
 import 'package:zuraffa_mutation_test/src/reports/report_data.dart';

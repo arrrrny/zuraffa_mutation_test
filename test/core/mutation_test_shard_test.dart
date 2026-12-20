@@ -4,7 +4,7 @@
 
 import 'dart:convert';
 
-import 'package:zuraffa_mutation_test/mutation_test.dart';
+import 'package:zuraffa_mutation_test/zuraffa_mutation_test.dart';
 import 'package:zuraffa_mutation_test/src/core/commands.dart';
 import 'package:zuraffa_mutation_test/src/core/shard.dart';
 import 'package:test/test.dart';
