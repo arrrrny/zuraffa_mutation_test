@@ -14,8 +14,8 @@ class LineIndex {
   final int _textLength;
 
   LineIndex(String text)
-      : _lineStarts = _buildLineStarts(text),
-        _textLength = text.length;
+    : _lineStarts = _buildLineStarts(text),
+      _textLength = text.length;
 
   static List<int> _buildLineStarts(String text) {
     final starts = <int>[0];
@@ -99,7 +99,10 @@ class FileMutationIndex {
   final List<_Intervals> _exclusions;
 
   factory FileMutationIndex(
-      String text, List<Range> whitelist, List<Range> exclusions) {
+    String text,
+    List<Range> whitelist,
+    List<Range> exclusions,
+  ) {
     final lineIndex = LineIndex(text);
     return FileMutationIndex._(
       lineIndex,
@@ -130,7 +133,10 @@ class FileMutationIndex {
   }
 
   static _Intervals _buildIntervals(
-      Range range, String text, LineIndex lineIndex) {
+    Range range,
+    String text,
+    LineIndex lineIndex,
+  ) {
     if (range is RegexRange) {
       return _fromMatches(range.pattern.allMatches(text));
     }

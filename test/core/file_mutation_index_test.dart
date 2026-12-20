@@ -46,7 +46,7 @@ void main() {
   final exclusions = ranges;
   final whitelists = <List<Range>>[
     <Range>[],
-    [LineRange(2, 3), RegexRange(RegExp(r'x'))]
+    [LineRange(2, 3), RegexRange(RegExp(r'x'))],
   ];
 
   test('LineIndex lineAt matches naive line scan at every offset', () {
@@ -54,25 +54,35 @@ void main() {
       final index = LineIndex(text);
       final naive = NaiveIndex(text, const [], const []);
       for (var offset = 0; offset <= text.length; offset++) {
-        expect(index.lineAt(offset), naive.lineAt(offset),
-            reason: 'offset $offset');
+        expect(
+          index.lineAt(offset),
+          naive.lineAt(offset),
+          reason: 'offset $offset',
+        );
       }
     }
   });
 
-  test('LineIndex lineStart/lineEnd match the token helpers at every offset',
-      () {
-    for (final text in texts) {
-      final index = LineIndex(text);
-      for (var offset = 0; offset <= text.length; offset++) {
-        expect(
-            index.lineStart(offset), findBeginOfLineFromPosition(text, offset),
-            reason: 'lineStart at $offset');
-        expect(index.lineEnd(offset), findEndOfLineFromPosition(text, offset),
-            reason: 'lineEnd at $offset');
+  test(
+    'LineIndex lineStart/lineEnd match the token helpers at every offset',
+    () {
+      for (final text in texts) {
+        final index = LineIndex(text);
+        for (var offset = 0; offset <= text.length; offset++) {
+          expect(
+            index.lineStart(offset),
+            findBeginOfLineFromPosition(text, offset),
+            reason: 'lineStart at $offset',
+          );
+          expect(
+            index.lineEnd(offset),
+            findEndOfLineFromPosition(text, offset),
+            reason: 'lineEnd at $offset',
+          );
+        }
       }
-    }
-  });
+    },
+  );
 
   test('intervals: binary search matches naive allMatches at every offset', () {
     for (final text in texts) {
@@ -80,9 +90,11 @@ void main() {
       final naive = NaiveIndex(text, const [], exclusions);
       for (var offset = 0; offset <= text.length; offset++) {
         // positionOk == "a mutation here is allowed" == NOT excluded.
-        expect(index.positionOk(offset, offset),
-            !naive.isInRangeNaive(exclusions, offset),
-            reason: 'offset $offset');
+        expect(
+          index.positionOk(offset, offset),
+          !naive.isInRangeNaive(exclusions, offset),
+          reason: 'offset $offset',
+        );
       }
     }
   });
@@ -94,10 +106,11 @@ void main() {
         final naive = NaiveIndex(text, whitelist, exclusions);
         for (var offset = 0; offset <= text.length; offset++) {
           expect(
-              index.positionOk(offset, offset),
-              (whitelist.isEmpty || naive.isInRangeNaive(whitelist, offset)) &&
-                  !naive.isInRangeNaive(exclusions, offset),
-              reason: 'whitelist ${whitelist.length} offset $offset');
+            index.positionOk(offset, offset),
+            (whitelist.isEmpty || naive.isInRangeNaive(whitelist, offset)) &&
+                !naive.isInRangeNaive(exclusions, offset),
+            reason: 'whitelist ${whitelist.length} offset $offset',
+          );
         }
       }
     }
@@ -113,33 +126,42 @@ void main() {
     expect(first, isA<bool>());
   });
 
-  test('dry-run benchmark: 5,000+ line file with 20+ regex exclusions under 5s',
-      () {
-    final base =
-        File('example/source2.dart').readAsStringSync().replaceAll('\r', '');
-    final big = StringBuffer();
-    while (big.length < 5000 * 60) {
-      big.write(base);
-    }
-    final text = big.toString();
-    // Patterns that actually occur in the text, so interval merging is
-    // exercised instead of matching nothing.
-    final tokens =
-        base.split(RegExp(r'\s+')).where((t) => t.length >= 3).toSet().toList();
-    final manyExclusions = <Range>[
-      for (var i = 0; i < 25 && i < tokens.length; i++)
-        RegexRange(RegExp(RegExp.escape(tokens[i]))),
-      ...exclusions,
-    ];
-    final stopwatch = Stopwatch()..start();
-    final index = FileMutationIndex(text, const [], manyExclusions);
-    var hits = 0;
-    for (var offset = 0; offset < text.length; offset += 7) {
-      if (index.positionOk(offset, offset)) hits++;
-    }
-    stopwatch.stop();
-    expect(hits, greaterThan(0));
-    expect(stopwatch.elapsed, lessThan(const Duration(seconds: 5)),
-        reason: 'index build + full query took ${stopwatch.elapsed}');
-  });
+  test(
+    'dry-run benchmark: 5,000+ line file with 20+ regex exclusions under 5s',
+    () {
+      final base = File('example/source2.dart')
+          .readAsStringSync()
+          .replaceAll('\r', '');
+      final big = StringBuffer();
+      while (big.length < 5000 * 60) {
+        big.write(base);
+      }
+      final text = big.toString();
+      // Patterns that actually occur in the text, so interval merging is
+      // exercised instead of matching nothing.
+      final tokens = base
+          .split(RegExp(r'\s+'))
+          .where((t) => t.length >= 3)
+          .toSet()
+          .toList();
+      final manyExclusions = <Range>[
+        for (var i = 0; i < 25 && i < tokens.length; i++)
+          RegexRange(RegExp(RegExp.escape(tokens[i]))),
+        ...exclusions,
+      ];
+      final stopwatch = Stopwatch()..start();
+      final index = FileMutationIndex(text, const [], manyExclusions);
+      var hits = 0;
+      for (var offset = 0; offset < text.length; offset += 7) {
+        if (index.positionOk(offset, offset)) hits++;
+      }
+      stopwatch.stop();
+      expect(hits, greaterThan(0));
+      expect(
+        stopwatch.elapsed,
+        lessThan(const Duration(seconds: 5)),
+        reason: 'index build + full query took ${stopwatch.elapsed}',
+      );
+    },
+  );
 }
