@@ -116,9 +116,17 @@ class TestRunner {
       }
       final monitorJson =
           allowEarlyKill && effective.resolvesJsonMonitor(config.failFastTests);
-      final arguments = allowEarlyKill
-          ? effective.resolvedArguments(config.failFastTests)
-          : effective.arguments;
+      final arguments = effective.resolvedArguments(
+        config.failFastTests,
+        earlyKill: allowEarlyKill,
+      );
+      if (effective.stallLimitIsInert) {
+        final reporter = effective.reporterInArguments ?? effective.reporter;
+        system.writeLine(
+          'Warning: test-stall-timeout needs the json test events, but the '
+          '"$reporter" reporter is configured - the stall watchdog cannot fire.',
+        );
+      }
       final report = await _start(
         effective,
         system,

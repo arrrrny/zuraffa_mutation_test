@@ -340,7 +340,8 @@ void main() async {
           }
           dir.deleteSync(recursive: true);
         });
-        final config = Configuration(MockSystemInteractions(), false);
+        final mock = MockSystemInteractions();
+        final config = Configuration(mock, false);
         final cmd = Command('memory hog', 'dart', [
           'test/fixtures/memory_hog_fixture.dart',
           '${dir.path}/hog.pid',
@@ -350,9 +351,14 @@ void main() async {
         config.commands.add(cmd);
         final report = await (TestRunner()..allowLocalFull = true).run(
           config,
-          MockSystemInteractions(),
+          mock,
         );
         expect(report.result, TestResult.Timeout);
+        expect(
+          mock.argLine.any((line) => line.contains('Memory limit')),
+          isTrue,
+          reason: 'the memory cap, not the command timeout, must kill the run',
+        );
         final pid = _readPidFile('${dir.path}/hog.pid');
         expect(pid, isNotNull, reason: 'the fixture must record its pid');
         final gone = await _waitFor(() => !_isAlive(pid!));

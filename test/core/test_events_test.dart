@@ -185,5 +185,19 @@ void main() {
       monitor.feedChunk('{"type":"testDone","testID":2,"result":"success"}\n');
       expect(monitor.oldestRunningTestStart, isNull);
     });
+
+    test('the synthetic loading test is not tracked as a running test', () {
+      final monitor = TestEventMonitor(clock: () => DateTime(2026, 1, 1));
+      monitor.feedChunk(
+        '{"type":"testStart","test":{"id":0,"name":"loading test/foo_test.dart","suiteID":0}}\n',
+      );
+      expect(monitor.oldestRunningTestStart, isNull);
+      monitor.feedChunk(
+        '{"type":"testStart","test":{"id":1,"name":"a real test","suiteID":0}}\n',
+      );
+      expect(monitor.oldestRunningTestStart, DateTime(2026, 1, 1));
+      monitor.feedChunk('{"type":"testDone","testID":0,"hidden":true}\n');
+      expect(monitor.oldestRunningTestStart, DateTime(2026, 1, 1));
+    });
   });
 }

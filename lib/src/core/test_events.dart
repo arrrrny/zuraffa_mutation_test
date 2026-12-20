@@ -136,7 +136,9 @@ class TestEventMonitor {
           final name = test['name'];
           if (id != null && name is String) {
             _testNames[id] = name;
-            _runningTests[id] = _clock();
+            if (!_isPseudoTest(name)) {
+              _runningTests[id] = _clock();
+            }
           }
           final suiteId = test['suiteID'];
           if (id != null && suiteId is int) {
@@ -167,6 +169,11 @@ class TestEventMonitor {
         break;
     }
   }
+
+  /// package:test emits a synthetic `loading <file>` test per suite while it
+  /// compiles the file. It is not a running test, so it must not age the
+  /// stall clock - a cold compile would otherwise look like a stall.
+  static bool _isPseudoTest(String name) => name.startsWith('loading ');
 
   void _recordFailure(int? testId, [int? durationMs]) {
     _failed = true;

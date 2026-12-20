@@ -156,13 +156,16 @@ class Command {
   ///
   /// Adds --fail-fast and the json reporter for dart and flutter test
   /// commands when early termination is enabled and the flags are not
-  /// present yet.
-  List<String> resolvedArguments(bool global) {
+  /// present yet. With [earlyKill] false (the baseline run) no early
+  /// termination flag is added, but the json reporter still streams when a
+  /// [testStallTimeout] needs the test events.
+  List<String> resolvedArguments(bool global, {bool earlyKill = true}) {
     final args = List<String>.of(arguments);
     if (!runsDartOrFlutterTests) {
       return args;
     }
-    if (resolvesFailFast(global) &&
+    if (earlyKill &&
+        resolvesFailFast(global) &&
         !args.contains('--fail-fast') &&
         !args.contains('--no-fail-fast')) {
       args.add('--fail-fast');
@@ -184,6 +187,17 @@ class Command {
       }
     }
     return args;
+  }
+
+  /// Whether a configured [testStallTimeout] can never fire because an
+  /// explicitly configured non json reporter suppresses the test events the
+  /// stall watchdog reads.
+  bool get stallLimitIsInert {
+    final configured = reporterInArguments ?? reporter;
+    return testStallTimeout != null &&
+        runsDartOrFlutterTests &&
+        configured != null &&
+        configured != 'json';
   }
 
   @override

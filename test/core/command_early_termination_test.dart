@@ -147,5 +147,27 @@ void main() {
       expect(cmd.resolvedArguments(true), ['-j8']);
       expect(cmd.resolvesJsonMonitor(true), false);
     });
+
+    test('a stall limit streams json on the baseline run too', () {
+      final cmd = Command('dart test', 'dart', ['test'])
+        ..testStallTimeout = const Duration(seconds: 5);
+      expect(cmd.resolvedArguments(true, earlyKill: false), [
+        'test',
+        '--reporter',
+        'json',
+      ]);
+      expect(cmd.stallLimitIsInert, false);
+    });
+
+    test('a non json reporter makes the stall limit inert', () {
+      final cmd = Command('dart test', 'dart', ['test'])
+        ..testStallTimeout = const Duration(seconds: 5)
+        ..reporter = 'expanded';
+      expect(cmd.stallLimitIsInert, true);
+      expect(
+        cmd.resolvedArguments(false),
+        containsAllInOrder(['--reporter', 'expanded']),
+      );
+    });
   });
 }
