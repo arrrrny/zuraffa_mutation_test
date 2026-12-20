@@ -31,5 +31,6 @@ result: PASS_WITH_GAPS with explicit test-after waiver (2026-12-20)
 - `dart format --output=none --set-exit-if-changed .`: 120 files, 0 changed.
 - `dart analyze`: No issues found.
 - Shared gate report-only check in `/tmp/zmg-daily-full-ci`: `dart test -j 2 test/engine_options_test.dart --plain-name 'grades the schema emitted by zuraffa_mutation_test 2.0.0'` passed. Its existing `--engine-arg` path forwards explicit scope flags to the engine subprocess.
+- Real shared-gate subprocess smoke against this branch and `/tmp/zmg-daily-full-ci`: default invocation -> `/tmp/issue-42-gate-default.log`, exit 2, actionable refusal, no spawned marker, unchanged source. Explicit `--engine-arg=--allow-local-full` -> `/tmp/issue-42-gate-allowed-3.log`, exit 0, one mutant killed, marker present, source restored.
 
 No standalone full local mutation sweep was run. Invalid or superseded attempts are identified in `cycle-log.md` and are not counted as green evidence.
