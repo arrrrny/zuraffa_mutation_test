@@ -11,8 +11,10 @@ import 'package:test/test.dart';
 
 void main() {
   Future<ProcessResult> runCli(List<String> arguments) => Process.run(
-      Platform.resolvedExecutable, ['bin/mutation_test.dart', ...arguments],
-      workingDirectory: Directory.current.path);
+    Platform.resolvedExecutable,
+    ['bin/mutation_test.dart', ...arguments],
+    workingDirectory: Directory.current.path,
+  );
 
   test('malformed --shard exits with the usage error code', () async {
     final result = await runCli(['--shard', 'nope', 'example/config.xml']);

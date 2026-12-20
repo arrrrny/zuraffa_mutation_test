@@ -12,8 +12,10 @@ class MockPlatformFactory extends PlatformFactory {
   MockTestRunner? runner;
 
   @override
-  SystemInteractions createSystemInteractions(
-      {bool verbose = false, bool quiet = false}) {
+  SystemInteractions createSystemInteractions({
+    bool verbose = false,
+    bool quiet = false,
+  }) {
     system ??= MockSystemInteractions();
     return system!;
   }

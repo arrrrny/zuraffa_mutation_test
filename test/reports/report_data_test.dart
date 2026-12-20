@@ -27,8 +27,9 @@ void main() {
       TestReport(TestResult.Detected, killingTest: 'my test'),
     );
     expect(
-        reporter.testedFiles['path.dart']!.detectedMutations.single.killingTest,
-        'my test');
+      reporter.testedFiles['path.dart']!.detectedMutations.single.killingTest,
+      'my test',
+    );
   });
 
   group('With data', () {
@@ -76,8 +77,10 @@ void main() {
       expect(mock.argLine.length, 7);
       expect(mock.argLine[0], '  --- Results ---');
       expect(mock.argLine[1], 'Test group statistics:');
-      expect(mock.argLine[2],
-          '\nTotal tests: 5\nUndetected Mutations: 4 (80.00%)');
+      expect(
+        mock.argLine[2],
+        '\nTotal tests: 5\nUndetected Mutations: 4 (80.00%)',
+      );
       expect(mock.argLine[3], 'Timeouts: 1');
       expect(mock.argLine[4], 'Not covered by tests: 2');
       expect(mock.argLine[5].substring(0, 16), 'Elapsed: 0:00:00');
@@ -103,19 +106,20 @@ void main() {
       // exclude execution time
       expect(xml.substring(0, 137), xmlReportString.substring(0, 137));
       expect(
-          xml.substring(149),
-          '</elapsed>\n'
-          '<result rating="N/A" success="false"/>\n'
-          '<rules>\n'
-          '<ruleset document="test.xml"/></rules>\n'
-          '<file name="path.dart">\n'
-          '<mutation line="1">\n'
-          '<original>var x = 0;</original>\n'
-          '<modified>var x = a;</modified>\n'
-          '</mutation>\n'
-          '</file>\n'
-          '</undetected-mutations>\n'
-          '');
+        xml.substring(149),
+        '</elapsed>\n'
+        '<result rating="N/A" success="false"/>\n'
+        '<rules>\n'
+        '<ruleset document="test.xml"/></rules>\n'
+        '<file name="path.dart">\n'
+        '<mutation line="1">\n'
+        '<original>var x = 0;</original>\n'
+        '<modified>var x = a;</modified>\n'
+        '</mutation>\n'
+        '</file>\n'
+        '</undetected-mutations>\n'
+        '',
+      );
     });
 
     test('md report', () {
@@ -127,32 +131,34 @@ void main() {
       // exclude execution time
       expect(md.substring(0, end1), mdString.substring(0, end1));
       expect(
-          md.substring(start2, end2),
-          '\n'
-          '\n'
-          '| Key           | Value                     |\n'
-          '| ------------- | ------------------------- |\n'
-          '| Rules         | test.xml           |\n'
-          '| Mutations     | 5                        |\n'
-          '| Elapsed     | ');
+        md.substring(start2, end2),
+        '\n'
+        '\n'
+        '| Key           | Value                     |\n'
+        '| ------------- | ------------------------- |\n'
+        '| Rules         | test.xml           |\n'
+        '| Mutations     | 5                        |\n'
+        '| Elapsed     | ',
+      );
       expect(
-          md.substring(start3),
-          '                        |\n'
-          '| Timeouts      | 1                        |\n'
-          '| Not covered by tests | 2                        |\n'
-          '| Undetected    | 4                        |\n'
-          '| Undetected%   | 80.00%                        |\n'
-          '| Quality Rating | N/A |\n'
-          '| Success | false |\n'
-          '\n'
-          '\n'
-          '## Undetected mutations in file : path.dart\n'
-          'Line 1:<br>\n'
-          '&nbsp;&nbsp;&nbsp;&nbsp;<span style="background-color: rgb(255, 200, 200);">- <span style="background-color: rgb(255, 50, 50);">var x</span> = 0;</span><br>\n'
-          '&nbsp;&nbsp;&nbsp;&nbsp;<span style="background-color: rgb(200, 255, 200);">+ <span style="background-color: rgb(50, 255, 50);">var x</span> = a;</span><br>\n'
-          '\n'
-          '\n'
-          '');
+        md.substring(start3),
+        '                        |\n'
+        '| Timeouts      | 1                        |\n'
+        '| Not covered by tests | 2                        |\n'
+        '| Undetected    | 4                        |\n'
+        '| Undetected%   | 80.00%                        |\n'
+        '| Quality Rating | N/A |\n'
+        '| Success | false |\n'
+        '\n'
+        '\n'
+        '## Undetected mutations in file : path.dart\n'
+        'Line 1:<br>\n'
+        '&nbsp;&nbsp;&nbsp;&nbsp;<span style="background-color: rgb(255, 200, 200);">- <span style="background-color: rgb(255, 50, 50);">var x</span> = 0;</span><br>\n'
+        '&nbsp;&nbsp;&nbsp;&nbsp;<span style="background-color: rgb(200, 255, 200);">+ <span style="background-color: rgb(50, 255, 50);">var x</span> = a;</span><br>\n'
+        '\n'
+        '\n'
+        '',
+      );
     });
   });
 
@@ -174,7 +180,9 @@ void main() {
       expect(mock.argLine[0], '  --- Results ---');
       expect(mock.argLine[1], 'Test group statistics:');
       expect(
-          mock.argLine[2], '\nTotal tests: 0\nUndetected Mutations: 0 (0.00%)');
+        mock.argLine[2],
+        '\nTotal tests: 0\nUndetected Mutations: 0 (0.00%)',
+      );
       expect(mock.argLine[3], 'Timeouts: 0');
       expect(mock.argLine[4], 'Not covered by tests: 0');
       expect(mock.argLine[5].substring(0, 16), 'Elapsed: 0:00:00');
@@ -284,7 +292,8 @@ void main() {
   });
 }
 
-final xmlReportString = '<?xml version="1.0" encoding="UTF-8"?>\n'
+final xmlReportString =
+    '<?xml version="1.0" encoding="UTF-8"?>\n'
     '<undetected-mutations>\n'
     '<program-version>${mutationTestVersion()}</program-version>\n'
     '<elapsed>0:00:00.093959</elapsed>\n'
@@ -294,7 +303,8 @@ final xmlReportString = '<?xml version="1.0" encoding="UTF-8"?>\n'
     '</undetected-mutations>\n'
     '';
 
-final mdString = '# Mutation report\n'
+final mdString =
+    '# Mutation report\n'
     'This is a mutation report generated by ${mutationTestVersion()}\n'
     '\n'
     '2022-10-30 16:28:42.481740\n'

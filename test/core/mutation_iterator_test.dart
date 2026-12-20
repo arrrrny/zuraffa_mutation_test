@@ -13,12 +13,18 @@ void main() {
       mutation.replacements.add(LiteralReplacement('baz'));
       final collected = mutation.allMutations('foo foo', [], []).toList();
       expect(collected.length, 4); // 2 matches x 2 replacements
-      expect(collected.map((m) => m.text).toSet().length, 4,
-          reason: 'every iteration must keep its own text');
+      expect(
+        collected.map((m) => m.text).toSet().length,
+        4,
+        reason: 'every iteration must keep its own text',
+      );
       expect(collected.map((m) => m.line.line).toSet().length, 1);
       for (var i = 0; i < collected.length - 1; i++) {
-        expect(identical(collected[i], collected[i + 1]), isFalse,
-            reason: 'instances must not alias');
+        expect(
+          identical(collected[i], collected[i + 1]),
+          isFalse,
+          reason: 'instances must not alias',
+        );
       }
     });
   });

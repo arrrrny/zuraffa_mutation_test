@@ -4,6 +4,8 @@
 
 import 'package:mutation_test/src/configuration/builtin_rules.dart';
 import 'package:mutation_test/src/configuration/configuration.dart';
+import 'package:mutation_test/src/core/ast_mutation.dart';
+import 'package:mutation_test/src/core/errors.dart';
 import 'package:mutation_test/src/core/commands.dart';
 import 'package:test/test.dart';
 
@@ -18,6 +20,54 @@ void main() {
     expect(configuration.mutations.length, 32);
     expect(configuration.files.length, 0);
     expect(configuration.commands.length, 0);
+  });
+
+  test('engine mode defaults to regex', () {
+    final configuration = Configuration(mock, true);
+    expect(configuration.engine, MutationEngine.regex);
+  });
+
+  test('engine mode ast is parsed', () {
+    final configuration = Configuration(mock, true);
+    configuration.parseXMLString(_astEngine);
+    expect(configuration.engine, MutationEngine.ast);
+  });
+
+  test('engine mode can be switched back to regex', () {
+    final configuration = Configuration(mock, true);
+    configuration.parseXMLString(_astEngine);
+    configuration.parseXMLString(_regexEngine);
+    expect(configuration.engine, MutationEngine.regex);
+  });
+
+  test('unsupported engine mode is rejected', () {
+    final configuration = Configuration(mock, true);
+    expect(() {
+      configuration.parseXMLString(_invalidEngine);
+    }, throwsA(isA<MutationError>()));
+  });
+
+  test('ast rules can be disabled individually', () {
+    final configuration = Configuration(mock, true);
+    configuration.parseXMLString(_astEngineWithDisabledRule);
+    configuration.addAstBuiltinRules();
+    final ids = configuration.astMutations.map((mutation) => mutation.id);
+    expect(ids, isNot(contains('builtin.ast.arith.add')));
+    expect(ids, contains('builtin.ast.arith.sub'));
+  });
+
+  test('unknown ast rule id is rejected', () {
+    final configuration = Configuration(mock, true);
+    expect(() {
+      configuration.parseXMLString(_unknownAstRule);
+    }, throwsA(isA<MutationError>()));
+  });
+
+  test('ast rules are enabled by default', () {
+    final configuration = Configuration(mock, true);
+    configuration.parseXMLString(_astEngine);
+    configuration.addAstBuiltinRules();
+    expect(configuration.astMutations.length, astRuleDefinitions.length);
   });
 
   test('Parse example string', () {
@@ -38,11 +88,15 @@ void main() {
     expect(configuration.excludedPaths[0].isDirectory, false);
     expect(configuration.excludedPaths[0].isFile, true);
     expect(
-        configuration.excludedPaths[0].patternParts[0], 'some/file/to/exclude');
+      configuration.excludedPaths[0].patternParts[0],
+      'some/file/to/exclude',
+    );
     expect(configuration.excludedPaths[1].isDirectory, false);
     expect(configuration.excludedPaths[1].isFile, true);
-    expect(configuration.excludedPaths[1].patternParts[0],
-        'test/configuration/parse_xml_test.dart');
+    expect(
+      configuration.excludedPaths[1].patternParts[0],
+      'test/configuration/parse_xml_test.dart',
+    );
   });
 
   test('Parse dir exclusion', () {
@@ -58,7 +112,9 @@ void main() {
     expect(configuration.excludedPaths[1].isDirectory, true);
     expect(configuration.excludedPaths[1].isFile, false);
     expect(
-        configuration.excludedPaths[1].patternParts[0], 'test/configuration/');
+      configuration.excludedPaths[1].patternParts[0],
+      'test/configuration/',
+    );
     expect(configuration.excludedPaths[1].patternParts[1], '*');
     expect(configuration.excludedPaths[1].patternParts[2], '.dart');
   });
@@ -113,8 +169,11 @@ void main() {
   });
 
   test('Read from file', () {
-    final configuration =
-        Configuration.fromFile('./example/should_timeout.xml', mock, true);
+    final configuration = Configuration.fromFile(
+      './example/should_timeout.xml',
+      mock,
+      true,
+    );
     expect(configuration.exclusions.length, 0);
     expect(configuration.mutations.length, 0);
     expect(configuration.files.length, 1);
@@ -125,30 +184,37 @@ void main() {
   });
 
   test('Read from file - wildcard1', () {
-    final configuration =
-        Configuration.fromFile('./example/config5.xml', mock, true);
+    final configuration = Configuration.fromFile(
+      './example/config5.xml',
+      mock,
+      true,
+    );
     expect(configuration.files.length, 3);
   });
 
   test('Read from file - wildcard2', () {
-    final configuration =
-        Configuration.fromFile('./example/config4.xml', mock, true);
+    final configuration = Configuration.fromFile(
+      './example/config4.xml',
+      mock,
+      true,
+    );
     expect(configuration.files.length, 4);
   });
 
   test('Dart default rules', () {
     final xml = dartDefaultConfiguration();
     expect(
-        xml,
-        '<?xml version="1.0" encoding="UTF-8"?>\n'
-        '<mutations version="1.2">\n'
-        '  <directories>\n'
-        '    <directory recursive="true">lib\n'
-        '      <matching pattern="\\.dart\$"/>\n'
-        '    </directory>\n'
-        '  </directories>\n'
-        '</mutations>\n'
-        '');
+      xml,
+      '<?xml version="1.0" encoding="UTF-8"?>\n'
+      '<mutations version="1.2">\n'
+      '  <directories>\n'
+      '    <directory recursive="true">lib\n'
+      '      <matching pattern="\\.dart\$"/>\n'
+      '    </directory>\n'
+      '  </directories>\n'
+      '</mutations>\n'
+      '',
+    );
   });
 
   test('Parse command select-tests attribute', () {
@@ -375,5 +441,44 @@ String _excludeDirectory = '''
     <directory>lib/**/configuration</directory>
     <directory>test/configuration/*.dart</directory>
   </exclude>
+</mutations>
+''';
+
+String _astEngine = '''
+<?xml version="1.0" encoding="UTF-8"?>
+<mutations version="1.2">
+  <engine mode="ast"/>
+</mutations>
+''';
+
+String _regexEngine = '''
+<?xml version="1.0" encoding="UTF-8"?>
+<mutations version="1.2">
+  <engine mode="regex"/>
+</mutations>
+''';
+
+String _invalidEngine = '''
+<?xml version="1.0" encoding="UTF-8"?>
+<mutations version="1.2">
+  <engine mode="bytecode"/>
+</mutations>
+''';
+
+String _astEngineWithDisabledRule = '''
+<?xml version="1.0" encoding="UTF-8"?>
+<mutations version="1.2">
+  <engine mode="ast">
+    <rule id="builtin.ast.arith.add" enabled="false"/>
+  </engine>
+</mutations>
+''';
+
+String _unknownAstRule = '''
+<?xml version="1.0" encoding="UTF-8"?>
+<mutations version="1.2">
+  <engine mode="ast">
+    <rule id="builtin.ast.does_not_exist" enabled="false"/>
+  </engine>
 </mutations>
 ''';

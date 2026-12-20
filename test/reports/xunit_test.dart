@@ -26,8 +26,9 @@ void main() {
       );
       final result = createXUnitReport(reporter, false);
       expect(
-          result.contains('<system-out>Killed by test: my test</system-out>'),
-          true);
+        result.contains('<system-out>Killed by test: my test</system-out>'),
+        true,
+      );
     });
 
     test('Create Empty Xunit report', () {
@@ -53,8 +54,10 @@ void main() {
       final reporter = createTestDataWithNotCovered();
       final result = createXUnitReport(reporter, false);
       // exclude report creation time and hostname
-      expect(result.substring(0, _expectedXunitWithNotCoveredStart.length),
-          _expectedXunitWithNotCoveredStart);
+      expect(
+        result.substring(0, _expectedXunitWithNotCoveredStart.length),
+        _expectedXunitWithNotCoveredStart,
+      );
       final endOfDate = _expectedXunitWithNotCoveredStart.length + 19;
       final startOfHost = endOfDate + _expectedXunit2.length;
       expect(result.substring(endOfDate, startOfHost), _expectedXunit2);
@@ -112,7 +115,8 @@ Mutation: var x = c;
   </testsuite>
 </testsuites>''';
 
-final String _expectedJunit = '''">
+final String _expectedJunit =
+    '''">
     <properties>
       <property name="test_runner" value="mutation_test"/>
       <property name="version" value="${mutationTestVersion()}"/>

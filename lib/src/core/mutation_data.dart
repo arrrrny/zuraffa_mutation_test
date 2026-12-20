@@ -4,6 +4,7 @@
 
 import 'package:mutation_test/src/configuration/configuration.dart';
 import 'package:mutation_test/src/configuration/coverage.dart';
+import 'package:mutation_test/src/core/mutant_cache.dart';
 import 'package:mutation_test/src/core/test_runner.dart';
 import 'package:mutation_test/src/reports/report_data.dart';
 
@@ -23,6 +24,9 @@ class MutationData {
   /// Contents of the file to mutate
   String contents;
 
+  /// Hash of [contents], used by the incremental cache.
+  String contentsHash = '';
+
   /// Class to store the results in
   final ReportData results;
 
@@ -31,8 +35,19 @@ class MutationData {
 
   final ProjectLineCoverage coverageData;
 
+  /// The incremental cache and checkpoint journal of this run, if enabled.
+  final MutantSession? session;
+
   /// Constructor for the mutation data.
   /// The object is given to the test runner to run tests on the given [filename].
-  MutationData(this.configuration, this.test, this.filename, this.contents,
-      this.results, this.bar, this.coverageData);
+  MutationData(
+    this.configuration,
+    this.test,
+    this.filename,
+    this.contents,
+    this.results,
+    this.bar,
+    this.coverageData, {
+    this.session,
+  });
 }

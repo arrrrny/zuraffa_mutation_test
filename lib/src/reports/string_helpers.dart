@@ -60,10 +60,14 @@ String asPercentString(int fraction, int total) {
 
 /// Creates a report file name from the [input] file in directory [outPath]
 /// with the given file [ext].
-String createReportFileName(String input, String outPath, String ext,
-    {bool appendReport = true,
-    bool removePathsFromInput = true,
-    bool removeInputExt = true}) {
+String createReportFileName(
+  String input,
+  String outPath,
+  String ext, {
+  bool appendReport = true,
+  bool removePathsFromInput = true,
+  bool removeInputExt = true,
+}) {
   final fixed = removePathsFromInput ? basename(input) : input;
   var end = -1;
   if (removeInputExt) {

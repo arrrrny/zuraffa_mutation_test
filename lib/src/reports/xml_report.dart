@@ -13,7 +13,10 @@ import 'package:mutation_test/src/version.dart';
 /// documents.
 /// [system] is used to make the file system interactions testable.
 void writeXMLReport(
-    String outPath, ReportData data, SystemInteractions system) {
+  String outPath,
+  ReportData data,
+  SystemInteractions system,
+) {
   final text = createXMLReport(data);
   final name = createReportFileName(defaultReportName(), outPath, 'xml');
   system.createPathsAndWriteFile(name, text);
@@ -22,9 +25,11 @@ void writeXMLReport(
 /// Creates the XML report string
 String createXMLReport(ReportData data) {
   print(
-      'XML reports are deprecated and will be removed in the future. Please use xunit reports instead.');
+    'XML reports are deprecated and will be removed in the future. Please use xunit reports instead.',
+  );
   final text = StringBuffer(
-      '<?xml version="1.0" encoding="UTF-8"?>\n<undetected-mutations>\n');
+    '<?xml version="1.0" encoding="UTF-8"?>\n<undetected-mutations>\n',
+  );
   text.write('<program-version>${mutationTestVersion()}</program-version>\n');
   text.write('<elapsed>${data.elapsed}</elapsed>\n');
   text.write('<result rating="${data.rating}" success="${data.success}"/>\n');

@@ -28,8 +28,10 @@ void main() {
     expect(mock.argLine.length, 0);
     expect(mock.argTexts.length, 1);
     expect(mock.argverboseLine.length, 1);
-    expect(mock.argTexts[0].substring(0, 76),
-        '\rFile [=========>         ]  50% Total [=>                 ]  10% (50/500) ~');
+    expect(
+      mock.argTexts[0].substring(0, 76),
+      '\rFile [=========>         ]  50% Total [=>                 ]  10% (50/500) ~',
+    );
     expect(mock.argverboseLine[0], '');
   });
 
@@ -40,8 +42,10 @@ void main() {
     mock.clear();
     bar.endFile(50);
     expect(mock.argLine.length, 1);
-    expect(mock.argLine[0],
-        '\rFAILED: 50/100 (50.00%) mutations were not detected!');
+    expect(
+      mock.argLine[0],
+      '\rFAILED: 50/100 (50.00%) mutations were not detected!',
+    );
   });
 
   test('App Progress bar - end file - ok', () {

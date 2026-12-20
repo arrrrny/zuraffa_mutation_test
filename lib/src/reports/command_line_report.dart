@@ -13,12 +13,22 @@ import 'package:mutation_test/src/core/system_interactions.dart';
 void writeCommandLineReport(ReportData data, SystemInteractions system) {
   system.writeLine('  --- Results ---');
   system.writeLine('Test group statistics:');
-  data.groupStatistics
-      .forEach((k, v) => system.writeLine('  Group : $k, Found mutations: $v'));
+  data.groupStatistics.forEach(
+    (k, v) => system.writeLine('  Group : $k, Found mutations: $v'),
+  );
   system.writeLine(
-      '\nTotal tests: ${data.totalMutations}\nUndetected Mutations: ${data.undetectedMutations} (${asPercentString(data.undetectedMutations, data.totalMutations)})');
+    '\nTotal tests: ${data.totalMutations}\nUndetected Mutations: ${data.undetectedMutations} (${asPercentString(data.undetectedMutations, data.totalMutations)})',
+  );
   system.writeLine('Timeouts: ${data.totalTimeouts}');
   system.writeLine('Not covered by tests: ${data.totalNotCovered}');
+  if (data.cacheEnabled) {
+    system.writeLine(
+      'Cache: ${data.cacheHits} hits, ${data.cacheMisses} misses',
+    );
+  }
+  if (data.resumeEnabled) {
+    system.writeLine('Resume: ${data.resumeSkips} mutants skipped');
+  }
   system.writeLine('Elapsed: ${data.elapsed}');
   system.writeLine('Success: ${data.success}, Quality rating: ${data.rating}');
 }

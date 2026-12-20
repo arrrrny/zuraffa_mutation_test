@@ -32,23 +32,23 @@ class ReportData {
       results.detectedMutations
           .where((element) => element.mutation.index == index)
           .forEach((match) {
-        tmp.detectedMutations.add(match);
-      });
+            tmp.detectedMutations.add(match);
+          });
       results.undetectedMutations
           .where((element) => element.mutation.index == index)
           .forEach((match) {
-        tmp.undetectedMutations.add(match);
-      });
+            tmp.undetectedMutations.add(match);
+          });
       results.timeoutMutations
           .where((element) => element.mutation.index == index)
           .forEach((match) {
-        tmp.timeoutMutations.add(match);
-      });
+            tmp.timeoutMutations.add(match);
+          });
       results.notCoveredByTests
           .where((element) => element.mutation.index == index)
           .forEach((match) {
-        tmp.notCoveredByTests.add(match);
-      });
+            tmp.notCoveredByTests.add(match);
+          });
       if (tmp.mutationCount > 0) {
         rv[file] = tmp;
       }
@@ -65,6 +65,21 @@ class ReportData {
 
   /// The number of surviving mutants recorded so far.
   int survivorCount = 0;
+
+  /// Whether the mutant result cache was enabled for this run.
+  bool cacheEnabled = false;
+
+  /// Whether this run resumed from a checkpoint journal.
+  bool resumeEnabled = false;
+
+  /// The number of mutant verdicts replayed from the cache.
+  int cacheHits = 0;
+
+  /// The number of mutants evaluated because the cache had no entry.
+  int cacheMisses = 0;
+
+  /// The number of mutants skipped because the checkpoint journal had them.
+  int resumeSkips = 0;
 
   /// Whether the run was stopped because [maxSurvivors] was reached.
   bool bailTriggered = false;
@@ -113,8 +128,11 @@ class ReportData {
       case TestResult.Detected:
         system.verboseWriteLine('Found mutation with ${test.command}');
         if (test.command != null && test.command!.group.isNotEmpty) {
-          _groupStatistics.update(test.command!.group, (v) => v + 1,
-              ifAbsent: () => 1);
+          _groupStatistics.update(
+            test.command!.group,
+            (v) => v + 1,
+            ifAbsent: () => 1,
+          );
         }
         mutation.killingTest = test.killingTest;
         _totalFound += 1;

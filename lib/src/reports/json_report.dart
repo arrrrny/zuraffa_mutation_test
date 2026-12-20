@@ -19,18 +19,26 @@ const int _jsonSchemaVersion = 1;
 /// mutation are listed with zero counts. [shard] carries the shard metadata
 /// when the run is sharded; [planTotal] is the size of the whole mutant plan
 /// (defaults to this run's mutant count).
-void writeJsonReport(String outPath, ReportData data, SystemInteractions system,
-    {List<String> scopedFiles = const [],
-    Shard? shard,
-    bool deterministic = false,
-    int? planTotal}) {
-  final contents = createJsonReport(data,
-      scopedFiles: scopedFiles,
-      shard: shard,
-      deterministic: deterministic,
-      planTotal: planTotal);
+void writeJsonReport(
+  String outPath,
+  ReportData data,
+  SystemInteractions system, {
+  List<String> scopedFiles = const [],
+  Shard? shard,
+  bool deterministic = false,
+  int? planTotal,
+}) {
+  final contents = createJsonReport(
+    data,
+    scopedFiles: scopedFiles,
+    shard: shard,
+    deterministic: deterministic,
+    planTotal: planTotal,
+  );
   system.createPathsAndWriteFile(
-      '$outPath/mutation-test-report.json', contents);
+    '$outPath/mutation-test-report.json',
+    contents,
+  );
 }
 
 /// Creates the JSON report document for [data].
@@ -41,11 +49,13 @@ void writeJsonReport(String outPath, ReportData data, SystemInteractions system,
 /// Mutants are emitted in discovery order (id ascending), so a mutant's `id`
 /// stays stable when its status changes between runs. [planTotal] is the
 /// number of mutants in the whole plan; it fills `shard.totalInScope`.
-String createJsonReport(ReportData data,
-    {List<String> scopedFiles = const [],
-    Shard? shard,
-    bool deterministic = false,
-    int? planTotal}) {
+String createJsonReport(
+  ReportData data, {
+  List<String> scopedFiles = const [],
+  Shard? shard,
+  bool deterministic = false,
+  int? planTotal,
+}) {
   final files = <Map<String, dynamic>>[];
   final paths = <String>{...data.testedFiles.keys, ...scopedFiles}.toList()
     ..sort();
@@ -71,26 +81,27 @@ String createJsonReport(ReportData data,
     // Discovery order is rule-major: a rule's matches in text order, then
     // each replacement of a match. Sorting by that key keeps `id` independent
     // of the status a mutant ended up with.
-    final entries = <(MutatedLine, String)>[
-      for (final line in results.detectedMutations) (line, 'detected'),
-      for (final line in results.undetectedMutations) (line, 'undetected'),
-      for (final line in results.timeoutMutations) (line, 'timeout'),
-      for (final line in results.notCoveredByTests) (line, 'notCovered'),
-    ]..sort((a, b) {
-        final byRule = a.$1.mutation.index.compareTo(b.$1.mutation.index);
-        if (byRule != 0) {
-          return byRule;
-        }
-        final byLine = a.$1.line.compareTo(b.$1.line);
-        if (byLine != 0) {
-          return byLine;
-        }
-        final byStart = a.$1.start.compareTo(b.$1.start);
-        if (byStart != 0) {
-          return byStart;
-        }
-        return a.$1.replacementIndex.compareTo(b.$1.replacementIndex);
-      });
+    final entries =
+        <(MutatedLine, String)>[
+          for (final line in results.detectedMutations) (line, 'detected'),
+          for (final line in results.undetectedMutations) (line, 'undetected'),
+          for (final line in results.timeoutMutations) (line, 'timeout'),
+          for (final line in results.notCoveredByTests) (line, 'notCovered'),
+        ]..sort((a, b) {
+          final byRule = a.$1.mutation.index.compareTo(b.$1.mutation.index);
+          if (byRule != 0) {
+            return byRule;
+          }
+          final byLine = a.$1.line.compareTo(b.$1.line);
+          if (byLine != 0) {
+            return byLine;
+          }
+          final byStart = a.$1.start.compareTo(b.$1.start);
+          if (byStart != 0) {
+            return byStart;
+          }
+          return a.$1.replacementIndex.compareTo(b.$1.replacementIndex);
+        });
     for (final (line, status) in entries) {
       mutants.add({
         'id': id++,

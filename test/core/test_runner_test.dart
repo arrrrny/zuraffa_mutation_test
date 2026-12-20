@@ -13,9 +13,41 @@ import 'package:test/test.dart';
 import 'mock_platform_factory.dart';
 import 'mock_system_interactions.dart';
 
+final _posixOnly = Platform.isWindows ? 'POSIX-only process test' : null;
+
+bool _isAlive(int pid) {
+  final result = Process.runSync('ps', ['-p', '$pid']);
+  return result.exitCode == 0;
+}
+
+int? _readPidFile(String path) {
+  final file = File(path);
+  if (!file.existsSync()) {
+    return null;
+  }
+  return int.tryParse(file.readAsStringSync().trim());
+}
+
+/// Polls until [condition] is true or [timeout] elapses.
+Future<bool> _waitFor(
+  bool Function() condition, {
+  Duration timeout = const Duration(seconds: 10),
+}) async {
+  final watch = Stopwatch()..start();
+  while (watch.elapsed < timeout) {
+    if (condition()) {
+      return true;
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+  }
+  return condition();
+}
+
 Command _fixtureCommand(List<String> args) {
-  return Command('dart fixture ${args.join(' ')}', 'dart',
-      ['test/fixtures/early_kill_fixture.dart', ...args]);
+  return Command('dart fixture ${args.join(' ')}', 'dart', [
+    'test/fixtures/early_kill_fixture.dart',
+    ...args,
+  ]);
 }
 
 Future<bool> _processIsAlive(int pid) async {
@@ -59,13 +91,107 @@ void main() async {
     expect(runner.kill(), false);
   });
 
+  group('bounded output capture', () {
+    final mock = MockSystemInteractions();
+
+    test('U9: large output is capped to a bounded tail that keeps the newest lines', () async {
+      mock.clear();
+      final config = Configuration(mock, false);
+      final cmd = Command('print many lines', 'sh', [
+        '-c',
+        r'i=1; while [ $i -le 30000 ]; do echo "line $i"; i=$((i+1)); done',
+      ]);
+      cmd.expectedReturnValue = 1;
+      cmd.timeout = const Duration(seconds: 120);
+      config.commands.add(cmd);
+      final runner = TestRunner();
+      final report = await runner.run(config, mock, outputOnFailure: true);
+      expect(report.result, TestResult.Detected);
+      final stdoutLine = mock.argLine.firstWhere(
+        (l) => l.startsWith('stdout: "'),
+      );
+      expect(stdoutLine, contains('line 30000'));
+      expect(
+        stdoutLine.length,
+        lessThan(70000),
+        reason: 'captured output must stay bounded',
+      );
+    }, skip: _posixOnly);
+
+    test('U11: output printed on failure shows the captured text', () async {
+      mock.clear();
+      final config = Configuration(mock, false);
+      final cmd = Command('print', 'sh', [
+        '-c',
+        'echo hello-stderr >&2; echo out',
+      ]);
+      cmd.expectedReturnValue = 1;
+      config.commands.add(cmd);
+      final runner = TestRunner();
+      final report = await runner.run(config, mock, outputOnFailure: true);
+      expect(report.result, TestResult.Detected);
+      expect(mock.argLine.any((l) => l.contains('out')), isTrue);
+      expect(mock.argLine.any((l) => l.contains('hello-stderr')), isTrue);
+    }, skip: _posixOnly);
+  });
+
+  group('process tree termination on timeout', () {
+    test(
+      'U10: timeout kills the descendant tree, not only the direct child',
+      () async {
+        final dir = Directory.systemTemp.createTempSync('zmt-tree-');
+        addTearDown(() {
+          final leftover = _readPidFile('${dir.path}/gc.pid');
+          if (leftover != null && _isAlive(leftover)) {
+            Process.killPid(leftover, ProcessSignal.sigkill);
+          }
+          dir.deleteSync(recursive: true);
+        });
+        final config = Configuration(MockSystemInteractions(), false);
+        final cmd = Command('spawn grandchild', 'sh', [
+          '-c',
+          r'sleep 300 & echo $! > gc.pid; wait',
+        ]);
+        cmd.directory = dir.path;
+        cmd.timeout = const Duration(seconds: 2);
+        config.commands.add(cmd);
+        final runner = TestRunner();
+        final report = await runner.run(
+          config,
+          MockSystemInteractions(),
+          outputOnFailure: false,
+        );
+        expect(report.result, TestResult.Timeout);
+        final grandchild = _readPidFile('${dir.path}/gc.pid');
+        expect(
+          grandchild,
+          isNotNull,
+          reason: 'the test setup must record the grandchild pid',
+        );
+        final gone = await _waitFor(
+          () => !_isAlive(grandchild!),
+          timeout: const Duration(seconds: 5),
+        );
+        expect(
+          gone,
+          isTrue,
+          reason: 'grandchild process must be terminated on timeout',
+        );
+      },
+      skip: _posixOnly,
+      timeout: const Timeout(Duration(seconds: 60)),
+    );
+  });
+
   group('early termination', () {
     test('kills the process on the first failure event', () async {
       final mock = MockSystemInteractions();
       final config = Configuration(mock, false);
-      config.commands.add(_fixtureCommand(['fail'])
-        ..reporter = 'json'
-        ..timeout = const Duration(seconds: 20));
+      config.commands.add(
+        _fixtureCommand(['fail'])
+          ..reporter = 'json'
+          ..timeout = const Duration(seconds: 20),
+      );
       final stopwatch = Stopwatch()..start();
       final report = await TestRunner().run(config, mock);
       stopwatch.stop();
@@ -77,9 +203,11 @@ void main() async {
     test('a killed process is never classified as a timeout', () async {
       final mock = MockSystemInteractions();
       final config = Configuration(mock, false);
-      config.commands.add(_fixtureCommand(['fail'])
-        ..reporter = 'json'
-        ..timeout = const Duration(seconds: 2));
+      config.commands.add(
+        _fixtureCommand(['fail'])
+          ..reporter = 'json'
+          ..timeout = const Duration(seconds: 2),
+      );
       final report = await TestRunner().run(config, mock);
       expect(report.result, TestResult.Detected);
       expect(report.killingTest, 'failing test');
@@ -94,9 +222,11 @@ void main() async {
       final pidFile = '${dir.path}/child.pid';
       final mock = MockSystemInteractions();
       final config = Configuration(mock, false);
-      config.commands.add(_fixtureCommand(['fail-tree', pidFile])
-        ..reporter = 'json'
-        ..timeout = const Duration(seconds: 20));
+      config.commands.add(
+        _fixtureCommand(['fail-tree', pidFile])
+          ..reporter = 'json'
+          ..timeout = const Duration(seconds: 20),
+      );
       final report = await TestRunner().run(config, mock);
       expect(report.result, TestResult.Detected);
       final childPid = int.parse(File(pidFile).readAsStringSync());
@@ -111,10 +241,12 @@ void main() async {
     test('a retried test is not killed on an attempt failure', () async {
       final mock = MockSystemInteractions();
       final config = Configuration(mock, false);
-      config.commands.add(_fixtureCommand(['retry-pass'])
-        ..reporter = 'json'
-        ..retry = 1
-        ..timeout = const Duration(seconds: 20));
+      config.commands.add(
+        _fixtureCommand(['retry-pass'])
+          ..reporter = 'json'
+          ..retry = 1
+          ..timeout = const Duration(seconds: 20),
+      );
       final report = await TestRunner().run(config, mock);
       expect(report.result, TestResult.Undetected);
       expect(report.killingTest, isNull);
@@ -123,9 +255,11 @@ void main() async {
     test('an attempt failure without retries is killed', () async {
       final mock = MockSystemInteractions();
       final config = Configuration(mock, false);
-      config.commands.add(_fixtureCommand(['retry-pass'])
-        ..reporter = 'json'
-        ..timeout = const Duration(seconds: 20));
+      config.commands.add(
+        _fixtureCommand(['retry-pass'])
+          ..reporter = 'json'
+          ..timeout = const Duration(seconds: 20),
+      );
       final report = await TestRunner().run(config, mock);
       expect(report.result, TestResult.Detected);
       expect(report.killingTest, 'flaky test');
@@ -134,28 +268,45 @@ void main() async {
     test('a passing json suite is undetected', () async {
       final mock = MockSystemInteractions();
       final config = Configuration(mock, false);
-      config.commands.add(_fixtureCommand(['pass'])
-        ..reporter = 'json'
-        ..timeout = const Duration(seconds: 20));
+      config.commands.add(
+        _fixtureCommand(['pass'])
+          ..reporter = 'json'
+          ..timeout = const Duration(seconds: 20),
+      );
       final report = await TestRunner().run(config, mock);
       expect(report.result, TestResult.Undetected);
       expect(report.killingTest, isNull);
     });
 
-    test('the baseline ignores early termination and keeps the full output',
-        () async {
-      final mutations = MutationTest([], 'out', false, false, ReportFormat.NONE,
-          platform: MockPlatformFactory());
-      final system = (mutations.platformFactory as MockPlatformFactory).system!;
-      final config = Configuration(system, false);
-      config.commands.add(_fixtureCommand(['slow-fail'])
-        ..reporter = 'json'
-        ..failFast = true
-        ..timeout = const Duration(seconds: 30));
-      await expectLater(mutations.checkTests(config, TestRunner()),
-          throwsA(isA<MutationError>()));
-      expect(system.argLine.any((line) => line.contains('FINAL DIAGNOSTIC')),
-          true);
-    });
+    test(
+      'the baseline ignores early termination and keeps the full output',
+      () async {
+        final mutations = MutationTest(
+          [],
+          'out',
+          false,
+          false,
+          ReportFormat.NONE,
+          platform: MockPlatformFactory(),
+        );
+        final system =
+            (mutations.platformFactory as MockPlatformFactory).system!;
+        final config = Configuration(system, false);
+        config.commands.add(
+          _fixtureCommand(['slow-fail'])
+            ..reporter = 'json'
+            ..failFast = true
+            ..timeout = const Duration(seconds: 30),
+        );
+        await expectLater(
+          mutations.checkTests(config, TestRunner()),
+          throwsA(isA<MutationError>()),
+        );
+        expect(
+          system.argLine.any((line) => line.contains('FINAL DIAGNOSTIC')),
+          true,
+        );
+      },
+    );
   });
 }
