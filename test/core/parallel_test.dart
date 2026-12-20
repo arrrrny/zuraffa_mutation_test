@@ -264,6 +264,9 @@ class _Run {
                   multiLine: true),
               'T');
     }
+    if (path.endsWith('.json')) {
+      text = text.replaceAll(RegExp(r'"elapsedMs": \d+'), '"elapsedMs": T');
+    }
     if (path.endsWith('.html')) {
       text = text.replaceAll(
           RegExp('<td class="ItemText" width="35%">[^<]*</td>'),

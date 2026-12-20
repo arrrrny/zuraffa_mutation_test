@@ -80,6 +80,16 @@ class MutationTest {
   /// Whether a worker workspace may be created with a copy-on-write clone.
   bool useCopyOnWrite;
 
+  /// The slice of the mutant plan this run executes (null = all mutants).
+  final Shard? shard;
+
+  /// When true, reports are rendered with normalized volatile fields.
+  final bool deterministic;
+
+  /// Counts mutations seen across files so far - the basis for the shard
+  /// slice selection.
+  int _globalMutantIndex = 0;
+
   /// Runs the mutation tests using the inputs from [inputs].
   /// Undetected modifications are written to a file in [outputPath] using the
   /// specified [format].
@@ -98,6 +108,11 @@ class MutationTest {
   /// coverage are actually run.
   ///
   /// Writing output to the command line can be suppressed if [quiet] is set.
+  ///
+  /// [shard] selects the slice of the ordered mutant plan this run executes
+  /// (null = run everything). When [deterministic] is set, the reports are
+  /// rendered with normalized volatile fields (timestamps, hostname, elapsed
+  /// times) for byte-identical output.
   MutationTest(
       this.inputs, this.outputPath, this.verbose, this.dry, this.format,
       {this.ruleFiles,
@@ -111,6 +126,8 @@ class MutationTest {
       String? projectRoot,
       this.sandboxBasePath,
       this.useCopyOnWrite = true,
+      this.shard,
+      this.deterministic = false,
       this.failFastTests = false,
       this.maxSurvivors})
       : projectRoot = projectRoot ?? Directory.current.path {
@@ -129,12 +146,16 @@ class MutationTest {
     }
   }
 
-  /// Performs the mutation tests asynchronously.
+  /// Runs the mutation tests asynchronously.
   /// The test run uses the options given during construction.
   ///
   /// During testing, a new process will be spawned for each given command.
   Future<bool> runMutationTest() async {
-    await count();
+    final planTotal = await count();
+    if (shard != null) {
+      // The progress total reflects THIS shard's slice, not the plan.
+      bar.mutationCount = shard!.sliceLength(planTotal);
+    }
     var foundAll = true;
     if (inputs.isNotEmpty) {
       for (final file in inputs) {
@@ -142,17 +163,18 @@ class MutationTest {
           foundAll = false;
           break;
         }
-        final result = await _runMutationTest(file, dry,
+        final result = await _runMutationTest(file, dry, planTotal,
             ruleFiles: ruleFiles, addBuiltin: builtinRules);
         foundAll = result && foundAll;
       }
     } else {
-      foundAll = await _runMutationTest('', dry,
+      foundAll = await _runMutationTest('', dry, planTotal,
           ruleFiles: ruleFiles,
           addBuiltin: builtinRules,
           useDefaultConfig: true);
     }
-    createReport(reporter, outputPath, format, coverageData);
+    createReport(reporter, outputPath, format, coverageData, shard,
+        deterministic, planTotal);
     return foundAll && !_bailTriggered;
   }
 
@@ -165,7 +187,7 @@ class MutationTest {
   /// You can perform a [dry] run that wil not run any tests or perform any modifications,
   /// but will list all found mutations per file.
   /// Returns true if all modifications were detected by the test commands.
-  Future<bool> _runMutationTest(String inputFile, bool dry,
+  Future<bool> _runMutationTest(String inputFile, bool dry, int planTotal,
       {List<String>? ruleFiles,
       bool addBuiltin = true,
       bool useDefaultConfig = false}) async {
@@ -185,12 +207,22 @@ class MutationTest {
 
         final count = await _countMutations(data);
         data.results.startFileTest(current.path, data.contents);
-        data.bar.startFile(current.path, count);
-        if (count == 0) {
+        var shardCount = count;
+        var shardOffset = 0;
+        if (shard != null) {
+          final (start, end) =
+              shard!.sliceBoundsAt(count, _globalMutantIndex, planTotal);
+          shardCount = end - start;
+          shardOffset = start;
+          _globalMutantIndex += count;
+        }
+        data.bar.startFile(current.path, shardCount);
+        if (shardCount == 0) {
           continue;
         }
 
-        final failed = await _doMutationTests(data, pool: pooled);
+        final failed = await _doMutationTests(data,
+            pool: pooled, skip: shardOffset, limit: shardCount);
         data.bar.endFile(failed);
         if (dry) {
           continue;
@@ -348,20 +380,35 @@ class MutationTest {
   /// The unmodified contents of the file are mutated
   /// using all mutation rules in [data] and then the tests are run.
   /// Returns the number of undetected mutations.
+  ///
+  /// [skip] and [limit] select the slice of this file's mutations to run
+  /// (shard support); the default runs all.
   Future<int> _doMutationTests(MutationData data,
       {Future<bool> Function(MutationData data, MutatedCode mutated) functor =
           _runTest,
       bool allowParallel = true,
-      _WorkerPool? pool}) async {
+      _WorkerPool? pool,
+      int skip = 0,
+      int? limit}) async {
     if (allowParallel && pool != null) {
-      return _runParallel(data, pool);
+      return _runParallel(data, pool, skip: skip, limit: limit);
     }
     var failed = 0;
+    var seen = 0;
+    final end = limit == null ? null : skip + limit;
     for (final mutation in data.configuration.mutations) {
       data.results.system.verboseWriteLine('Pattern: ${mutation.pattern}');
       try {
         for (final m in mutation.allMutations(data.contents,
             data.filename.whitelist, data.configuration.exclusions)) {
+          if (end != null && seen >= end) {
+            return failed;
+          }
+          final inSlice = end == null || seen >= skip;
+          seen += 1;
+          if (!inSlice) {
+            continue;
+          }
           data.results.system.verboseWriteLine('${m.line}');
           if (!_continue) {
             return failed;
@@ -385,14 +432,28 @@ class MutationTest {
     return failed;
   }
 
-  /// Materializes all mutants of [data] in canonical order.
-  List<_MutantTask> _materializeMutations(MutationData data) {
+  /// Materializes the mutants of [data] in canonical order.
+  ///
+  /// [skip] and [limit] select the slice of this file's mutations to run
+  /// (shard support); the default materializes all.
+  List<_MutantTask> _materializeMutations(MutationData data,
+      {int skip = 0, int? limit}) {
     final tasks = <_MutantTask>[];
+    var seen = 0;
+    final end = limit == null ? null : skip + limit;
     for (final mutation in data.configuration.mutations) {
       data.results.system.verboseWriteLine('Pattern: ${mutation.pattern}');
       try {
         for (final mutated in mutation.allMutations(data.contents,
             data.filename.whitelist, data.configuration.exclusions)) {
+          if (end != null && seen >= end) {
+            return tasks;
+          }
+          final inSlice = end == null || seen >= skip;
+          seen += 1;
+          if (!inSlice) {
+            continue;
+          }
           data.results.system.verboseWriteLine('${mutated.line}');
           tasks.add(_MutantTask(mutated));
         }
@@ -408,8 +469,9 @@ class MutationTest {
   /// The test results are applied to the report in canonical order after all
   /// workers finished, so the generated reports do not depend on the order in
   /// which the workers complete.
-  Future<int> _runParallel(MutationData data, _WorkerPool pool) async {
-    final tasks = _materializeMutations(data);
+  Future<int> _runParallel(MutationData data, _WorkerPool pool,
+      {int skip = 0, int? limit}) async {
+    final tasks = _materializeMutations(data, skip: skip, limit: limit);
     if (tasks.isEmpty) {
       return 0;
     }
