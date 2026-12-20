@@ -10,6 +10,11 @@ class MutatedLine {
   /// line number in the source
   final int line;
 
+  /// last line number in the source touched by the mutation
+  ///
+  /// Equal to [line] when the mutation is contained in a single line.
+  final int lineEnd;
+
   /// start position of the mutation in the original line
   late final int start;
 
@@ -35,7 +40,9 @@ class MutatedLine {
   int replacementIndex = 0;
 
   MutatedLine(this.line, int first, int last, this.original, this.mutated,
-      this.mutation) {
+      this.mutation,
+      {int? endLine})
+      : lineEnd = endLine != null && endLine > line ? endLine : line {
     /// make wrong states impossible to represent
     start = first >= 0 ? first : 0;
     end = last <= original.length ? last : original.length;
@@ -155,6 +162,11 @@ MutatedLine createMutatedLine(
       mutationEndInOriginal - (original.length - mutated.length);
   final lineEndMutated =
       findEndOfLineFromPosition(mutated, lineStart + mutationEnd);
+  // the last character actually covered by the mutation decides the end line;
+  // an empty match stays on its start line.
+  final endLine = absoluteEnd > absoluteStart
+      ? findLineFromPosition(original, absoluteEnd - 1)
+      : line;
   return MutatedLine(
     line,
     mutationStart,
@@ -162,5 +174,6 @@ MutatedLine createMutatedLine(
     original.substring(lineStart, lineEnd),
     mutated.substring(lineStart, lineEndMutated),
     mutation,
+    endLine: endLine,
   );
 }

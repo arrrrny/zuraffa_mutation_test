@@ -14,6 +14,9 @@ library;
 
 export 'package:mutation_test/src/mutation_test.dart';
 export 'package:mutation_test/src/core/ast_mutation.dart';
+export 'package:mutation_test/src/core/concurrency.dart';
+export 'package:mutation_test/src/core/commands.dart'
+    show TestSelection, UntestedPolicy;
 export 'package:mutation_test/src/reports/report_formats.dart';
 export 'package:mutation_test/src/configuration/builtin_rules.dart';
 export 'package:mutation_test/src/version.dart';

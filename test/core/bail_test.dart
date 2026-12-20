@@ -31,13 +31,15 @@ const bailConfig = '''<?xml version="1.0" encoding="UTF-8"?>
   </commands>
 </mutations>''';
 
-MutationTest _createMutationTest({int? maxSurvivors, TestReport? report}) {
+MutationTest _createMutationTest(
+    {int? maxSurvivors, TestReport? report, bool schemata = false}) {
   final mutations = MutationTest(
       [bailConfigPath], 'out', false, false, ReportFormat.NONE,
       ruleFiles: [],
       builtinRules: true,
       quiet: true,
       platform: MockPlatformFactory(),
+      schemata: schemata,
       maxSurvivors: maxSurvivors);
   final factory = mutations.platformFactory as MockPlatformFactory;
   final system = factory.system!;
@@ -80,6 +82,24 @@ void main() {
     final results = mutations.reporter.testedFiles[bailSourcePath]!;
     expect(results.undetectedMutations.length, 1);
     expect(mutations.reporter.totalMutations, 1);
+  });
+
+  test('max-survivors 1 stops in schemata mode too', () async {
+    final mutations = _createMutationTest(maxSurvivors: 1, schemata: true);
+    final factory = mutations.platformFactory as MockPlatformFactory;
+    final runner = factory.runner!;
+    final system = factory.system!;
+    final success = await mutations.runMutationTest();
+    expect(success, false);
+    expect(mutations.bailTriggered, true);
+    // the baseline check plus the batch compile, the batch baseline and the
+    // first surviving mutant - the rest of the batch is not started
+    expect(runner.runCallCount, 4);
+    expect(system.argTexts.last, bailSource);
+    expect(
+        mutations
+            .reporter.testedFiles[bailSourcePath]!.undetectedMutations.length,
+        1);
   });
 
   test('max-survivors 2 stops after the second survivor', () async {

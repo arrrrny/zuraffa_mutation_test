@@ -1,0 +1,245 @@
+// Copyright 2026, domohuhn.
+// License: BSD-3-Clause
+// See LICENSE for the full text of the license
+
+import 'package:mutation_test/src/configuration/path_matcher.dart';
+import 'package:mutation_test/src/core/import_graph.dart';
+import 'package:test/test.dart';
+
+import 'mock_system_interactions.dart';
+
+ImportGraph _graph({
+  Map<String, String> files = const {},
+  Map<String, List<String>> directories = const {},
+  List<String> testRoots = const ['test'],
+  String packageName = 'pkg',
+}) {
+  final mock = MockSystemInteractions()..useRealFileSystem = false;
+  mock.rvFileContents.addAll(files);
+  mock.rvDirectoryContents.addAll(directories);
+  mock.rvDirectories.addAll(directories.keys);
+  final graph = ImportGraph(mock, packageName: packageName);
+  for (final root in testRoots) {
+    graph.addTestRoot(root);
+  }
+  graph.build();
+  return graph;
+}
+
+void main() {
+  group('directive parser', () {
+    test('ignores import lines inside comments and strings', () {
+      final directives = parseDartDirectives('''
+// import 'fake1.dart';
+/* import 'fake2.dart'; */
+/* nested /* import 'fake3.dart'; */ still a comment */
+final text = "import 'fake4.dart';";
+final raw = r'part of nope;';
+final part = 'part';
+''');
+      expect(directives.dependencies, isEmpty);
+      expect(directives.parts, isEmpty);
+      expect(directives.partOfUri, isNull);
+      expect(directives.partOfName, isNull);
+    });
+
+    test('parses multi-line directives and conditional imports', () {
+      final directives = parseDartDirectives('''
+import
+  'a.dart'
+  if (dart.library.io)
+  'b.dart'
+  show X;
+export 'c.dart';
+''');
+      expect(directives.dependencies, ['a.dart', 'b.dart', 'c.dart']);
+    });
+
+    test('parses part and part of with uris', () {
+      final library = parseDartDirectives("part 'src/a.dart';\npart 'b.dart';");
+      expect(library.parts, ['src/a.dart', 'b.dart']);
+      expect(library.dependencies, ['src/a.dart', 'b.dart']);
+
+      final part = parseDartDirectives("part of 'src/a.dart';");
+      expect(part.partOfUri, 'src/a.dart');
+      expect(part.partOfName, isNull);
+    });
+
+    test('parses part of and library by name', () {
+      final part = parseDartDirectives('part of my_library;');
+      expect(part.partOfName, 'my_library');
+      expect(part.partOfUri, isNull);
+
+      final library = parseDartDirectives('library my_library;');
+      expect(library.libraryName, 'my_library');
+    });
+  });
+
+  group('import graph', () {
+    test('direct import', () {
+      final graph = _graph(
+        files: {
+          'lib/b.dart': 'int b = 1;',
+          'test/b_test.dart': "import 'package:pkg/b.dart';",
+        },
+        directories: {
+          'lib': ['lib/b.dart'],
+          'test': ['test/b_test.dart'],
+        },
+      );
+      expect(graph.testFiles, ['test/b_test.dart']);
+      expect(graph.impactedTests('lib/b.dart'), ['test/b_test.dart']);
+      expect(graph.impactedTests('lib/unrelated.dart'), isEmpty);
+    });
+
+    test('transitive import', () {
+      final graph = _graph(
+        files: {
+          'lib/a.dart': "import 'b.dart';",
+          'lib/b.dart': "import 'c.dart';",
+          'lib/c.dart': 'int c = 1;',
+          'test/c_test.dart': "import 'package:pkg/a.dart';",
+        },
+        directories: {
+          'lib': ['lib/a.dart', 'lib/b.dart', 'lib/c.dart'],
+          'test': ['test/c_test.dart'],
+        },
+      );
+      expect(graph.impactedTests('lib/c.dart'), ['test/c_test.dart']);
+    });
+
+    test('barrel export', () {
+      final graph = _graph(
+        files: {
+          'lib/pkg.dart': "export 'src/foo.dart';",
+          'lib/src/foo.dart': 'int foo = 1;',
+          'test/foo_test.dart': "import 'package:pkg/pkg.dart';",
+        },
+        directories: {
+          'lib': ['lib/pkg.dart', 'lib/src/foo.dart'],
+          'test': ['test/foo_test.dart'],
+        },
+      );
+      expect(graph.impactedTests('lib/src/foo.dart'), ['test/foo_test.dart']);
+    });
+
+    test('part of by uri maps mutations to the owning library tests', () {
+      final graph = _graph(
+        files: {
+          'lib/foo.dart': "part 'foo_part.dart';",
+          'lib/foo_part.dart': "part of 'foo.dart';",
+          'test/foo_test.dart': "import 'package:pkg/foo.dart';",
+        },
+        directories: {
+          'lib': ['lib/foo.dart', 'lib/foo_part.dart'],
+          'test': ['test/foo_test.dart'],
+        },
+      );
+      expect(graph.impactedTests('lib/foo_part.dart'), ['test/foo_test.dart']);
+      expect(graph.impactedTests('lib/foo.dart'), ['test/foo_test.dart']);
+    });
+
+    test('part of by library name maps mutations to the owning library tests',
+        () {
+      final graph = _graph(
+        files: {
+          'lib/foo.dart': "library foo;\npart 'foo_part.dart';",
+          'lib/foo_part.dart': 'part of foo;',
+          'test/foo_test.dart': "import 'package:pkg/foo.dart';",
+        },
+        directories: {
+          'lib': ['lib/foo.dart', 'lib/foo_part.dart'],
+          'test': ['test/foo_test.dart'],
+        },
+      );
+      expect(graph.impactedTests('lib/foo_part.dart'), ['test/foo_test.dart']);
+    });
+
+    test('conditional import includes every candidate', () {
+      final graph = _graph(
+        files: {
+          'lib/a.dart':
+              "import 'b.dart' if (dart.library.io) 'c.dart';\nint a = 1;",
+          'lib/b.dart': 'int b = 1;',
+          'lib/c.dart': 'int c = 1;',
+          'test/a_test.dart': "import 'package:pkg/a.dart';",
+        },
+        directories: {
+          'lib': ['lib/a.dart', 'lib/b.dart', 'lib/c.dart'],
+          'test': ['test/a_test.dart'],
+        },
+      );
+      expect(graph.impactedTests('lib/b.dart'), ['test/a_test.dart']);
+      expect(graph.impactedTests('lib/c.dart'), ['test/a_test.dart']);
+    });
+
+    test('cyclic imports terminate', () {
+      final graph = _graph(
+        files: {
+          'lib/a.dart': "import 'b.dart';",
+          'lib/b.dart': "import 'a.dart';",
+          'test/a_test.dart': "import 'package:pkg/a.dart';",
+        },
+        directories: {
+          'lib': ['lib/a.dart', 'lib/b.dart'],
+          'test': ['test/a_test.dart'],
+        },
+      );
+      expect(graph.impactedTests('lib/a.dart'), ['test/a_test.dart']);
+      expect(graph.impactedTests('lib/b.dart'), ['test/a_test.dart']);
+    });
+
+    test('fake import lines in comments and strings add no edges', () {
+      final graph = _graph(
+        files: {
+          'lib/a.dart': "// import 'b.dart';\n"
+              "final s = \"import 'c.dart';\";\n"
+              'int a = 1;',
+          'lib/b.dart': 'int b = 1;',
+          'lib/c.dart': 'int c = 1;',
+          'test/a_test.dart': "import 'package:pkg/a.dart';",
+        },
+        directories: {
+          'lib': ['lib/a.dart', 'lib/b.dart', 'lib/c.dart'],
+          'test': ['test/a_test.dart'],
+        },
+      );
+      expect(graph.impactedTests('lib/b.dart'), isEmpty);
+      expect(graph.impactedTests('lib/c.dart'), isEmpty);
+      expect(graph.impactedTests('lib/a.dart'), ['test/a_test.dart']);
+    });
+
+    test('imports of other packages are ignored', () {
+      final graph = _graph(
+        files: {
+          'lib/a.dart': "import 'package:other/x.dart';\nint a = 1;",
+          'test/a_test.dart': "import 'package:pkg/a.dart';",
+        },
+        directories: {
+          'lib': ['lib/a.dart'],
+          'test': ['test/a_test.dart'],
+        },
+      );
+      expect(graph.impactedTests('lib/a.dart'), ['test/a_test.dart']);
+    });
+
+    test('always run tests are added to every selection', () {
+      final graph = _graph(
+        files: {
+          'lib/a.dart': 'int a = 1;',
+          'test/a_test.dart': "import 'package:pkg/a.dart';",
+          'test/integration/e2e_test.dart': 'void main() {}',
+        },
+        directories: {
+          'lib': ['lib/a.dart'],
+          'test': ['test/a_test.dart', 'test/integration/e2e_test.dart'],
+        },
+      );
+      expect(graph.impactedTests('lib/unrelated.dart'), isEmpty);
+      expect(
+          graph.impactedTests('lib/unrelated.dart',
+              alwaysRun: [PathMatcher('test/integration/**', false)]),
+          ['test/integration/e2e_test.dart']);
+    });
+  });
+}

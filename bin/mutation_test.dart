@@ -24,6 +24,13 @@ void main(List<String> arguments) async {
   final engine = 'engine';
   final quiet = 'quiet';
   final excludeStrings = 'exclude-strings';
+  final concurrency = 'concurrency';
+  final sandbox = 'sandbox';
+  final selectTests = 'select-tests';
+  final untestedPolicy = 'untested-policy';
+  final alwaysRunTests = 'always-run-tests';
+  final schemata = 'schemata';
+  final mode = 'mode';
   final failFastTests = 'fail-fast-tests';
   final bail = 'bail';
   final maxSurvivors = 'max-survivors';
@@ -84,6 +91,26 @@ void main(List<String> arguments) async {
             '(experimental) exclude strings without interpolation from the test',
         negatable: false,
         defaultsTo: false)
+    ..addOption(concurrency,
+        abbr: 'j',
+        help:
+            'Number of mutations that run in parallel. Use "auto" for the number of processors on this machine.',
+        valueHelp: 'N or auto',
+        defaultsTo: '1')
+    ..addFlag(sandbox,
+        help:
+            'Run every mutation in an isolated copy of the project instead of the working tree',
+        negatable: false,
+        defaultsTo: false)
+    ..addFlag(schemata,
+        help:
+            '(experimental) inject all mutants of a file at once and switch them at runtime by setting MUTATION_TEST_ACTIVE_ID - saves the recompilation per mutant',
+        negatable: false,
+        defaultsTo: false)
+    ..addOption(mode,
+        help: 'Sets the execution mode',
+        allowed: ['classic', 'schemata'],
+        defaultsTo: 'classic')
     ..addFlag(failFastTests,
         help:
             'Stop a test command as soon as a test fails. Adds --fail-fast and streams the json events of dart/flutter test commands',
@@ -108,6 +135,19 @@ void main(List<String> arguments) async {
             'Selects the mutation engine for Dart source files: regex (text replacements, default) or ast (AST aware mutations that skip comments, annotations and string literals)',
         allowed: ['regex', 'ast'],
         defaultsTo: 'regex')
+    ..addOption(selectTests,
+        help:
+            'Static Dart test selection. "imports" runs only the test files that transitively import the mutated file',
+        allowed: ['none', 'imports'],
+        defaultsTo: 'none')
+    ..addOption(untestedPolicy,
+        help:
+            'What to do when no test depends on a mutated file: run the full suite or skip it and report the mutation as uncovered',
+        allowed: ['full-suite', 'skip'],
+        defaultsTo: 'full-suite')
+    ..addMultiOption(alwaysRunTests,
+        help: 'Test file globs that are always run (e.g. integration tests)',
+        valueHelp: 'glob')
     ..addOption(shardFlag,
         help:
             'Runs only the slice of the mutant plan for shard <index> of <total> (e.g. "2/8") so a mutation run can be split across CI jobs',
@@ -182,6 +222,14 @@ void main(List<String> arguments) async {
     isVerbose = false;
   }
 
+  final concurrencyValue = parseConcurrency(argResults[concurrency] as String);
+  if (concurrencyValue == null) {
+    print(
+        'Error while parsing command line arguments:\n  Invalid value for --concurrency: "${argResults[concurrency]}" (expected an integer >= 1 or "auto")');
+    printUsage(parser, 2);
+    return;
+  }
+
   Shard? shardSelection;
   try {
     shardSelection = Shard.parse(argResults[shardFlag] as String?);
@@ -193,6 +241,15 @@ void main(List<String> arguments) async {
           argResults.wasParsed(builtin) &&
           (argResults[builtin] as bool)) ||
       (ruleDocuments.isEmpty && (argResults[builtin] as bool));
+  final selection = argResults[selectTests] == 'imports'
+      ? TestSelection.imports
+      : TestSelection.none;
+  final policy = argResults[untestedPolicy] == 'skip'
+      ? UntestedPolicy.skip
+      : UntestedPolicy.fullSuite;
+  final alwaysRun = argResults[alwaysRunTests] as List<String>;
+  final useSchemata =
+      (argResults[schemata] as bool) || argResults[mode] == 'schemata';
   int? survivorLimit;
   final maxSurvivorsValue = argResults[maxSurvivors] as String?;
   if (maxSurvivorsValue != null) {
@@ -213,6 +270,12 @@ void main(List<String> arguments) async {
         quiet: isQuiet,
         coverage: argResults[coverage] as String?,
         excludeStrings: argResults[excludeStrings] as bool,
+        concurrency: concurrencyValue,
+        sandbox: argResults[sandbox] as bool,
+        selectTests: selection,
+        untestedPolicy: policy,
+        alwaysRunTests: alwaysRun,
+        schemata: useSchemata,
         shard: shardSelection,
         deterministic: argResults[deterministic] as bool,
         engine: argResults[engine] == 'ast'
@@ -225,6 +288,12 @@ void main(List<String> arguments) async {
       print('\nReceived system interrupt!');
       mutations.abortMutationTest();
     });
+    if (!Platform.isWindows) {
+      ProcessSignal.sigterm.watch().listen((signal) {
+        print('\nReceived system termination request!');
+        mutations.abortMutationTest();
+      });
+    }
 
     foundAll = await mutations.runMutationTest();
   } catch (e, stackTrace) {

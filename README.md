@@ -94,6 +94,31 @@ dart run mutation_test --coverage coverage/lcov.info
 The algorithm to exclude tests uses a conservative approach: It will only exclude mutants that are marked as instrumented and without any hits in the lcov file.
 Lines or files that are not present in the coverage database are assumed to be part of the covered statements.
 
+### Selecting only the tests that can see a mutation
+
+Dart resolves imports statically, so a test file that does not transitively
+import a mutated file cannot observe its mutations. Enable the static import
+graph to run only the impacted test files for each mutant:
+
+```bash
+dart run mutation_test --select-tests=imports
+```
+
+The graph is built once from `pubspec.yaml`, `lib/` and the test roots named by
+your test commands (or `test/`). Runner flags such as `--concurrency=2` are
+preserved. In XML documents the selection can be enabled per command, and the
+`{tests}` placeholder is replaced by the selected files:
+
+```xml
+<command group="test" select-tests="imports">dart test --concurrency=2 {tests}</command>
+```
+
+If no test imports a mutated file, the default `--untested-policy=full-suite`
+runs the command unchanged; `--untested-policy=skip` reports the mutation as
+uncovered instead. Tests with indirect coupling (e.g. integration tests) can be
+forced in with `--always-run-tests 'test/integration/**'`. Use `-v` (or a dry
+run) to see the resolved impacted test count per source file.
+
 There is also an experimental option to exclude strings without interpolation as mutation candidates:
 
 ```bash
@@ -423,6 +448,8 @@ The program accepts the following command line arguments:
 |                | --fail-fast-tests        | Stops a test command as soon as a test fails (adds --fail-fast and reads the json events of dart/flutter test commands) |
 | -B             | --bail                    | Stops the mutation test run after the first surviving mutant (same as --max-survivors 1)                  |
 |                | --max-survivors=<N>       | Stops the mutation test run after N surviving mutants                                                    |
+| -j             | --concurrency=<N or auto> | Number of mutations that run in parallel. "auto" uses the number of processors (defaults to 1)            |
+|                | --sandbox                 | Runs every mutation in an isolated copy of the project instead of the working tree                       |
 
 The rest are excepted to be paths to input XML configuration files.
 
