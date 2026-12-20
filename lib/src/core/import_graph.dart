@@ -242,6 +242,11 @@ class ImportGraph {
   final Map<String, Set<String>> _dependencies = {};
   final Map<String, Set<String>> _dependents = {};
   final Set<String> _parsed = {};
+
+  /// Resolved import targets that do not exist as files (missing generated
+  /// files, unknown uris). A file whose closure touches one of them cannot
+  /// be proven complete.
+  final Set<String> _missing = {};
   final Map<String, List<String>> _librariesByName = {};
   final Map<String, List<String>> _partsByLibraryName = {};
   bool _built = false;
@@ -316,6 +321,52 @@ class ImportGraph {
     return sorted;
   }
 
+  /// The sorted project files that [target] imports, exports or parts,
+  /// transitively, without [target] itself.
+  List<String> transitiveDependencies(String target) {
+    build();
+    final start = _normalize(target);
+    final visited = <String>{};
+    final queue = <String>[start];
+    while (queue.isNotEmpty) {
+      final current = queue.removeLast();
+      if (!visited.add(current)) {
+        continue;
+      }
+      queue.addAll(_dependencies[current] ?? const <String>{});
+    }
+    visited.remove(start);
+    final sorted = visited.toList()..sort();
+    return sorted;
+  }
+
+  /// True when [target] is not part of the graph, or when it or any file in
+  /// its closure imports a file that does not exist - the closure is then
+  /// not provably complete.
+  bool hasUnresolvedDependencies(String target) {
+    build();
+    final start = _normalize(target);
+    if (!_parsed.contains(start)) {
+      return true;
+    }
+    final visited = <String>{};
+    final queue = <String>[start];
+    while (queue.isNotEmpty) {
+      final current = queue.removeLast();
+      if (!visited.add(current)) {
+        continue;
+      }
+      final edges = _dependencies[current];
+      if (edges != null) {
+        if (edges.any(_missing.contains)) {
+          return true;
+        }
+        queue.addAll(edges);
+      }
+    }
+    return false;
+  }
+
   void _parseAll(List<String> initial) {
     final queue = List<String>.from(initial.map(_normalize));
     while (queue.isNotEmpty) {
@@ -368,6 +419,9 @@ class ImportGraph {
 
   void _addDependency(String from, String to, List<String> queue) {
     _addEdge(from, to);
+    if (!_isFile(to)) {
+      _missing.add(to);
+    }
     if (!_parsed.contains(to)) {
       queue.add(to);
     }

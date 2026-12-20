@@ -92,6 +92,39 @@ class CacheEnvironment {
       'project:$project',
     ].join('\n'),
   );
+
+  /// The same environment with the two tree digests replaced by per-file
+  /// ones ([scopedFilesDigest]); commands, SDK, tool, coverage and project
+  /// inputs are shared, so a change to any of them still invalidates all.
+  CacheEnvironment scopedTo({
+    required String dependencies,
+    required String tests,
+  }) {
+    return CacheEnvironment(
+      commands: commands,
+      dependencies: dependencies,
+      tests: tests,
+      sdkVersion: sdkVersion,
+      toolVersion: toolVersion,
+      coverage: coverage,
+      project: project,
+    );
+  }
+}
+
+/// Digest of exactly [files]: sorted, normalized, content hashed, with a
+/// missing file recorded as absent. Used for per-file cache environments
+/// derived from the import graph.
+String scopedFilesDigest(SystemInteractions system, Iterable<String> files) {
+  final sorted = files.map(_normalizedPath).toSet().toList()..sort();
+  final buffer = StringBuffer();
+  for (final file in sorted) {
+    buffer.writeln('file:$file');
+    buffer.writeln(
+      system.fileExists(file) ? sha256Hex(system.readFile(file)) : 'absent',
+    );
+  }
+  return sha256Hex(buffer.toString());
 }
 
 String _commandDigest(Configuration configuration) {
@@ -489,12 +522,23 @@ class MutantSession {
     this.journal,
     Map<String, ResumeEntry> resumed = const {},
     required this.environment,
+    this.environmentFor,
   }) : resumed = Map.of(resumed);
 
   final MutationCache? cache;
   final ResumeJournal? journal;
   final Map<String, ResumeEntry> resumed;
+
+  /// The environment of the whole run - the fallback for every file.
   final CacheEnvironment environment;
+
+  /// Resolves the environment of a mutated file, so edits to files outside
+  /// its proven closure keep the cached verdicts. Null = [environment] for
+  /// every file.
+  final CacheEnvironment Function(String file)? environmentFor;
+
+  CacheEnvironment _environmentFor(String file) =>
+      environmentFor?.call(file) ?? environment;
 
   /// Looks up the verdict of [mutant] in [file].
   ///
@@ -506,6 +550,7 @@ class MutantSession {
     required String sourceHash,
     required MutatedCode mutant,
   }) {
+    final environment = _environmentFor(file);
     final entry = resumed[mutantId(file: file, mutant: mutant)];
     if (entry != null &&
         entry.fileHash == sourceHash &&
@@ -530,6 +575,7 @@ class MutantSession {
     required MutatedCode mutant,
     required MutantVerdict verdict,
   }) {
+    final environment = _environmentFor(file);
     journal?.append(
       ResumeEntry(
         id: mutantId(file: file, mutant: mutant),

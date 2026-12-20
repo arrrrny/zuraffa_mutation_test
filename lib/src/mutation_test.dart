@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:mutation_test/src/core/core.dart';
 import 'package:mutation_test/src/core/ast_mutation.dart';
 import 'package:mutation_test/src/core/file_mutation_index.dart';
+import 'package:mutation_test/src/core/test_selection.dart';
 import 'package:mutation_test/src/reports/create_report.dart';
 import 'package:mutation_test/src/reports/report_data.dart';
 import 'package:mutation_test/src/configuration/configuration.dart';
@@ -98,12 +99,60 @@ class MutationTest {
   /// tree, never on the file being mutated.
   CacheEnvironment? _cacheEnvironment;
 
+  /// The import graph engine used to scope cache environments per file,
+  /// created once the first cached run proves it may scope.
+  TestSelectionEngine? _cacheScopeEngine;
+
+  /// The scoped environment of every file visited by this run.
+  final Map<String, CacheEnvironment> _scopedEnvironments = {};
+
   CacheEnvironment _environmentFor(Configuration configuration) {
     return _cacheEnvironment ??= createCacheEnvironment(
       system: system,
       configuration: configuration,
       coveragePath: coveragePath,
     );
+  }
+
+  /// The cache environment of [file]: the global one, or - when every test
+  /// command runs with import-graph selection and the graph proves the
+  /// file's closure - one scoped to that file, so edits to unrelated files
+  /// keep the cached verdicts. Any doubt falls back to the global digest.
+  CacheEnvironment _environmentForFile(
+    Configuration configuration,
+    String file,
+  ) {
+    final global = _environmentFor(configuration);
+    if (_cacheScopeEngine == null) {
+      final engine = TestSelectionEngine(system, configuration);
+      if (!canScopeCache(configuration)) {
+        system.verboseWriteLine(
+          'cache: full-tree environment digest (per-file scoping needs --select-tests=imports on every test command)',
+        );
+        return global;
+      }
+      _cacheScopeEngine = engine;
+    }
+    return _scopedEnvironments.putIfAbsent(file, () {
+      final engine = _cacheScopeEngine!;
+      final dependencies = <String>{};
+      final tests = <String>{};
+      for (final command in configuration.commands) {
+        final scope = engine.cacheScopeFor(command, file);
+        if (scope == null) {
+          system.verboseWriteLine(
+            'cache: $file uses the full-tree environment digest (the import graph cannot prove its closure)',
+          );
+          return global;
+        }
+        dependencies.addAll(scope.dependencies);
+        tests.addAll(scope.tests);
+      }
+      return global.scopedTo(
+        dependencies: scopedFilesDigest(system, dependencies),
+        tests: scopedFilesDigest(system, tests),
+      );
+    });
   }
 
   /// Abstraction for the system.
@@ -592,6 +641,7 @@ class MutationTest {
         journal: _journal,
         resumed: _resumedEntries,
         environment: _environmentFor(configuration),
+        environmentFor: (file) => _environmentForFile(configuration, file),
       );
     }
     return MutationData(
