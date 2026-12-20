@@ -26,6 +26,7 @@ const allDependencies = <Package>[
   _crypto,
   _csslib,
   _dart_pubspec_licenses,
+  _ffi,
   _file,
   _flutter_oss_licenses,
   _frontend_server_client,
@@ -62,7 +63,6 @@ const allDependencies = <Package>[
   _stack_trace,
   _stream_channel,
   _string_scanner,
-  _tar,
   _term_glyph,
   _test,
   _test_api,
@@ -79,46 +79,45 @@ const allDependencies = <Package>[
 ];
 
 /// Direct `dependencies`.
-const dependencies = <Package>[_args, _xml, _path];
+const dependencies = <Package>[
+  _args,
+  _crypto,
+  _xml,
+  _path,
+  _analyzer
+];
 
 /// Direct `dev_dependencies`.
-const devDependencies = <Package>[_lints, _flutter_oss_licenses, _test];
+const devDependencies = <Package>[
+  _lints,
+  _flutter_oss_licenses,
+  _test
+];
 
 /// Package license definition.
 class Package {
   /// Package name
   final String name;
-
   /// Description
   final String description;
-
   /// Authors
   final List<String> authors;
-
   /// Whether the license is in markdown format or not (plain text).
   final bool isMarkdown;
-
   /// Whether the package is included in the SDK or not.
   final bool isSdk;
-
   /// Direct dependencies
   final List<PackageRef> dependencies;
-
   /// Direct devDependencies
   final List<PackageRef> devDependencies;
-
   /// Website URL
   final String? homepage;
-
   /// Repository URL
   final String? repository;
-
   /// Version
   final String? version;
-
   /// License
   final String? license;
-
   /// The [SPDX](https://spdx.org/licenses/) license identifiers, if detected.
   final List<String> spdxIdentifiers;
 
@@ -146,21 +145,19 @@ class PackageRef {
   Package resolve() => allDependencies.firstWhere((d) => d.name == name);
 }
 
-/// _fe_analyzer_shared 91.0.0
+/// _fe_analyzer_shared 112.0.0
 const __fe_analyzer_shared = Package(
-  name: '_fe_analyzer_shared',
-  description:
-      'Logic that is shared between the front_end and analyzer packages.',
-  repository:
-      'https://github.com/dart-lang/sdk/tree/main/pkg/_fe_analyzer_shared',
-  authors: [],
-  version: '91.0.0',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [PackageRef('meta')],
-  devDependencies: [PackageRef('collection'), PackageRef('test')],
-  license: '''Copyright 2019, the Dart project authors.
+    name: '_fe_analyzer_shared',
+    description: 'Logic that is shared between the front_end and analyzer packages.',
+    repository: 'https://github.com/dart-lang/sdk/tree/main/pkg/_fe_analyzer_shared',
+    authors: [],
+    version: '112.0.0',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('meta'), PackageRef('yaml')],
+    devDependencies: [PackageRef('collection'), PackageRef('test')],
+    license: '''Copyright 2019, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -187,42 +184,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
-/// analyzer 8.4.1
+/// analyzer 14.8.0
 const _analyzer = Package(
-  name: 'analyzer',
-  description:
-      'This package provides a library that performs static analysis of Dart code.',
-  repository: 'https://github.com/dart-lang/sdk/tree/main/pkg/analyzer',
-  authors: [],
-  version: '8.4.1',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [
-    PackageRef('_fe_analyzer_shared'),
-    PackageRef('collection'),
-    PackageRef('convert'),
-    PackageRef('crypto'),
-    PackageRef('glob'),
-    PackageRef('meta'),
-    PackageRef('package_config'),
-    PackageRef('path'),
-    PackageRef('pub_semver'),
-    PackageRef('source_span'),
-    PackageRef('watcher'),
-    PackageRef('yaml')
-  ],
-  devDependencies: [
-    PackageRef('args'),
-    PackageRef('async'),
-    PackageRef('lints'),
-    PackageRef('matcher'),
-    PackageRef('test'),
-    PackageRef('vm_service')
-  ],
-  license: '''Copyright 2013, the Dart project authors.
+    name: 'analyzer',
+    description: 'This package provides a library that performs static analysis of Dart code.',
+    repository: 'https://github.com/dart-lang/sdk/tree/main/pkg/analyzer',
+    authors: [],
+    version: '14.8.0',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('_fe_analyzer_shared'), PackageRef('collection'), PackageRef('convert'), PackageRef('crypto'), PackageRef('glob'), PackageRef('meta'), PackageRef('package_config'), PackageRef('path'), PackageRef('pub_semver'), PackageRef('source_span'), PackageRef('watcher'), PackageRef('yaml')],
+    devDependencies: [PackageRef('args'), PackageRef('async'), PackageRef('lints'), PackageRef('matcher'), PackageRef('test'), PackageRef('vm_service')],
+    license: '''Copyright 2013, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -249,22 +225,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
 /// args 2.7.0
 const _args = Package(
-  name: 'args',
-  description:
-      'Library for defining parsers for parsing raw command-line arguments into a set of options and values using GNU and POSIX style options.',
-  repository: 'https://github.com/dart-lang/core/tree/main/pkgs/args',
-  authors: [],
-  version: '2.7.0',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [],
-  devDependencies: [PackageRef('test')],
-  license: '''Copyright 2013, the Dart project authors. 
+    name: 'args',
+    description: 'Library for defining parsers for parsing raw command-line arguments into a set of options and values using GNU and POSIX style options.',
+    repository: 'https://github.com/dart-lang/core/tree/main/pkgs/args',
+    authors: [],
+    version: '2.7.0',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [],
+    devDependencies: [PackageRef('test')],
+    license: '''Copyright 2013, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -291,22 +266,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
-/// async 2.13.0
+/// async 2.13.1
 const _async = Package(
-  name: 'async',
-  description:
-      "Utility functions and classes related to the 'dart:async' library.",
-  repository: 'https://github.com/dart-lang/core/tree/main/pkgs/async',
-  authors: [],
-  version: '2.13.0',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [PackageRef('collection'), PackageRef('meta')],
-  devDependencies: [PackageRef('stack_trace'), PackageRef('test')],
-  license: '''Copyright 2015, the Dart project authors. 
+    name: 'async',
+    description: "Utility functions and classes related to the 'dart:async' library.",
+    repository: 'https://github.com/dart-lang/core/tree/main/pkgs/async',
+    authors: [],
+    version: '2.13.1',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('collection'), PackageRef('meta')],
+    devDependencies: [PackageRef('stack_trace'), PackageRef('test')],
+    license: '''Copyright 2015, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -333,23 +307,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
 /// boolean_selector 2.1.2
 const _boolean_selector = Package(
-  name: 'boolean_selector',
-  description:
-      "A flexible syntax for boolean expressions, based on a simplified version of Dart's expression syntax.",
-  repository:
-      'https://github.com/dart-lang/tools/tree/main/pkgs/boolean_selector',
-  authors: [],
-  version: '2.1.2',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [PackageRef('source_span'), PackageRef('string_scanner')],
-  devDependencies: [PackageRef('test')],
-  license: '''Copyright 2016, the Dart project authors.
+    name: 'boolean_selector',
+    description: "A flexible syntax for boolean expressions, based on a simplified version of Dart's expression syntax.",
+    repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/boolean_selector',
+    authors: [],
+    version: '2.1.2',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('source_span'), PackageRef('string_scanner')],
+    devDependencies: [PackageRef('test')],
+    license: '''Copyright 2016, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -376,27 +348,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
 /// checked_yaml 2.0.4
 const _checked_yaml = Package(
-  name: 'checked_yaml',
-  description:
-      'Generate more helpful exceptions when decoding YAML documents using package:json_serializable and package:yaml.',
-  repository:
-      'https://github.com/google/json_serializable.dart/tree/master/checked_yaml',
-  authors: [],
-  version: '2.0.4',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [
-    PackageRef('json_annotation'),
-    PackageRef('source_span'),
-    PackageRef('yaml')
-  ],
-  devDependencies: [PackageRef('path'), PackageRef('test')],
-  license: '''Copyright 2019, the Dart project authors. All rights reserved.
+    name: 'checked_yaml',
+    description: 'Generate more helpful exceptions when decoding YAML documents using package:json_serializable and package:yaml.',
+    repository: 'https://github.com/google/json_serializable.dart/tree/master/checked_yaml',
+    authors: [],
+    version: '2.0.4',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('json_annotation'), PackageRef('source_span'), PackageRef('yaml')],
+    devDependencies: [PackageRef('path'), PackageRef('test')],
+    license: '''Copyright 2019, the Dart project authors. All rights reserved.
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
 met:
@@ -422,22 +388,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
 /// cli_config 0.2.0
 const _cli_config = Package(
-  name: 'cli_config',
-  description:
-      'A library to take config values from configuration files, CLI arguments, and environment variables.',
-  repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/cli_config',
-  authors: [],
-  version: '0.2.0',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [PackageRef('args'), PackageRef('yaml')],
-  devDependencies: [PackageRef('test')],
-  license: '''Copyright 2023, the Dart project authors.
+    name: 'cli_config',
+    description: 'A library to take config values from configuration files, CLI arguments, and environment variables.',
+    repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/cli_config',
+    authors: [],
+    version: '0.2.0',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('args'), PackageRef('yaml')],
+    devDependencies: [PackageRef('test')],
+    license: '''Copyright 2023, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -464,21 +429,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
-/// cli_util 0.4.2
+/// cli_util 0.5.2
 const _cli_util = Package(
-  name: 'cli_util',
-  description: 'A library to help in building Dart command-line apps.',
-  repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/cli_util',
-  authors: [],
-  version: '0.4.2',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [PackageRef('meta'), PackageRef('path')],
-  devDependencies: [PackageRef('test')],
-  license: '''Copyright 2015, the Dart project authors. 
+    name: 'cli_util',
+    description: 'A library to help in building Dart command-line apps.',
+    repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/cli_util',
+    authors: [],
+    version: '0.5.2',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('ffi'), PackageRef('meta'), PackageRef('path')],
+    devDependencies: [PackageRef('async'), PackageRef('test')],
+    license: '''Copyright 2015, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -505,22 +470,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
 /// collection 1.19.1
 const _collection = Package(
-  name: 'collection',
-  description:
-      'Collections and utilities functions and classes related to collections.',
-  repository: 'https://github.com/dart-lang/core/tree/main/pkgs/collection',
-  authors: [],
-  version: '1.19.1',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [],
-  devDependencies: [PackageRef('test')],
-  license: '''Copyright 2015, the Dart project authors. 
+    name: 'collection',
+    description: 'Collections and utilities functions and classes related to collections.',
+    repository: 'https://github.com/dart-lang/core/tree/main/pkgs/collection',
+    authors: [],
+    version: '1.19.1',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [],
+    devDependencies: [PackageRef('test')],
+    license: '''Copyright 2015, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -547,22 +511,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
 /// convert 3.1.2
 const _convert = Package(
-  name: 'convert',
-  description:
-      'Utilities for converting between data representations. Provides a number of Sink, Codec, Decoder, and Encoder types.',
-  repository: 'https://github.com/dart-lang/core/tree/main/pkgs/convert',
-  authors: [],
-  version: '3.1.2',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [PackageRef('typed_data')],
-  devDependencies: [PackageRef('test')],
-  license: '''Copyright 2015, the Dart project authors.
+    name: 'convert',
+    description: 'Utilities for converting between data representations. Provides a number of Sink, Codec, Decoder, and Encoder types.',
+    repository: 'https://github.com/dart-lang/core/tree/main/pkgs/convert',
+    authors: [],
+    version: '3.1.2',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('typed_data')],
+    devDependencies: [PackageRef('test')],
+    license: '''Copyright 2015, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -589,33 +552,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
-/// coverage 1.15.0
+/// coverage 1.15.1
 const _coverage = Package(
-  name: 'coverage',
-  description: 'Coverage data manipulation and formatting',
-  repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/coverage',
-  authors: [],
-  version: '1.15.0',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [
-    PackageRef('args'),
-    PackageRef('cli_config'),
-    PackageRef('glob'),
-    PackageRef('logging'),
-    PackageRef('meta'),
-    PackageRef('package_config'),
-    PackageRef('path'),
-    PackageRef('source_maps'),
-    PackageRef('stack_trace'),
-    PackageRef('vm_service'),
-    PackageRef('yaml')
-  ],
-  devDependencies: [PackageRef('test')],
-  license: '''Copyright 2014, the Dart project authors. 
+    name: 'coverage',
+    description: 'Coverage data manipulation and formatting',
+    repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/coverage',
+    authors: [],
+    version: '1.15.1',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('args'), PackageRef('cli_config'), PackageRef('glob'), PackageRef('logging'), PackageRef('meta'), PackageRef('package_config'), PackageRef('path'), PackageRef('source_maps'), PackageRef('stack_trace'), PackageRef('vm_service'), PackageRef('yaml')],
+    devDependencies: [PackageRef('test')],
+    license: '''Copyright 2014, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -642,21 +593,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
 /// crypto 3.0.7
 const _crypto = Package(
-  name: 'crypto',
-  description: 'Implementations of SHA, MD5, and HMAC cryptographic functions.',
-  repository: 'https://github.com/dart-lang/core/tree/main/pkgs/crypto',
-  authors: [],
-  version: '3.0.7',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [PackageRef('typed_data')],
-  devDependencies: [PackageRef('convert'), PackageRef('test')],
-  license: '''Copyright 2015, the Dart project authors.
+    name: 'crypto',
+    description: 'Implementations of SHA, MD5, and HMAC cryptographic functions.',
+    repository: 'https://github.com/dart-lang/core/tree/main/pkgs/crypto',
+    authors: [],
+    version: '3.0.7',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('typed_data')],
+    devDependencies: [PackageRef('convert'), PackageRef('test')],
+    license: '''Copyright 2015, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -683,26 +634,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
 /// csslib 1.0.2
 const _csslib = Package(
-  name: 'csslib',
-  description:
-      'A library for parsing and analyzing CSS (Cascading Style Sheets).',
-  repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/csslib',
-  authors: [],
-  version: '1.0.2',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [PackageRef('source_span')],
-  devDependencies: [
-    PackageRef('path'),
-    PackageRef('term_glyph'),
-    PackageRef('test')
-  ],
-  license: '''Copyright 2013, the Dart project authors. 
+    name: 'csslib',
+    description: 'A library for parsing and analyzing CSS (Cascading Style Sheets).',
+    repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/csslib',
+    authors: [],
+    version: '1.0.2',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('source_span')],
+    devDependencies: [PackageRef('path'), PackageRef('term_glyph'), PackageRef('test')],
+    license: '''Copyright 2013, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -729,30 +675,22 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
-/// dart_pubspec_licenses 3.0.15
+/// dart_pubspec_licenses 3.2.0
 const _dart_pubspec_licenses = Package(
-  name: 'dart_pubspec_licenses',
-  description:
-      'A library to make it easy to extract OSS license information from Dart packages using pubspec.yaml',
-  homepage:
-      'https://github.com/espresso3389/flutter_oss_licenses/tree/master/packages/dart_pubspec_licenses',
-  repository: 'https://github.com/espresso3389/flutter_oss_licenses',
-  authors: [],
-  version: '3.0.15',
-  spdxIdentifiers: ['MIT'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [
-    PackageRef('yaml'),
-    PackageRef('path'),
-    PackageRef('json_annotation'),
-    PackageRef('args'),
-    PackageRef('pana')
-  ],
-  devDependencies: [PackageRef('lints')],
-  license: '''MIT License
+    name: 'dart_pubspec_licenses',
+    description: 'A library to make it easy to extract OSS license information from Dart packages using pubspec.yaml',
+    homepage: 'https://github.com/espresso3389/flutter_oss_licenses/tree/master/packages/dart_pubspec_licenses',
+    repository: 'https://github.com/espresso3389/flutter_oss_licenses',
+    authors: [],
+    version: '3.2.0',
+    spdxIdentifiers: ['MIT'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('yaml'), PackageRef('path'), PackageRef('json_annotation'), PackageRef('args'), PackageRef('pana')],
+    devDependencies: [PackageRef('lints')],
+    license: '''MIT License
 
 Copyright (c) 2019 Takashi Kawasaki
 
@@ -773,22 +711,62 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.''',
-);
+  );
+
+/// ffi 2.2.0
+const _ffi = Package(
+    name: 'ffi',
+    description: 'Utilities for working with Foreign Function Interface (FFI) code.',
+    repository: 'https://github.com/dart-lang/native/tree/main/pkgs/ffi',
+    authors: [],
+    version: '2.2.0',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [],
+    devDependencies: [PackageRef('test')],
+    license: '''Copyright 2019, the Dart project authors.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+    * Redistributions of source code must retain the above copyright
+      notice, this list of conditions and the following disclaimer.
+    * Redistributions in binary form must reproduce the above
+      copyright notice, this list of conditions and the following
+      disclaimer in the documentation and/or other materials provided
+      with the distribution.
+    * Neither the name of Google LLC nor the names of its
+      contributors may be used to endorse or promote products derived
+      from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
+  );
 
 /// file 7.0.1
 const _file = Package(
-  name: 'file',
-  description:
-      'A pluggable, mockable file system abstraction for Dart. Supports local file system access, as well as in-memory file systems, record-replay file systems, and chroot file systems.',
-  repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/file',
-  authors: [],
-  version: '7.0.1',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [PackageRef('meta'), PackageRef('path')],
-  devDependencies: [PackageRef('lints'), PackageRef('test')],
-  license: '''Copyright 2017, the Dart project authors. All rights reserved.
+    name: 'file',
+    description: 'A pluggable, mockable file system abstraction for Dart. Supports local file system access, as well as in-memory file systems, record-replay file systems, and chroot file systems.',
+    repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/file',
+    authors: [],
+    version: '7.0.1',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('meta'), PackageRef('path')],
+    devDependencies: [PackageRef('lints'), PackageRef('test')],
+    license: '''Copyright 2017, the Dart project authors. All rights reserved.
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
 met:
@@ -814,24 +792,22 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
-/// flutter_oss_licenses 3.0.12
+/// flutter_oss_licenses 3.2.0
 const _flutter_oss_licenses = Package(
-  name: 'flutter_oss_licenses',
-  description:
-      'A tool to generate detail and better OSS license list using pubspec.yaml/lock files.',
-  homepage:
-      'https://github.com/espresso3389/flutter_oss_licenses/tree/master/packages/flutter_oss_licenses',
-  repository: 'https://github.com/espresso3389/flutter_oss_licenses',
-  authors: [],
-  version: '3.0.12',
-  spdxIdentifiers: ['MIT'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [PackageRef('dart_pubspec_licenses')],
-  devDependencies: [],
-  license: '''MIT License
+    name: 'flutter_oss_licenses',
+    description: 'A tool to generate detail and better OSS license list using pubspec.yaml/lock files.',
+    homepage: 'https://github.com/espresso3389/flutter_oss_licenses/tree/master/packages/flutter_oss_licenses',
+    repository: 'https://github.com/espresso3389/flutter_oss_licenses',
+    authors: [],
+    version: '3.2.0',
+    spdxIdentifiers: ['MIT'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('dart_pubspec_licenses')],
+    devDependencies: [],
+    license: '''MIT License
 
 Copyright (c) 2019 Takashi Kawasaki
 
@@ -852,30 +828,21 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.''',
-);
+  );
 
 /// frontend_server_client 4.0.0
 const _frontend_server_client = Package(
-  name: 'frontend_server_client',
-  description:
-      'Client code to start and interact with the frontend_server compiler from the Dart SDK.',
-  repository:
-      'https://github.com/dart-lang/webdev/tree/master/frontend_server_client',
-  authors: [],
-  version: '4.0.0',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [PackageRef('async'), PackageRef('path')],
-  devDependencies: [
-    PackageRef('package_config'),
-    PackageRef('shelf'),
-    PackageRef('shelf_packages_handler'),
-    PackageRef('shelf_static'),
-    PackageRef('test'),
-    PackageRef('vm_service')
-  ],
-  license: '''Copyright 2020, the Dart project authors. 
+    name: 'frontend_server_client',
+    description: 'Client code to start and interact with the frontend_server compiler from the Dart SDK.',
+    repository: 'https://github.com/dart-lang/webdev/tree/master/frontend_server_client',
+    authors: [],
+    version: '4.0.0',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('async'), PackageRef('path')],
+    devDependencies: [PackageRef('package_config'), PackageRef('shelf'), PackageRef('shelf_packages_handler'), PackageRef('shelf_static'), PackageRef('test'), PackageRef('vm_service')],
+    license: '''Copyright 2020, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -902,27 +869,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
-/// glob 2.1.3
+/// glob 2.2.0
 const _glob = Package(
-  name: 'glob',
-  description: 'A library to perform Bash-style file and directory globbing.',
-  repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/glob',
-  authors: [],
-  version: '2.1.3',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [
-    PackageRef('async'),
-    PackageRef('collection'),
-    PackageRef('file'),
-    PackageRef('path'),
-    PackageRef('string_scanner')
-  ],
-  devDependencies: [PackageRef('test')],
-  license: '''Copyright 2014, the Dart project authors. 
+    name: 'glob',
+    description: 'A library to perform Bash-style file and directory globbing.',
+    repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/glob',
+    authors: [],
+    version: '2.2.0',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('async'), PackageRef('collection'), PackageRef('file'), PackageRef('path'), PackageRef('string_scanner')],
+    devDependencies: [PackageRef('test')],
+    license: '''Copyright 2014, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -949,22 +910,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
-/// html 0.15.6
+/// html 0.15.7
 const _html = Package(
-  name: 'html',
-  description:
-      'APIs for parsing and manipulating HTML content outside the browser.',
-  repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/html',
-  authors: [],
-  version: '0.15.6',
-  spdxIdentifiers: [],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [PackageRef('csslib'), PackageRef('source_span')],
-  devDependencies: [PackageRef('path'), PackageRef('test')],
-  license: '''Copyright (c) 2006-2012 The Authors
+    name: 'html',
+    description: 'APIs for parsing and manipulating HTML content outside the browser.',
+    repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/html',
+    authors: [],
+    version: '0.15.7',
+    spdxIdentifiers: [],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('csslib'), PackageRef('source_span')],
+    devDependencies: [PackageRef('path'), PackageRef('test'), PackageRef('web')],
+    license: '''Copyright (c) 2006-2012 The Authors
 
 Contributors:
 James Graham - jg307@cam.ac.uk
@@ -987,31 +947,21 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.''',
-);
+  );
 
 /// http 1.6.0
 const _http = Package(
-  name: 'http',
-  description:
-      'A composable, multi-platform, Future-based API for HTTP requests.',
-  repository: 'https://github.com/dart-lang/http/tree/master/pkgs/http',
-  authors: [],
-  version: '1.6.0',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [
-    PackageRef('async'),
-    PackageRef('http_parser'),
-    PackageRef('meta'),
-    PackageRef('web')
-  ],
-  devDependencies: [
-    PackageRef('shelf'),
-    PackageRef('stream_channel'),
-    PackageRef('test')
-  ],
-  license: '''Copyright 2014, the Dart project authors. 
+    name: 'http',
+    description: 'A composable, multi-platform, Future-based API for HTTP requests.',
+    repository: 'https://github.com/dart-lang/http/tree/master/pkgs/http',
+    authors: [],
+    version: '1.6.0',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('async'), PackageRef('http_parser'), PackageRef('meta'), PackageRef('web')],
+    devDependencies: [PackageRef('shelf'), PackageRef('stream_channel'), PackageRef('test')],
+    license: '''Copyright 2014, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -1038,27 +988,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
 /// http_multi_server 3.2.2
 const _http_multi_server = Package(
-  name: 'http_multi_server',
-  description:
-      'A dart:io HttpServer wrapper that handles requests from multiple servers.',
-  repository:
-      'https://github.com/dart-lang/http/tree/master/pkgs/http_multi_server',
-  authors: [],
-  version: '3.2.2',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [PackageRef('async')],
-  devDependencies: [
-    PackageRef('http'),
-    PackageRef('shelf'),
-    PackageRef('test')
-  ],
-  license: '''Copyright 2014, the Dart project authors.
+    name: 'http_multi_server',
+    description: 'A dart:io HttpServer wrapper that handles requests from multiple servers.',
+    repository: 'https://github.com/dart-lang/http/tree/master/pkgs/http_multi_server',
+    authors: [],
+    version: '3.2.2',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('async')],
+    devDependencies: [PackageRef('http'), PackageRef('shelf'), PackageRef('test')],
+    license: '''Copyright 2014, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -1085,27 +1029,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
 /// http_parser 4.1.2
 const _http_parser = Package(
-  name: 'http_parser',
-  description:
-      'A platform-independent package for parsing and serializing HTTP formats.',
-  repository: 'https://github.com/dart-lang/http/tree/master/pkgs/http_parser',
-  authors: [],
-  version: '4.1.2',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [
-    PackageRef('collection'),
-    PackageRef('source_span'),
-    PackageRef('string_scanner'),
-    PackageRef('typed_data')
-  ],
-  devDependencies: [PackageRef('test')],
-  license: '''Copyright 2014, the Dart project authors. 
+    name: 'http_parser',
+    description: 'A platform-independent package for parsing and serializing HTTP formats.',
+    repository: 'https://github.com/dart-lang/http/tree/master/pkgs/http_parser',
+    authors: [],
+    version: '4.1.2',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('collection'), PackageRef('source_span'), PackageRef('string_scanner'), PackageRef('typed_data')],
+    devDependencies: [PackageRef('test')],
+    license: '''Copyright 2014, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -1132,26 +1070,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
-/// io 1.0.5
+/// io 1.1.0
 const _io = Package(
-  name: 'io',
-  description:
-      'Utilities for the Dart VM Runtime including support for ANSI colors, file copying, and standard exit code values.',
-  repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/io',
-  authors: [],
-  version: '1.0.5',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [
-    PackageRef('meta'),
-    PackageRef('path'),
-    PackageRef('string_scanner')
-  ],
-  devDependencies: [PackageRef('test')],
-  license: '''Copyright 2017, the Dart project authors. 
+    name: 'io',
+    description: 'Utilities for the Dart VM Runtime including support for ANSI colors, file copying, and standard exit code values.',
+    repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/io',
+    authors: [],
+    version: '1.1.0',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('meta'), PackageRef('path'), PackageRef('string_scanner')],
+    devDependencies: [PackageRef('test')],
+    license: '''Copyright 2017, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -1178,23 +1111,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
-/// json_annotation 4.10.0
+/// json_annotation 4.12.0
 const _json_annotation = Package(
-  name: 'json_annotation',
-  description:
-      'Classes and helper functions that support JSON code generation via the `json_serializable` package.',
-  repository:
-      'https://github.com/google/json_serializable.dart/tree/master/json_annotation',
-  authors: [],
-  version: '4.10.0',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [PackageRef('meta')],
-  devDependencies: [],
-  license: '''Copyright 2017, the Dart project authors. All rights reserved.
+    name: 'json_annotation',
+    description: 'Classes and helper functions that support JSON code generation via the `json_serializable` package.',
+    repository: 'https://github.com/google/json_serializable.dart/tree/master/json_annotation',
+    authors: [],
+    version: '4.12.0',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('meta')],
+    devDependencies: [],
+    license: '''Copyright 2017, the Dart project authors. All rights reserved.
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
 met:
@@ -1220,23 +1151,22 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
 /// lints 6.1.0
 const _lints = Package(
-  name: 'lints',
-  description:
-      """Official Dart lint rules. Defines the 'core' and 'recommended' set of lints suggested by the Dart team.
+    name: 'lints',
+    description: """Official Dart lint rules. Defines the 'core' and 'recommended' set of lints suggested by the Dart team.
 """,
-  repository: 'https://github.com/dart-lang/core/tree/main/pkgs/lints',
-  authors: [],
-  version: '6.1.0',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [],
-  devDependencies: [PackageRef('http'), PackageRef('path'), PackageRef('yaml')],
-  license: '''Copyright 2021, the Dart project authors.
+    repository: 'https://github.com/dart-lang/core/tree/main/pkgs/lints',
+    authors: [],
+    version: '6.1.0',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [],
+    devDependencies: [PackageRef('http'), PackageRef('path'), PackageRef('yaml')],
+    license: '''Copyright 2021, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -1263,22 +1193,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
 /// logging 1.3.0
 const _logging = Package(
-  name: 'logging',
-  description:
-      'Provides APIs for debugging and error logging, similar to loggers in other languages, such as the Closure JS Logger and java.util.logging.Logger.',
-  repository: 'https://github.com/dart-lang/core/tree/main/pkgs/logging',
-  authors: [],
-  version: '1.3.0',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [],
-  devDependencies: [PackageRef('test')],
-  license: '''Copyright 2013, the Dart project authors. 
+    name: 'logging',
+    description: 'Provides APIs for debugging and error logging, similar to loggers in other languages, such as the Closure JS Logger and java.util.logging.Logger.',
+    repository: 'https://github.com/dart-lang/core/tree/main/pkgs/logging',
+    authors: [],
+    version: '1.3.0',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [],
+    devDependencies: [PackageRef('test')],
+    license: '''Copyright 2013, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -1305,33 +1234,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
-/// markdown 7.3.0
+/// markdown 7.3.1
 const _markdown = Package(
-  name: 'markdown',
-  description:
-      'A portable Markdown library written in Dart that can parse Markdown into HTML.',
-  repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/markdown',
-  authors: [],
-  version: '7.3.0',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [PackageRef('args'), PackageRef('meta')],
-  devDependencies: [
-    PackageRef('collection'),
-    PackageRef('html'),
-    PackageRef('http'),
-    PackageRef('io'),
-    PackageRef('path'),
-    PackageRef('pool'),
-    PackageRef('tar'),
-    PackageRef('test'),
-    PackageRef('web'),
-    PackageRef('yaml')
-  ],
-  license: '''Copyright 2012, the Dart project authors. 
+    name: 'markdown',
+    description: 'A portable Markdown library written in Dart that can parse Markdown into HTML.',
+    repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/markdown',
+    authors: [],
+    version: '7.3.1',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('args'), PackageRef('meta')],
+    devDependencies: [PackageRef('collection'), PackageRef('html'), PackageRef('http'), PackageRef('io'), PackageRef('path'), PackageRef('pool'), PackageRef('test'), PackageRef('web'), PackageRef('yaml')],
+    license: '''Copyright 2012, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -1358,28 +1275,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
-/// matcher 0.12.18
+/// matcher 0.12.20
 const _matcher = Package(
-  name: 'matcher',
-  description:
-      'Support for specifying test expectations via an extensible Matcher class. Also includes a number of built-in Matcher implementations for common cases.',
-  repository: 'https://github.com/dart-lang/test/tree/master/pkgs/matcher',
-  authors: [],
-  version: '0.12.18',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [
-    PackageRef('async'),
-    PackageRef('meta'),
-    PackageRef('stack_trace'),
-    PackageRef('term_glyph'),
-    PackageRef('test_api')
-  ],
-  devDependencies: [PackageRef('test')],
-  license: '''Copyright 2014, the Dart project authors. 
+    name: 'matcher',
+    description: 'Support for specifying test expectations via an extensible Matcher class. Also includes a number of built-in Matcher implementations for common cases.',
+    repository: 'https://github.com/dart-lang/test/tree/master/pkgs/matcher',
+    authors: [],
+    version: '0.12.20',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('async'), PackageRef('meta'), PackageRef('stack_trace'), PackageRef('term_glyph'), PackageRef('test_api')],
+    devDependencies: [PackageRef('test')],
+    license: '''Copyright 2014, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -1406,22 +1316,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
-/// meta 1.18.1
+/// meta 1.19.0
 const _meta = Package(
-  name: 'meta',
-  description:
-      "Annotations used to express developer intentions that can't otherwise be deduced by statically analyzing source code.",
-  repository: 'https://github.com/dart-lang/sdk/tree/main/pkg/meta',
-  authors: [],
-  version: '1.18.1',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [],
-  devDependencies: [PackageRef('lints')],
-  license: '''Copyright 2016, the Dart project authors.
+    name: 'meta',
+    description: "Annotations used to express developer intentions that can't otherwise be deduced by statically analyzing source code.",
+    repository: 'https://github.com/dart-lang/sdk/tree/main/pkg/meta',
+    authors: [],
+    version: '1.19.0',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [],
+    devDependencies: [PackageRef('lints')],
+    license: '''Copyright 2016, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -1448,22 +1357,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
-/// mime 2.0.0
+/// mime 2.1.0
 const _mime = Package(
-  name: 'mime',
-  description:
-      'Utilities for handling media (MIME) types, including determining a type from a file extension and file contents.',
-  repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/mime',
-  authors: [],
-  version: '2.0.0',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [],
-  devDependencies: [PackageRef('test')],
-  license: '''Copyright 2015, the Dart project authors. 
+    name: 'mime',
+    description: 'Utilities for handling media (MIME) types, including determining a type from a file extension and file contents.',
+    repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/mime',
+    authors: [],
+    version: '2.1.0',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [],
+    devDependencies: [PackageRef('http'), PackageRef('path'), PackageRef('test')],
+    license: '''Copyright 2015, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -1490,22 +1398,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
 /// node_preamble 2.0.2
 const _node_preamble = Package(
-  name: 'node_preamble',
-  description:
-      'Better node.js preamble for dart2js, use it in your build system.',
-  homepage: 'https://github.com/mbullington/node_preamble.dart',
-  authors: ['Michael Bullington <mikebullingtn@gmail.com>'],
-  version: '2.0.2',
-  spdxIdentifiers: ['BSD-3-Clause', 'MIT'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [],
-  devDependencies: [],
-  license: '''The MIT License (MIT)
+    name: 'node_preamble',
+    description: 'Better node.js preamble for dart2js, use it in your build system.',
+    homepage: 'https://github.com/mbullington/node_preamble.dart',
+    authors: ['Michael Bullington <mikebullingtn@gmail.com>'],
+    version: '2.0.2',
+    spdxIdentifiers: ['BSD-3-Clause', 'MIT'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [],
+    devDependencies: [],
+    license: '''The MIT License (MIT)
 
 Copyright (c) 2015 Michael Bullington
 
@@ -1553,23 +1460,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
-/// package_config 2.2.0
+/// package_config 3.0.0
 const _package_config = Package(
-  name: 'package_config',
-  description:
-      'Support for reading and writing Dart Package Configuration files.',
-  repository:
-      'https://github.com/dart-lang/tools/tree/main/pkgs/package_config',
-  authors: [],
-  version: '2.2.0',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [PackageRef('path')],
-  devDependencies: [PackageRef('test')],
-  license: '''Copyright 2019, the Dart project authors. 
+    name: 'package_config',
+    description: 'Support for reading and writing Dart Package Configuration files.',
+    repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/package_config',
+    authors: [],
+    version: '3.0.0',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('meta')],
+    devDependencies: [PackageRef('test')],
+    license: '''Copyright 2019, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -1596,47 +1501,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
-/// pana 0.22.24
+/// pana 0.23.19
 const _pana = Package(
-  name: 'pana',
-  description:
-      'PAckage aNAlyzer - produce a report summarizing the health and quality of a Dart package.',
-  repository: 'https://github.com/dart-lang/pana',
-  authors: [],
-  version: '0.22.24',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [
-    PackageRef('analyzer'),
-    PackageRef('args'),
-    PackageRef('async'),
-    PackageRef('cli_util'),
-    PackageRef('collection'),
-    PackageRef('crypto'),
-    PackageRef('html'),
-    PackageRef('http'),
-    PackageRef('io'),
-    PackageRef('json_annotation'),
-    PackageRef('lints'),
-    PackageRef('logging'),
-    PackageRef('markdown'),
-    PackageRef('meta'),
-    PackageRef('path'),
-    PackageRef('pub_semver'),
-    PackageRef('pubspec_parse'),
-    PackageRef('retry'),
-    PackageRef('safe_url_check'),
-    PackageRef('source_span'),
-    PackageRef('string_scanner'),
-    PackageRef('tar'),
-    PackageRef('test'),
-    PackageRef('yaml')
-  ],
-  devDependencies: [PackageRef('shelf')],
-  license: '''Copyright 2017, the Dart project authors. 
+    name: 'pana',
+    description: 'PAckage aNAlyzer - produce a report summarizing the health and quality of a Dart package.',
+    repository: 'https://github.com/dart-lang/pana',
+    authors: [],
+    version: '0.23.19',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('analyzer'), PackageRef('args'), PackageRef('async'), PackageRef('cli_util'), PackageRef('collection'), PackageRef('crypto'), PackageRef('html'), PackageRef('http'), PackageRef('io'), PackageRef('json_annotation'), PackageRef('lints'), PackageRef('logging'), PackageRef('markdown'), PackageRef('meta'), PackageRef('path'), PackageRef('pub_semver'), PackageRef('pubspec_parse'), PackageRef('retry'), PackageRef('safe_url_check'), PackageRef('source_span'), PackageRef('string_scanner'), PackageRef('test'), PackageRef('yaml')],
+    devDependencies: [PackageRef('pool'), PackageRef('shelf')],
+    license: '''Copyright 2017, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -1663,22 +1542,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
 /// path 1.9.1
 const _path = Package(
-  name: 'path',
-  description:
-      'A string-based path manipulation library. All of the path operations you know and love, with solid support for Windows, POSIX (Linux and Mac OS X), and the web.',
-  repository: 'https://github.com/dart-lang/core/tree/main/pkgs/path',
-  authors: [],
-  version: '1.9.1',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [],
-  devDependencies: [PackageRef('test')],
-  license: '''Copyright 2014, the Dart project authors. 
+    name: 'path',
+    description: 'A string-based path manipulation library. All of the path operations you know and love, with solid support for Windows, POSIX (Linux and Mac OS X), and the web.',
+    repository: 'https://github.com/dart-lang/core/tree/main/pkgs/path',
+    authors: [],
+    version: '1.9.1',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [],
+    devDependencies: [PackageRef('test')],
+    license: '''Copyright 2014, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -1705,23 +1583,22 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
-/// petitparser 7.0.1
+/// petitparser 7.0.2
 const _petitparser = Package(
-  name: 'petitparser',
-  description:
-      'A dynamic parser framework to build efficient grammars and parsers quickly.',
-  homepage: 'https://petitparser.github.io',
-  repository: 'https://github.com/petitparser/dart-petitparser',
-  authors: [],
-  version: '7.0.1',
-  spdxIdentifiers: ['MIT'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [PackageRef('meta'), PackageRef('collection')],
-  devDependencies: [PackageRef('lints'), PackageRef('test')],
-  license: '''The MIT License
+    name: 'petitparser',
+    description: 'A dynamic parser framework to build efficient grammars and parsers quickly.',
+    homepage: 'https://petitparser.github.io',
+    repository: 'https://github.com/petitparser/dart-petitparser',
+    authors: [],
+    version: '7.0.2',
+    spdxIdentifiers: ['MIT'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('meta'), PackageRef('collection')],
+    devDependencies: [PackageRef('lints'), PackageRef('test')],
+    license: '''The MIT License
 
 Copyright (c) 2006-2024 Lukas Renggli.
 All rights reserved.
@@ -1743,22 +1620,21 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.''',
-);
+  );
 
-/// pool 1.5.2
+/// pool 1.5.3
 const _pool = Package(
-  name: 'pool',
-  description:
-      'Manage a finite pool of resources. Useful for controlling concurrent file system or network requests.',
-  repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/pool',
-  authors: [],
-  version: '1.5.2',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [PackageRef('async'), PackageRef('stack_trace')],
-  devDependencies: [PackageRef('test')],
-  license: '''Copyright 2014, the Dart project authors. 
+    name: 'pool',
+    description: 'Manage a finite pool of resources. Useful for controlling concurrent file system or network requests.',
+    repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/pool',
+    authors: [],
+    version: '1.5.3',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('async'), PackageRef('stack_trace')],
+    devDependencies: [PackageRef('test')],
+    license: '''Copyright 2014, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -1785,22 +1661,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
-/// pub_semver 2.2.0
+/// pub_semver 2.2.1
 const _pub_semver = Package(
-  name: 'pub_semver',
-  description:
-      "Versions and version constraints implementing pub's versioning policy. This is very similar to vanilla semver, with a few corner cases.",
-  repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/pub_semver',
-  authors: [],
-  version: '2.2.0',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [PackageRef('collection')],
-  devDependencies: [PackageRef('test')],
-  license: '''Copyright 2014, the Dart project authors. 
+    name: 'pub_semver',
+    description: "Versions and version constraints implementing pub's versioning policy. This is very similar to vanilla semver, with a few corner cases.",
+    repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/pub_semver',
+    authors: [],
+    version: '2.2.1',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('collection')],
+    devDependencies: [PackageRef('test')],
+    license: '''Copyright 2014, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -1827,32 +1702,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
-/// pubspec_parse 1.5.0
+/// pubspec_parse 1.6.0
 const _pubspec_parse = Package(
-  name: 'pubspec_parse',
-  description:
-      'Simple package for parsing pubspec.yaml files with a type-safe API and rich error reporting.',
-  repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/pubspec_parse',
-  authors: [],
-  version: '1.5.0',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [
-    PackageRef('checked_yaml'),
-    PackageRef('collection'),
-    PackageRef('json_annotation'),
-    PackageRef('pub_semver'),
-    PackageRef('yaml')
-  ],
-  devDependencies: [
-    PackageRef('path'),
-    PackageRef('stack_trace'),
-    PackageRef('test')
-  ],
-  license: '''Copyright 2018, the Dart project authors.
+    name: 'pubspec_parse',
+    description: 'Simple package for parsing pubspec.yaml files with a type-safe API and rich error reporting.',
+    repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/pubspec_parse',
+    authors: [],
+    version: '1.6.0',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('checked_yaml'), PackageRef('collection'), PackageRef('json_annotation'), PackageRef('pub_semver'), PackageRef('yaml')],
+    devDependencies: [PackageRef('path'), PackageRef('stack_trace'), PackageRef('test')],
+    license: '''Copyright 2018, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -1879,23 +1743,22 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
 /// retry 3.1.2
 const _retry = Package(
-  name: 'retry',
-  description:
-      'Utility for wrapping an asynchronous function in automatic retry logic with exponential back-off, useful when making requests over network.',
-  homepage: 'https://github.com/google/dart-neats/tree/master/retry',
-  repository: 'https://github.com/google/dart-neats.git',
-  authors: [],
-  version: '3.1.2',
-  spdxIdentifiers: ['Apache-2.0'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [],
-  devDependencies: [PackageRef('test'), PackageRef('lints')],
-  license: '''Apache License
+    name: 'retry',
+    description: 'Utility for wrapping an asynchronous function in automatic retry logic with exponential back-off, useful when making requests over network.',
+    homepage: 'https://github.com/google/dart-neats/tree/master/retry',
+    repository: 'https://github.com/google/dart-neats.git',
+    authors: [],
+    version: '3.1.2',
+    spdxIdentifiers: ['Apache-2.0'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [],
+    devDependencies: [PackageRef('test'), PackageRef('lints')],
+    license: '''Apache License
                            Version 2.0, January 2004
                         http://www.apache.org/licenses/
 
@@ -2096,23 +1959,22 @@ const _retry = Package(
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.''',
-);
+  );
 
 /// safe_url_check 1.1.2
 const _safe_url_check = Package(
-  name: 'safe_url_check',
-  description:
-      'Check if an untrusted URL is broken, without allowing connections to a private IP address.',
-  homepage: 'https://github.com/google/dart-neats/tree/master/safe_url_check',
-  repository: 'https://github.com/google/dart-neats.git',
-  authors: [],
-  version: '1.1.2',
-  spdxIdentifiers: ['Apache-2.0'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [PackageRef('meta'), PackageRef('retry')],
-  devDependencies: [PackageRef('test'), PackageRef('lints')],
-  license: '''Apache License
+    name: 'safe_url_check',
+    description: 'Check if an untrusted URL is broken, without allowing connections to a private IP address.',
+    homepage: 'https://github.com/google/dart-neats/tree/master/safe_url_check',
+    repository: 'https://github.com/google/dart-neats.git',
+    authors: [],
+    version: '1.1.2',
+    spdxIdentifiers: ['Apache-2.0'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('meta'), PackageRef('retry')],
+    devDependencies: [PackageRef('test'), PackageRef('lints')],
+    license: '''Apache License
                            Version 2.0, January 2004
                         http://www.apache.org/licenses/
 
@@ -2313,30 +2175,22 @@ const _safe_url_check = Package(
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.''',
-);
+  );
 
 /// shelf 1.4.2
 const _shelf = Package(
-  name: 'shelf',
-  description:
-      '''A model for web server middleware that encourages composition and easy reuse.
+    name: 'shelf',
+    description: '''A model for web server middleware that encourages composition and easy reuse.
 ''',
-  repository: 'https://github.com/dart-lang/shelf/tree/master/pkgs/shelf',
-  authors: [],
-  version: '1.4.2',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [
-    PackageRef('async'),
-    PackageRef('collection'),
-    PackageRef('http_parser'),
-    PackageRef('path'),
-    PackageRef('stack_trace'),
-    PackageRef('stream_channel')
-  ],
-  devDependencies: [PackageRef('http'), PackageRef('test')],
-  license: '''Copyright 2014, the Dart project authors.
+    repository: 'https://github.com/dart-lang/shelf/tree/master/pkgs/shelf',
+    authors: [],
+    version: '1.4.2',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('async'), PackageRef('collection'), PackageRef('http_parser'), PackageRef('path'), PackageRef('stack_trace'), PackageRef('stream_channel')],
+    devDependencies: [PackageRef('http'), PackageRef('test')],
+    license: '''Copyright 2014, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -2363,26 +2217,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
 /// shelf_packages_handler 3.0.2
 const _shelf_packages_handler = Package(
-  name: 'shelf_packages_handler',
-  description: 'A shelf handler for serving a `packages/` directory.',
-  repository:
-      'https://github.com/dart-lang/shelf/tree/master/pkgs/shelf_packages_handler',
-  authors: [],
-  version: '3.0.2',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [
-    PackageRef('path'),
-    PackageRef('shelf'),
-    PackageRef('shelf_static')
-  ],
-  devDependencies: [PackageRef('test')],
-  license: '''Copyright 2016, the Dart project authors.
+    name: 'shelf_packages_handler',
+    description: 'A shelf handler for serving a `packages/` directory.',
+    repository: 'https://github.com/dart-lang/shelf/tree/master/pkgs/shelf_packages_handler',
+    authors: [],
+    version: '3.0.2',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('path'), PackageRef('shelf'), PackageRef('shelf_static')],
+    devDependencies: [PackageRef('test')],
+    license: '''Copyright 2016, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -2409,29 +2258,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
 /// shelf_static 1.1.3
 const _shelf_static = Package(
-  name: 'shelf_static',
-  description:
-      'Static file server support for the shelf package and ecosystem.',
-  repository:
-      'https://github.com/dart-lang/shelf/tree/master/pkgs/shelf_static',
-  authors: [],
-  version: '1.1.3',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [
-    PackageRef('convert'),
-    PackageRef('http_parser'),
-    PackageRef('mime'),
-    PackageRef('path'),
-    PackageRef('shelf')
-  ],
-  devDependencies: [PackageRef('args'), PackageRef('test')],
-  license: '''Copyright 2015, the Dart project authors.
+    name: 'shelf_static',
+    description: 'Static file server support for the shelf package and ecosystem.',
+    repository: 'https://github.com/dart-lang/shelf/tree/master/pkgs/shelf_static',
+    authors: [],
+    version: '1.1.3',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('convert'), PackageRef('http_parser'), PackageRef('mime'), PackageRef('path'), PackageRef('shelf')],
+    devDependencies: [PackageRef('args'), PackageRef('test')],
+    license: '''Copyright 2015, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -2458,26 +2299,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
 /// shelf_web_socket 3.0.0
 const _shelf_web_socket = Package(
-  name: 'shelf_web_socket',
-  description: 'A shelf handler that wires up a listener for every connection.',
-  repository:
-      'https://github.com/dart-lang/shelf/tree/master/pkgs/shelf_web_socket',
-  authors: [],
-  version: '3.0.0',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [
-    PackageRef('shelf'),
-    PackageRef('stream_channel'),
-    PackageRef('web_socket_channel')
-  ],
-  devDependencies: [PackageRef('http'), PackageRef('test')],
-  license: '''Copyright 2014, the Dart project authors.
+    name: 'shelf_web_socket',
+    description: 'A shelf handler that wires up a listener for every connection.',
+    repository: 'https://github.com/dart-lang/shelf/tree/master/pkgs/shelf_web_socket',
+    authors: [],
+    version: '3.0.0',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('shelf'), PackageRef('stream_channel'), PackageRef('web_socket_channel')],
+    devDependencies: [PackageRef('http'), PackageRef('test')],
+    license: '''Copyright 2014, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -2504,26 +2340,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
 /// source_map_stack_trace 2.1.2
 const _source_map_stack_trace = Package(
-  name: 'source_map_stack_trace',
-  description: 'A package for applying source maps to stack traces.',
-  repository:
-      'https://github.com/dart-lang/tools/tree/main/pkgs/source_map_stack_trace',
-  authors: [],
-  version: '2.1.2',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [
-    PackageRef('path'),
-    PackageRef('source_maps'),
-    PackageRef('stack_trace')
-  ],
-  devDependencies: [PackageRef('source_span'), PackageRef('test')],
-  license: '''Copyright 2015, the Dart project authors.
+    name: 'source_map_stack_trace',
+    description: 'A package for applying source maps to stack traces.',
+    repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/source_map_stack_trace',
+    authors: [],
+    version: '2.1.2',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('path'), PackageRef('source_maps'), PackageRef('stack_trace')],
+    devDependencies: [PackageRef('source_span'), PackageRef('test')],
+    license: '''Copyright 2015, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -2550,21 +2381,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
-/// source_maps 0.10.13
+/// source_maps 0.10.14
 const _source_maps = Package(
-  name: 'source_maps',
-  description: 'A library to programmatically manipulate source map files.',
-  repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/source_maps',
-  authors: [],
-  version: '0.10.13',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [PackageRef('source_span')],
-  devDependencies: [PackageRef('term_glyph'), PackageRef('test')],
-  license: '''Copyright 2014, the Dart project authors.
+    name: 'source_maps',
+    description: 'A library to programmatically manipulate source map files.',
+    repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/source_maps',
+    authors: [],
+    version: '0.10.14',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('source_span')],
+    devDependencies: [PackageRef('term_glyph'), PackageRef('test')],
+    license: '''Copyright 2014, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -2591,26 +2422,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
-/// source_span 1.10.1
+/// source_span 1.10.2
 const _source_span = Package(
-  name: 'source_span',
-  description:
-      'Provides a standard representation for source code locations and spans.',
-  repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/source_span',
-  authors: [],
-  version: '1.10.1',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [
-    PackageRef('collection'),
-    PackageRef('path'),
-    PackageRef('term_glyph')
-  ],
-  devDependencies: [PackageRef('test')],
-  license: '''Copyright 2014, the Dart project authors. 
+    name: 'source_span',
+    description: 'Provides a standard representation for source code locations and spans.',
+    repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/source_span',
+    authors: [],
+    version: '1.10.2',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('collection'), PackageRef('path'), PackageRef('term_glyph')],
+    devDependencies: [PackageRef('test')],
+    license: '''Copyright 2014, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -2637,22 +2463,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
-/// stack_trace 1.12.1
+/// stack_trace 1.12.2
 const _stack_trace = Package(
-  name: 'stack_trace',
-  description:
-      'A package for manipulating stack traces and printing them readably.',
-  repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/stack_trace',
-  authors: [],
-  version: '1.12.1',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [PackageRef('path')],
-  devDependencies: [PackageRef('test')],
-  license: '''Copyright 2014, the Dart project authors.
+    name: 'stack_trace',
+    description: 'A package for manipulating stack traces and printing them readably.',
+    repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/stack_trace',
+    authors: [],
+    version: '1.12.2',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('path')],
+    devDependencies: [PackageRef('test')],
+    license: '''Copyright 2014, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -2679,23 +2504,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
 /// stream_channel 2.1.4
 const _stream_channel = Package(
-  name: 'stream_channel',
-  description:
-      'An abstraction for two-way communication channels based on the Dart Stream class.',
-  repository:
-      'https://github.com/dart-lang/tools/tree/main/pkgs/stream_channel',
-  authors: [],
-  version: '2.1.4',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [PackageRef('async')],
-  devDependencies: [PackageRef('test')],
-  license: '''Copyright 2015, the Dart project authors. 
+    name: 'stream_channel',
+    description: 'An abstraction for two-way communication channels based on the Dart Stream class.',
+    repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/stream_channel',
+    authors: [],
+    version: '2.1.4',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('async')],
+    devDependencies: [PackageRef('test')],
+    license: '''Copyright 2015, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -2722,22 +2545,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
 /// string_scanner 1.4.1
 const _string_scanner = Package(
-  name: 'string_scanner',
-  description: 'A class for parsing strings using a sequence of patterns.',
-  repository:
-      'https://github.com/dart-lang/tools/tree/main/pkgs/string_scanner',
-  authors: [],
-  version: '1.4.1',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [PackageRef('source_span')],
-  devDependencies: [PackageRef('test')],
-  license: '''Copyright 2014, the Dart project authors. 
+    name: 'string_scanner',
+    description: 'A class for parsing strings using a sequence of patterns.',
+    repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/string_scanner',
+    authors: [],
+    version: '1.4.1',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('source_span')],
+    devDependencies: [PackageRef('test')],
+    license: '''Copyright 2014, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -2764,66 +2586,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
-
-/// tar 2.0.2
-const _tar = Package(
-  name: 'tar',
-  description:
-      'Memory-efficient, streaming implementation of the tar file format',
-  repository: 'https://github.com/simolus3/tar/',
-  authors: [],
-  version: '2.0.2',
-  spdxIdentifiers: ['MIT'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [
-    PackageRef('async'),
-    PackageRef('meta'),
-    PackageRef('typed_data')
-  ],
-  devDependencies: [
-    PackageRef('lints'),
-    PackageRef('file'),
-    PackageRef('path'),
-    PackageRef('test')
-  ],
-  license: '''MIT License
-
-Copyright (c) 2021 Simon Binder
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.''',
-);
+  );
 
 /// term_glyph 1.2.2
 const _term_glyph = Package(
-  name: 'term_glyph',
-  description: 'Useful Unicode glyphs and ASCII substitutes.',
-  repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/term_glyph',
-  authors: [],
-  version: '1.2.2',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [],
-  devDependencies: [PackageRef('test')],
-  license: '''Copyright 2017, the Dart project authors. 
+    name: 'term_glyph',
+    description: 'Useful Unicode glyphs and ASCII substitutes.',
+    repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/term_glyph',
+    authors: [],
+    version: '1.2.2',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [],
+    devDependencies: [PackageRef('test')],
+    license: '''Copyright 2017, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -2850,48 +2627,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
-/// test 1.29.0
+/// test 1.32.0
 const _test = Package(
-  name: 'test',
-  description:
-      'A full featured library for writing and running Dart tests across platforms.',
-  repository: 'https://github.com/dart-lang/test/tree/master/pkgs/test',
-  authors: [],
-  version: '1.29.0',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [
-    PackageRef('analyzer'),
-    PackageRef('async'),
-    PackageRef('boolean_selector'),
-    PackageRef('collection'),
-    PackageRef('coverage'),
-    PackageRef('http_multi_server'),
-    PackageRef('io'),
-    PackageRef('matcher'),
-    PackageRef('node_preamble'),
-    PackageRef('package_config'),
-    PackageRef('path'),
-    PackageRef('pool'),
-    PackageRef('shelf'),
-    PackageRef('shelf_packages_handler'),
-    PackageRef('shelf_static'),
-    PackageRef('shelf_web_socket'),
-    PackageRef('source_span'),
-    PackageRef('stack_trace'),
-    PackageRef('stream_channel'),
-    PackageRef('test_api'),
-    PackageRef('test_core'),
-    PackageRef('typed_data'),
-    PackageRef('web_socket_channel'),
-    PackageRef('webkit_inspection_protocol'),
-    PackageRef('yaml')
-  ],
-  devDependencies: [PackageRef('glob')],
-  license: '''Copyright 2014, the Dart project authors. 
+    name: 'test',
+    description: 'A full featured library for writing and running Dart tests across platforms.',
+    repository: 'https://github.com/dart-lang/test/tree/master/pkgs/test',
+    authors: [],
+    version: '1.32.0',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('analyzer'), PackageRef('async'), PackageRef('boolean_selector'), PackageRef('collection'), PackageRef('coverage'), PackageRef('http_multi_server'), PackageRef('io'), PackageRef('matcher'), PackageRef('node_preamble'), PackageRef('package_config'), PackageRef('path'), PackageRef('pool'), PackageRef('shelf'), PackageRef('shelf_packages_handler'), PackageRef('shelf_static'), PackageRef('shelf_web_socket'), PackageRef('source_span'), PackageRef('stack_trace'), PackageRef('stream_channel'), PackageRef('test_api'), PackageRef('test_core'), PackageRef('typed_data'), PackageRef('web_socket_channel'), PackageRef('webkit_inspection_protocol'), PackageRef('yaml')],
+    devDependencies: [PackageRef('glob'), PackageRef('pub_semver')],
+    license: '''Copyright 2014, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -2918,38 +2668,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
-/// test_api 0.7.9
+/// test_api 0.7.14
 const _test_api = Package(
-  name: 'test_api',
-  description:
-      'The user facing API for structuring Dart tests and checking expectations.',
-  repository: 'https://github.com/dart-lang/test/tree/master/pkgs/test_api',
-  authors: [],
-  version: '0.7.9',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [
-    PackageRef('async'),
-    PackageRef('boolean_selector'),
-    PackageRef('collection'),
-    PackageRef('meta'),
-    PackageRef('source_span'),
-    PackageRef('stack_trace'),
-    PackageRef('stream_channel'),
-    PackageRef('string_scanner'),
-    PackageRef('term_glyph')
-  ],
-  devDependencies: [
-    PackageRef('analyzer'),
-    PackageRef('glob'),
-    PackageRef('path'),
-    PackageRef('test'),
-    PackageRef('test_core')
-  ],
-  license: '''Copyright 2018, the Dart project authors. 
+    name: 'test_api',
+    description: 'The user facing API for structuring Dart tests and checking expectations.',
+    repository: 'https://github.com/dart-lang/test/tree/master/pkgs/test_api',
+    authors: [],
+    version: '0.7.14',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('async'), PackageRef('boolean_selector'), PackageRef('collection'), PackageRef('meta'), PackageRef('source_span'), PackageRef('stack_trace'), PackageRef('stream_channel'), PackageRef('string_scanner'), PackageRef('term_glyph')],
+    devDependencies: [PackageRef('analyzer'), PackageRef('glob'), PackageRef('path'), PackageRef('test'), PackageRef('test_core')],
+    license: '''Copyright 2018, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -2976,43 +2709,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
-/// test_core 0.6.15
+/// test_core 0.6.20
 const _test_core = Package(
-  name: 'test_core',
-  description: 'A basic library for writing tests and running them on the VM.',
-  repository: 'https://github.com/dart-lang/test/tree/master/pkgs/test_core',
-  authors: [],
-  version: '0.6.15',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [
-    PackageRef('analyzer'),
-    PackageRef('args'),
-    PackageRef('async'),
-    PackageRef('boolean_selector'),
-    PackageRef('collection'),
-    PackageRef('coverage'),
-    PackageRef('frontend_server_client'),
-    PackageRef('glob'),
-    PackageRef('io'),
-    PackageRef('meta'),
-    PackageRef('package_config'),
-    PackageRef('path'),
-    PackageRef('pool'),
-    PackageRef('source_map_stack_trace'),
-    PackageRef('source_maps'),
-    PackageRef('source_span'),
-    PackageRef('stack_trace'),
-    PackageRef('stream_channel'),
-    PackageRef('test_api'),
-    PackageRef('vm_service'),
-    PackageRef('yaml')
-  ],
-  devDependencies: [PackageRef('test')],
-  license: '''Copyright 2018, the Dart project authors. 
+    name: 'test_core',
+    description: 'A basic library for writing tests and running them on the VM.',
+    repository: 'https://github.com/dart-lang/test/tree/master/pkgs/test_core',
+    authors: [],
+    version: '0.6.20',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('analyzer'), PackageRef('args'), PackageRef('async'), PackageRef('boolean_selector'), PackageRef('collection'), PackageRef('coverage'), PackageRef('frontend_server_client'), PackageRef('glob'), PackageRef('io'), PackageRef('meta'), PackageRef('package_config'), PackageRef('path'), PackageRef('pool'), PackageRef('source_map_stack_trace'), PackageRef('source_maps'), PackageRef('source_span'), PackageRef('stack_trace'), PackageRef('stream_channel'), PackageRef('test_api'), PackageRef('vm_service'), PackageRef('yaml')],
+    devDependencies: [PackageRef('test')],
+    license: '''Copyright 2018, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -3039,22 +2750,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
 /// typed_data 1.4.0
 const _typed_data = Package(
-  name: 'typed_data',
-  description:
-      'Utility functions and classes related to the dart:typed_data library.',
-  repository: 'https://github.com/dart-lang/core/tree/main/pkgs/typed_data',
-  authors: [],
-  version: '1.4.0',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [PackageRef('collection')],
-  devDependencies: [PackageRef('test')],
-  license: '''Copyright 2015, the Dart project authors. 
+    name: 'typed_data',
+    description: 'Utility functions and classes related to the dart:typed_data library.',
+    repository: 'https://github.com/dart-lang/core/tree/main/pkgs/typed_data',
+    authors: [],
+    version: '1.4.0',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('collection')],
+    devDependencies: [PackageRef('test')],
+    license: '''Copyright 2015, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -3081,32 +2791,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
-/// vm_service 15.0.2
+/// vm_service 15.3.0
 const _vm_service = Package(
-  name: 'vm_service',
-  description:
-      'A library to communicate with a service implementing the Dart VM service protocol.',
-  repository: 'https://github.com/dart-lang/sdk/tree/main/pkg/vm_service',
-  authors: [],
-  version: '15.0.2',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [],
-  devDependencies: [
-    PackageRef('async'),
-    PackageRef('collection'),
-    PackageRef('lints'),
-    PackageRef('logging'),
-    PackageRef('markdown'),
-    PackageRef('path'),
-    PackageRef('pub_semver'),
-    PackageRef('stack_trace'),
-    PackageRef('test')
-  ],
-  license: '''Copyright 2015, the Dart project authors.
+    name: 'vm_service',
+    description: 'A library to communicate with a service implementing the Dart VM service protocol.',
+    repository: 'https://github.com/dart-lang/sdk/tree/main/pkg/vm_service',
+    authors: [],
+    version: '15.3.0',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [],
+    devDependencies: [PackageRef('async'), PackageRef('collection'), PackageRef('lints'), PackageRef('logging'), PackageRef('markdown'), PackageRef('path'), PackageRef('pub_semver'), PackageRef('stack_trace'), PackageRef('test')],
+    license: '''Copyright 2015, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -3133,22 +2832,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
 /// watcher 1.2.1
 const _watcher = Package(
-  name: 'watcher',
-  description:
-      'A file system watcher. It monitors changes to contents of directories and sends notifications when files have been added, removed, or modified.',
-  repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/watcher',
-  authors: [],
-  version: '1.2.1',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [PackageRef('async'), PackageRef('path')],
-  devDependencies: [PackageRef('test')],
-  license: '''Copyright 2014, the Dart project authors. 
+    name: 'watcher',
+    description: 'A file system watcher. It monitors changes to contents of directories and sends notifications when files have been added, removed, or modified.',
+    repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/watcher',
+    authors: [],
+    version: '1.2.1',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('async'), PackageRef('path')],
+    devDependencies: [PackageRef('test')],
+    license: '''Copyright 2014, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -3175,21 +2873,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
 /// web 1.1.1
 const _web = Package(
-  name: 'web',
-  description: 'Lightweight browser API bindings built around JS interop.',
-  repository: 'https://github.com/dart-lang/web',
-  authors: [],
-  version: '1.1.1',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [],
-  devDependencies: [PackageRef('path'), PackageRef('test')],
-  license: '''Copyright 2023, the Dart project authors.
+    name: 'web',
+    description: 'Lightweight browser API bindings built around JS interop.',
+    repository: 'https://github.com/dart-lang/web',
+    authors: [],
+    version: '1.1.1',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [],
+    devDependencies: [PackageRef('path'), PackageRef('test')],
+    license: '''Copyright 2023, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -3215,22 +2913,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
 /// web_socket 1.0.1
 const _web_socket = Package(
-  name: 'web_socket',
-  description:
-      'Any easy-to-use library for communicating with WebSockets that has multiple implementations.',
-  repository: 'https://github.com/dart-lang/http/tree/master/pkgs/web_socket',
-  authors: [],
-  version: '1.0.1',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [PackageRef('web')],
-  devDependencies: [PackageRef('test')],
-  license: '''Copyright 2024, the Dart project authors. 
+    name: 'web_socket',
+    description: 'Any easy-to-use library for communicating with WebSockets that has multiple implementations.',
+    repository: 'https://github.com/dart-lang/http/tree/master/pkgs/web_socket',
+    authors: [],
+    version: '1.0.1',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('web')],
+    devDependencies: [PackageRef('test')],
+    license: '''Copyright 2024, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -3257,29 +2954,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
 /// web_socket_channel 3.0.3
 const _web_socket_channel = Package(
-  name: 'web_socket_channel',
-  description:
-      'StreamChannel wrappers for WebSockets. Provides a cross-platform WebSocketChannel API, a cross-platform implementation of that API that communicates over an underlying StreamChannel.',
-  repository:
-      'https://github.com/dart-lang/http/tree/master/pkgs/web_socket_channel',
-  authors: [],
-  version: '3.0.3',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [
-    PackageRef('async'),
-    PackageRef('crypto'),
-    PackageRef('stream_channel'),
-    PackageRef('web'),
-    PackageRef('web_socket')
-  ],
-  devDependencies: [PackageRef('test')],
-  license: '''Copyright 2016, the Dart project authors. 
+    name: 'web_socket_channel',
+    description: 'StreamChannel wrappers for WebSockets. Provides a cross-platform WebSocketChannel API, a cross-platform implementation of that API that communicates over an underlying StreamChannel.',
+    repository: 'https://github.com/dart-lang/http/tree/master/pkgs/web_socket_channel',
+    authors: [],
+    version: '3.0.3',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('async'), PackageRef('crypto'), PackageRef('stream_channel'), PackageRef('web'), PackageRef('web_socket')],
+    devDependencies: [PackageRef('test')],
+    license: '''Copyright 2016, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -3306,31 +2995,22 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
 /// webkit_inspection_protocol 1.2.1
 const _webkit_inspection_protocol = Package(
-  name: 'webkit_inspection_protocol',
-  description:
-      '''A client for the Chrome DevTools Protocol (previously called the Webkit Inspection Protocol).
+    name: 'webkit_inspection_protocol',
+    description: '''A client for the Chrome DevTools Protocol (previously called the Webkit Inspection Protocol).
 ''',
-  repository: 'https://github.com/google/webkit_inspection_protocol.dart',
-  authors: [],
-  version: '1.2.1',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [PackageRef('logging')],
-  devDependencies: [
-    PackageRef('args'),
-    PackageRef('lints'),
-    PackageRef('shelf_static'),
-    PackageRef('shelf_web_socket'),
-    PackageRef('shelf'),
-    PackageRef('test'),
-    PackageRef('web_socket_channel')
-  ],
-  license: '''Copyright 2013, Google Inc.
+    repository: 'https://github.com/google/webkit_inspection_protocol.dart',
+    authors: [],
+    version: '1.2.1',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('logging')],
+    devDependencies: [PackageRef('args'), PackageRef('lints'), PackageRef('shelf_static'), PackageRef('shelf_web_socket'), PackageRef('shelf'), PackageRef('test'), PackageRef('web_socket_channel')],
+    license: '''Copyright 2013, Google Inc.
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
@@ -3358,32 +3038,23 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );
 
-/// xml 6.6.1
+/// xml 7.0.1
 const _xml = Package(
-  name: 'xml',
-  description:
-      'A lightweight library for parsing, traversing, querying, transforming and building XML documents.',
-  homepage: 'https://github.com/renggli/dart-xml',
-  authors: [],
-  version: '6.6.1',
-  spdxIdentifiers: ['MIT'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [
-    PackageRef('collection'),
-    PackageRef('meta'),
-    PackageRef('petitparser')
-  ],
-  devDependencies: [
-    PackageRef('args'),
-    PackageRef('lints'),
-    PackageRef('test')
-  ],
-  license: '''The MIT License
+    name: 'xml',
+    description: 'Full-featured XML for Dart — DOM parsing, SAX streaming, XPath 3 querying, and a fluent builder API.',
+    repository: 'https://github.com/renggli/dart-xml',
+    authors: [],
+    version: '7.0.1',
+    spdxIdentifiers: ['MIT'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('collection'), PackageRef('meta'), PackageRef('petitparser')],
+    devDependencies: [PackageRef('args'), PackageRef('lints'), PackageRef('test')],
+    license: '''The MIT License
 
-Copyright (c) 2006-2025 Lukas Renggli.
+Copyright (c) 2006-2026 Lukas Renggli.
 All rights reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -3403,26 +3074,21 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.''',
-);
+  );
 
-/// yaml 3.1.3
+/// yaml 3.1.4
 const _yaml = Package(
-  name: 'yaml',
-  description:
-      'A parser for YAML, a human-friendly data serialization standard',
-  repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/yaml',
-  authors: [],
-  version: '3.1.3',
-  spdxIdentifiers: ['MIT'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [
-    PackageRef('collection'),
-    PackageRef('source_span'),
-    PackageRef('string_scanner')
-  ],
-  devDependencies: [PackageRef('path'), PackageRef('test')],
-  license: '''Copyright (c) 2014, the Dart project authors.
+    name: 'yaml',
+    description: 'A parser for YAML, a human-friendly data serialization standard',
+    repository: 'https://github.com/dart-lang/tools/tree/main/pkgs/yaml',
+    authors: [],
+    version: '3.1.4',
+    spdxIdentifiers: ['MIT'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('collection'), PackageRef('source_span'), PackageRef('string_scanner')],
+    devDependencies: [PackageRef('path'), PackageRef('test')],
+    license: '''Copyright (c) 2014, the Dart project authors.
 Copyright (c) 2006, Kirill Simonov.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of
@@ -3442,27 +3108,22 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.''',
-);
+  );
 
-/// zuraffa_mutation_test 2.0.0
+/// zuraffa_mutation_test 2.0.1
 const _zuraffa_mutation_test = Package(
-  name: 'zuraffa_mutation_test',
-  description:
-      'A command line application to measure the quality of your test cases by mutating your code and checking if your tests detect the changes. Maintained fork of mutation_test with fail-fast runs, test selection, schemata, parallel workers, caching and an AST-aware engine.',
-  homepage: 'https://github.com/arrrrny/zuraffa_mutation_test',
-  repository: 'https://github.com/arrrrny/zuraffa_mutation_test',
-  authors: [],
-  version: '2.0.0',
-  spdxIdentifiers: ['BSD-3-Clause'],
-  isMarkdown: false,
-  isSdk: false,
-  dependencies: [PackageRef('args'), PackageRef('xml'), PackageRef('path')],
-  devDependencies: [
-    PackageRef('lints'),
-    PackageRef('flutter_oss_licenses'),
-    PackageRef('test')
-  ],
-  license: '''Copyright 2021, domohuhn. 
+    name: 'zuraffa_mutation_test',
+    description: 'A command line application to measure the quality of your test cases by mutating your code and checking if your tests detect the changes. Maintained fork of mutation_test with fail-fast runs, test selection, schemata, parallel workers, caching and an AST-aware engine.',
+    homepage: 'https://github.com/arrrrny/zuraffa_mutation_test',
+    repository: 'https://github.com/arrrrny/zuraffa_mutation_test',
+    authors: [],
+    version: '2.0.1',
+    spdxIdentifiers: ['BSD-3-Clause'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('args'), PackageRef('crypto'), PackageRef('xml'), PackageRef('path'), PackageRef('analyzer')],
+    devDependencies: [PackageRef('lints'), PackageRef('flutter_oss_licenses'), PackageRef('test')],
+    license: '''Copyright 2021, domohuhn.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -3474,7 +3135,7 @@ met:
       copyright notice, this list of conditions and the following
       disclaimer in the documentation and/or other materials provided
       with the distribution.
-    * Neither the name of the copyright holder nor the names of its 
+    * Neither the name of the copyright holder nor the names of its
       contributors may be used to endorse or promote products derived
       from this software without specific prior written permission.
 
@@ -3489,4 +3150,4 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
-);
+  );

@@ -17,8 +17,9 @@ dart pub add --dev zuraffa_mutation_test
 Version 2.0.0 adds fail-fast test runs, static import-graph test selection, mutation schemata, parallel
 mutant execution with isolated sandboxes, a content-addressed mutant cache with resumable sweeps, a
 Dart AST-aware mutation engine, mutant-level sharding with JSON reports, per-test coverage ordering and a
-set of process-reliability fixes. See [CHANGELOG.md](CHANGELOG.md) for the full list and
-[PUBLISH.md](PUBLISH.md) for how releases are made.
+set of process-reliability fixes. Version 2.0.1 requires an explicit local mutation scope: use
+`--changed-since <ref>` for automation or `--allow-local-full` for one deliberate maintainer run. See
+[CHANGELOG.md](CHANGELOG.md) for the full list and [PUBLISH.md](PUBLISH.md) for how releases are made.
 
 When writing test cases for software, QA engineers often rely on metrics like
 code coverage to verify that your test cases actually test your program.

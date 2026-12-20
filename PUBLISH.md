@@ -93,7 +93,7 @@ dart pub add --dev zuraffa_mutation_test
 
 ## Local execution migration
 
-The safe-local-scope change is a behavioral breaking change and requires a new major version. Existing CLI and `MutationTest` constructor forms remain source-compatible, but an unattended local full run now fails before mutation or test execution.
+The safe-local-scope change is a behavioral breaking change released in 2.0.1 by explicit operator decision. Existing CLI and `MutationTest` constructor forms remain source-compatible, but an unattended local full run now fails before mutation or test execution.
 
 - Automation: add `--changed-since <git-ref>` to each invocation.
 - Deliberate maintainer full run: add `--allow-local-full` to that invocation only.

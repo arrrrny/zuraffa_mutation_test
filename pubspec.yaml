@@ -1,6 +1,6 @@
 name: zuraffa_mutation_test
 description: A command line application to measure the quality of your test cases by mutating your code and checking if your tests detect the changes. Maintained fork of mutation_test with fail-fast runs, test selection, schemata, parallel workers, caching and an AST-aware engine.
-version: 2.0.0
+version: 2.0.1
 homepage: https://github.com/arrrrny/zuraffa_mutation_test
 repository: https://github.com/arrrrny/zuraffa_mutation_test
 issue_tracker: https://github.com/arrrrny/zuraffa_mutation_test/issues
