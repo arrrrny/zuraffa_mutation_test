@@ -26,8 +26,14 @@ class MutantDescriptor {
   /// The 1-based line number of the mutation.
   final int line;
 
-  const MutantDescriptor(this.filePath, this.ruleIndex, this.matchStart,
-      this.matchEnd, this.replacementIndex, this.line);
+  const MutantDescriptor(
+    this.filePath,
+    this.ruleIndex,
+    this.matchStart,
+    this.matchEnd,
+    this.replacementIndex,
+    this.line,
+  );
 }
 
 /// The complete, ordered list of mutants for one mutation-test run.
