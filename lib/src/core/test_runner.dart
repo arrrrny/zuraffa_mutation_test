@@ -156,6 +156,8 @@ class TestRunner {
     Map<String, String>? environment,
   }) async {
     var timeout = false;
+    var memoryExceeded = false;
+    var stalled = false;
     final stopwatch = Stopwatch();
     stopwatch.start();
     final workingDirectory = mapWorkingDirectory != null
@@ -174,30 +176,82 @@ class TestRunner {
     _pid = process.pid;
     _system = system;
     _started = true;
+    _treeKill = null;
+
+    // One kill future per run: the abort, early termination, timeout,
+    // memory and stall paths must never signal the same pid twice.
+    Future<void> killTree() {
+      return _treeKill ??= system.killProcessTree(process.pid);
+    }
+
     final stdoutCapture = _BoundedCapture();
     final stderrCapture = _BoundedCapture();
-    final monitor = monitorJson ? TestEventMonitor(retry: retry) : null;
+    final monitor = (monitorJson || cmd.testStallTimeout != null)
+        ? TestEventMonitor(retry: retry)
+        : null;
     var earlyKilled = false;
     String? killingTest;
     String? killingTestFile;
     int? killingTestDurationMs;
 
+    Timer? memoryWatch;
+    if (cmd.maxMemoryMb != null) {
+      memoryWatch = Timer.periodic(const Duration(milliseconds: 500), (_) {
+        if (memoryExceeded) {
+          return;
+        }
+        final rssKb = system.processTreeRssKb(process.pid);
+        if (rssKb == null || rssKb <= cmd.maxMemoryMb! * 1024) {
+          return;
+        }
+        memoryExceeded = true;
+        system.writeLine(
+          'Memory limit of ${cmd.maxMemoryMb} MB exceeded (${rssKb ~/ 1024} MB). '
+          'Killing process tree with pid: ${process.pid}.',
+        );
+        unawaited(killTree());
+      });
+    }
+    Timer? stallWatch;
+    if (cmd.testStallTimeout != null && monitor != null) {
+      final stallLimit = cmd.testStallTimeout!;
+      stallWatch = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (stalled) {
+          return;
+        }
+        final started = monitor.oldestRunningTestStart;
+        if (started == null ||
+            DateTime.now().difference(started) <= stallLimit) {
+          return;
+        }
+        stalled = true;
+        system.writeLine(
+          'Test stall timeout of ${stallLimit.inSeconds} s exceeded. '
+          'Killing process tree with pid: ${process.pid}.',
+        );
+        unawaited(killTree());
+      });
+    }
+
     final awaitableStdout = process.stdout
         .transform(Utf8Decoder(allowMalformed: true))
         .forEach((chunk) {
           stdoutCapture.write(chunk);
-          if (monitor != null && !earlyKilled && monitor.feedChunk(chunk)) {
-            earlyKilled = true;
-            killingTest = monitor.killingTest;
-            killingTestFile = monitor.killingTestFile;
-            killingTestDurationMs = monitor.killingTestDurationMs;
-            final testName = killingTest == null
-                ? ''
-                : ' of test "$killingTest"';
-            system.verboseWriteLine(
-              'Early termination: failure detected$testName - killing the process tree of ${process.pid}.',
-            );
-            unawaited(system.killProcessTree(process.pid));
+          if (monitor != null) {
+            final failedEvent = monitor.feedChunk(chunk);
+            if (monitorJson && !earlyKilled && failedEvent) {
+              earlyKilled = true;
+              killingTest = monitor.killingTest;
+              killingTestFile = monitor.killingTestFile;
+              killingTestDurationMs = monitor.killingTestDurationMs;
+              final testName = killingTest == null
+                  ? ''
+                  : ' of test "$killingTest"';
+              system.verboseWriteLine(
+                'Early termination: failure detected$testName - killing the process tree of ${process.pid}.',
+              );
+              unawaited(killTree());
+            }
           }
         });
     final awaitableStderr = process.stderr
@@ -212,27 +266,53 @@ class TestRunner {
           system.writeLine(
             'Command time out after: ${stopwatch.elapsed}! Killing process tree with pid: ${process.pid}.',
           );
-          await system.killProcessTree(process.pid);
+          await killTree();
           timeout = true;
           return -1;
         },
       );
     }
 
-    final exitCode = await exitFuture;
-    const drainGrace = Duration(seconds: 2);
-    await awaitableStdout.timeout(drainGrace, onTimeout: () {});
-    await awaitableStderr.timeout(drainGrace, onTimeout: () {});
-    if (monitor != null && !earlyKilled && monitor.finish()) {
-      earlyKilled = true;
-      killingTest = monitor.killingTest;
-      killingTestFile = monitor.killingTestFile;
-      killingTestDurationMs = monitor.killingTestDurationMs;
+    late int exitCode;
+    try {
+      exitCode = await exitFuture;
+      // The process is gone (or was killed): no watchdog may signal it now.
+      memoryWatch?.cancel();
+      stallWatch?.cancel();
+      const drainGrace = Duration(seconds: 2);
+      await awaitableStdout.timeout(drainGrace, onTimeout: () {});
+      await awaitableStderr.timeout(drainGrace, onTimeout: () {});
+      if (monitor != null) {
+        final failedAtEnd = monitor.finish();
+        if (monitorJson && !earlyKilled && failedAtEnd) {
+          earlyKilled = true;
+          killingTest = monitor.killingTest;
+          killingTestFile = monitor.killingTestFile;
+          killingTestDurationMs = monitor.killingTestDurationMs;
+        }
+      }
+      if (_treeKill != null) {
+        // Finish the SIGKILL escalation, then reap the child: its exit code
+        // future still completes even when it was killed through a timeout.
+        await _treeKill;
+        await process.exitCode.timeout(
+          const Duration(seconds: 5),
+          onTimeout: () => -1,
+        );
+      }
+    } finally {
+      memoryWatch?.cancel();
+      stallWatch?.cancel();
+      _started = false;
     }
-    _started = false;
 
     final matchesExpectation = exitCode == cmd.expectedReturnValue;
-    if (outputOnFailure && (earlyKilled || !matchesExpectation || timeout)) {
+    if (outputOnFailure &&
+        (earlyKilled ||
+            !matchesExpectation ||
+            timeout ||
+            memoryExceeded ||
+            stalled)) {
       system.writeLine('FAILED: $cmd');
       system.writeLine(
         'Timeout: $timeout (elapsed time: ${stopwatch.elapsed} - exit code may be wrong on timeout)',
@@ -251,6 +331,10 @@ class TestRunner {
         killingTestFile: killingTestFile,
         killingTestDurationMs: killingTestDurationMs,
       );
+    }
+    if (memoryExceeded || stalled) {
+      // A cap killed the run: the tests did not detect the mutation.
+      return TestReport(TestResult.Timeout, command: cmd);
     }
     if (timeout) {
       return TestReport(TestResult.Timeout, command: cmd);
@@ -293,7 +377,7 @@ class TestRunner {
     if (system == null) {
       return false;
     }
-    _treeKill = system.killProcessTree(_pid);
+    _treeKill ??= system.killProcessTree(_pid);
     return true;
   }
 

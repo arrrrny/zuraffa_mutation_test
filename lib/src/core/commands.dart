@@ -33,6 +33,22 @@ class Command {
   int expectedReturnValue = 0;
   Duration? timeout;
 
+  /// Per command memory cap in megabytes.
+  ///
+  /// While the command runs, the combined resident memory of its whole
+  /// process tree is sampled; exceeding the cap kills the tree. Null
+  /// disables the cap. The sample reads the process table, so the cap is
+  /// inert where `ps` is unavailable (Windows).
+  int? maxMemoryMb;
+
+  /// Per test wall clock limit.
+  ///
+  /// A single test that keeps running longer than this is killed together
+  /// with its process tree. The limit is enforced by the parent process from
+  /// the dart test json events, so a test isolate blocked in a synchronous
+  /// loop cannot defeat it. Null disables the limit.
+  Duration? testStallTimeout;
+
   /// Per command override of the test selection. When null, the global
   /// setting of the configuration is used.
   TestSelection? selectTests;
@@ -80,6 +96,8 @@ class Command {
     copy.directory = directory;
     copy.expectedReturnValue = expectedReturnValue;
     copy.timeout = timeout;
+    copy.maxMemoryMb = maxMemoryMb;
+    copy.testStallTimeout = testStallTimeout;
     copy.selectTests = selectTests;
     copy.failFast = failFast;
     copy.reporter = reporter;
@@ -158,6 +176,11 @@ class Command {
         args
           ..add('--reporter')
           ..add(reporter!);
+      } else if (testStallTimeout != null) {
+        // The stall watchdog reads the json test events, so they must stream.
+        args
+          ..add('--reporter')
+          ..add('json');
       }
     }
     return args;

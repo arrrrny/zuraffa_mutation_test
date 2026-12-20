@@ -169,5 +169,21 @@ void main() {
       expect(monitor.feedChunk('{"type":"testDone","testID":"x"}\n'), false);
       expect(monitor.failed, false);
     });
+
+    test('U34: tracks the start of the oldest running test', () {
+      var now = DateTime(2026, 1, 1);
+      final monitor = TestEventMonitor(clock: () => now);
+      expect(monitor.oldestRunningTestStart, isNull);
+      monitor.feedChunk('{"type":"testStart","test":{"id":1,"name":"a"}}\n');
+      expect(monitor.oldestRunningTestStart, DateTime(2026, 1, 1));
+      now = now.add(const Duration(seconds: 3));
+      monitor.feedChunk('{"type":"testStart","test":{"id":2,"name":"b"}}\n');
+      expect(monitor.oldestRunningTestStart, DateTime(2026, 1, 1));
+      now = now.add(const Duration(seconds: 3));
+      monitor.feedChunk('{"type":"testDone","testID":1,"result":"success"}\n');
+      expect(monitor.oldestRunningTestStart, DateTime(2026, 1, 1, 0, 0, 3));
+      monitor.feedChunk('{"type":"testDone","testID":2,"result":"success"}\n');
+      expect(monitor.oldestRunningTestStart, isNull);
+    });
   });
 }
