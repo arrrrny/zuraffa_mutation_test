@@ -1,0 +1,224 @@
+// Copyright 2026, domohuhn.
+// License: BSD-3-Clause
+// See LICENSE for the full text of the license
+
+import 'package:mutation_test/src/configuration/configuration.dart';
+import 'package:mutation_test/src/core/commands.dart';
+import 'package:mutation_test/src/core/import_graph.dart';
+import 'package:mutation_test/src/core/system_interactions.dart';
+import 'package:path/path.dart' as p;
+
+class _TestArguments {
+  final List<String> roots;
+  final Set<int> rootIndexes;
+  _TestArguments(this.roots, this.rootIndexes);
+}
+
+/// Applies the static Dart import graph to the configured test commands.
+///
+/// For a mutated file it computes the test files that can possibly observe
+/// the mutation, applies the configured [UntestedPolicy] when none exist, and
+/// rewrites the command arguments while keeping every runner flag.
+class TestSelectionEngine {
+  TestSelectionEngine(this.system, this.configuration);
+
+  final SystemInteractions system;
+  final Configuration configuration;
+
+  ImportGraph? _graph;
+  final Map<Command, _TestArguments> _arguments = {};
+
+  /// The selection that applies to [command]: its own attribute wins over
+  /// the global configuration.
+  TestSelection effectiveSelection(Command command) =>
+      command.selectTests ?? configuration.selectTests;
+
+  /// The sorted test files that can observe a mutation in [targetFile].
+  List<String> impactedTests(Command command, String targetFile) {
+    return _graphFor()
+        .impactedTests(targetFile, alwaysRun: configuration.alwaysRunTests);
+  }
+
+  /// The command to run for a mutation in [targetFile].
+  ///
+  /// Returns null if the mutation cannot be observed by any test and the
+  /// untested policy is [UntestedPolicy.skip] - the caller must then report
+  /// the mutation as not covered instead of as killed.
+  Command? commandFor(Command command, String targetFile) {
+    if (effectiveSelection(command) != TestSelection.imports) {
+      return command;
+    }
+    if (!_isTestCommand(command)) {
+      return command;
+    }
+    final roots = _testArguments(command).roots;
+    final tests = impactedTests(command, targetFile)
+        .where((file) =>
+            roots.any((root) => file == root || p.isWithin(root, file)) ||
+            configuration.alwaysRunTests
+                .any((matcher) => matcher.matches(file)))
+        .toList();
+    if (tests.isEmpty) {
+      if (configuration.untestedPolicy == UntestedPolicy.skip) {
+        system.writeLine(
+            'select-tests: no test imports "$targetFile" - skipping the mutation (untested-policy=skip)');
+        return null;
+      }
+      system.writeLine(
+          'select-tests: no test imports "$targetFile" - running the full test suite (untested-policy=full-suite)');
+      if (command.hasTestsPlaceholder) {
+        if (roots.isNotEmpty) {
+          return _rewrite(command, roots);
+        }
+        return command.copyWithArguments(command.arguments
+            .where((argument) => !argument.contains(Command.testsPlaceholder))
+            .toList());
+      }
+      return command;
+    }
+    return _rewrite(command, tests);
+  }
+
+  ImportGraph _graphFor() {
+    final existing = _graph;
+    if (existing != null) {
+      return existing;
+    }
+    final graph = ImportGraph(system, packageName: _packageName());
+    for (final command in configuration.commands) {
+      if (effectiveSelection(command) != TestSelection.imports) {
+        continue;
+      }
+      if (!_isTestCommand(command)) {
+        continue;
+      }
+      for (final root in _testArguments(command).roots) {
+        graph.addTestRoot(root);
+      }
+    }
+    // Always-run patterns may point outside every command root, so their
+    // fixed directory prefix is registered as a root too - otherwise those
+    // tests are never discovered and the pattern silently does nothing.
+    for (final matcher in configuration.alwaysRunTests) {
+      final directory = matcher.directoryBeforeFirstWildcard;
+      if (directory != '.' && system.directoryExists(directory)) {
+        graph.addTestRoot(directory);
+      }
+    }
+    graph.build();
+    return _graph = graph;
+  }
+
+  String _packageName() {
+    const pubspec = 'pubspec.yaml';
+    if (!system.fileExists(pubspec)) {
+      return '';
+    }
+    final match = RegExp(r'^name:\s*([A-Za-z0-9_]+)', multiLine: true)
+        .firstMatch(system.readFile(pubspec));
+    return match?.group(1) ?? '';
+  }
+
+  _TestArguments _testArguments(Command command) {
+    final cached = _arguments[command];
+    if (cached != null) {
+      return cached;
+    }
+    final roots = <String>[];
+    final rootIndexes = <int>{};
+    final workingDirectory = command.directory ?? '.';
+    final needsSubcommand = _isDartOrFlutter(command.command);
+    var skippedSubcommand = false;
+    for (var i = 0; i < command.arguments.length; i += 1) {
+      final argument = command.arguments[i];
+      if (argument.startsWith('-') ||
+          argument.contains(Command.testsPlaceholder)) {
+        continue;
+      }
+      if (needsSubcommand && !skippedSubcommand) {
+        // "dart test ..." - the first positional argument is the subcommand.
+        skippedSubcommand = true;
+        continue;
+      }
+      final path = _normalize(p.join(workingDirectory, argument));
+      if (_isTestRoot(path)) {
+        roots.add(path);
+        rootIndexes.add(i);
+      }
+    }
+    if (roots.isEmpty) {
+      final fallback = _normalize(p.join(workingDirectory, 'test'));
+      if (_isTestRoot(fallback)) {
+        roots.add(fallback);
+      }
+    }
+    final result = _TestArguments(roots, rootIndexes);
+    _arguments[command] = result;
+    return result;
+  }
+
+  bool _isDartOrFlutter(String program) {
+    final name = p.basename(program);
+    return name == 'dart' || name == 'flutter';
+  }
+
+  /// Whether [command] runs tests at all.
+  ///
+  /// Compile or build commands (`make -j8`) must never be rewritten with test
+  /// files: their failure would be reported as a killed mutant.
+  bool _isTestCommand(Command command) =>
+      command.runsDartOrFlutterTests ||
+      command.hasTestsPlaceholder ||
+      _testArguments(command).rootIndexes.isNotEmpty;
+
+  bool _isTestRoot(String path) {
+    if (system.fileExists(path)) {
+      return path.endsWith('_test.dart');
+    }
+    if (!system.directoryExists(path)) {
+      return false;
+    }
+    return system.listDirectoryContents(path, true, [RegExp(r'\.dart$')]).any(
+        (file) => file.endsWith('_test.dart'));
+  }
+
+  Command _rewrite(Command command, List<String> tests) {
+    final workingDirectory = command.directory ?? '.';
+    final relative = tests
+        .map((test) => _normalize(p.relative(test, from: workingDirectory)))
+        .toList()
+      ..sort();
+    final rootIndexes = _testArguments(command).rootIndexes;
+    final arguments = <String>[];
+    var usedPlaceholder = false;
+    for (var i = 0; i < command.arguments.length; i += 1) {
+      final argument = command.arguments[i];
+      if (argument.contains(Command.testsPlaceholder)) {
+        usedPlaceholder = true;
+        if (argument == Command.testsPlaceholder) {
+          arguments.addAll(relative);
+        } else {
+          arguments.add(argument.replaceAll(
+              Command.testsPlaceholder, relative.join(' ')));
+        }
+        continue;
+      }
+      if (rootIndexes.contains(i)) {
+        continue;
+      }
+      arguments.add(argument);
+    }
+    if (!usedPlaceholder) {
+      arguments.addAll(relative);
+    }
+    return command.copyWithArguments(arguments);
+  }
+
+  String _normalize(String path) {
+    var normalized = p.normalize(path);
+    while (normalized.startsWith('.${p.separator}')) {
+      normalized = normalized.substring(2);
+    }
+    return normalized;
+  }
+}

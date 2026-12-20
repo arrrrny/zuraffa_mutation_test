@@ -31,6 +31,15 @@ class Configuration {
   /// The commands to execute to detect mutations
   List<Command> commands;
 
+  /// The default test selection for commands without their own attribute.
+  TestSelection selectTests = TestSelection.none;
+
+  /// What to do when no test statically depends on a mutated file.
+  UntestedPolicy untestedPolicy = UntestedPolicy.fullSuite;
+
+  /// Test files that are always run, regardless of the import graph.
+  List<PathMatcher> alwaysRunTests = [];
+
   /// Enables test level early termination for all commands that do not
   /// override it. Set from the command line.
   bool failFastTests = false;
@@ -355,6 +364,10 @@ class Configuration {
     if (timeout != null) {
       cmd.timeout = Duration(seconds: int.parse(timeout));
     }
+    final selectTests = element.getAttribute('select-tests');
+    if (selectTests != null) {
+      cmd.selectTests = _parseTestSelection(selectTests);
+    }
     final failFast = element.getAttribute('fail-fast');
     if (failFast != null) {
       if (failFast == 'true') {
@@ -386,6 +399,18 @@ class Configuration {
     }
     cmd.directory = element.getAttribute('working-directory');
     commands.add(cmd);
+  }
+
+  TestSelection _parseTestSelection(String value) {
+    switch (value) {
+      case 'none':
+        return TestSelection.none;
+      case 'imports':
+        return TestSelection.imports;
+      default:
+        throw MutationError(
+            'Unsupported select-tests value "$value" - expected one of [none, imports]');
+    }
   }
 
   /// Adds a literal text replacement rule from [element]

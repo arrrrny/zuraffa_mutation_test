@@ -39,26 +39,35 @@ void main() {
               'lib\\src\\configuration\\configuration.dart', 87),
           true);
 
+      // single line: instrumented covered -> covered by tests (mutation runs)
+      expect(
+          coverage.isCoveredByTests(
+              'lib\\src\\configuration\\configuration.dart', 84, 84),
+          true);
+      // single line: instrumented uncovered -> NOT covered by tests (mutation skipped)
+      expect(
+          coverage.isCoveredByTests(
+              'lib\\src\\configuration\\configuration.dart', 85, 85),
+          false);
+      // degenerate range starts at an uncovered line -> NOT covered (skip)
       expect(
           coverage.isCoveredByTests(
               'lib\\src\\configuration\\configuration.dart', 85, 86),
           false);
+      // half-covered multi-line range (85 uncovered, 87 covered) -> mutation runs
       expect(
           coverage.isCoveredByTests(
               'lib\\src\\configuration\\configuration.dart', 85, 87),
           true);
 
+      // range over uninstrumented gap lines only -> runs (fail closed)
       expect(
           coverage.isCoveredByTests(
-              'lib\\src\\configuration\\configuration.dart', 85, 86),
-          false);
+              'lib\\src\\configuration\\configuration.dart', 88, 94),
+          true);
 
-      // path not found - should return true
+      // path not found - should return true (fail closed)
       expect(coverage.isCoveredByTests('configuration.dart', 85, 86), true);
-      expect(
-          coverage.isCoveredByTests(
-              'lib\\src\\configuration\\configuration.dart', 85, 87),
-          true);
     });
 
     test('no record started', () {
@@ -87,6 +96,28 @@ void main() {
           () => ProjectLineCoverage.fromLCOV(
               'SF:/moo.dart\nDA:a,b\nend_of_record'),
           throwsException);
+    });
+  });
+
+  group('FileCoverage.isUncovered', () {
+    FileCoverage fileCoverage(Map<int, int> hits) {
+      final rv = FileCoverage('lib/src/example.dart');
+      rv.coverage.addAll(hits);
+      return rv;
+    }
+
+    test('only a range whose instrumented lines are all 0-hit is uncovered',
+        () {
+      // every instrumented line uncovered -> uncovered
+      expect(fileCoverage({10: 0, 11: 0}).isUncovered(10, 11), true);
+      // one covered line in the range -> covered
+      expect(fileCoverage({10: 0, 11: 3}).isUncovered(10, 11), false);
+      // every instrumented line covered -> covered
+      expect(fileCoverage({10: 3, 11: 3}).isUncovered(10, 11), false);
+      // no instrumented line -> fail closed, covered
+      expect(fileCoverage({}).isUncovered(10, 11), false);
+      // single line range
+      expect(fileCoverage({10: 0}).isUncovered(10, 10), true);
     });
   });
 
