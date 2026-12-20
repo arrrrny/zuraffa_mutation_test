@@ -117,6 +117,39 @@ void main() {
       final gone = await _waitFor(() => !_isAlive(process.pid));
       expect(gone, isTrue);
     }, skip: _posixOnly, timeout: const Timeout(Duration(seconds: 60)));
+
+    test('U23: a cooperative tree does not pay the full grace period',
+        () async {
+      final process = await Process.start('sh', ['-c', 'sleep 600 & wait']);
+      addTearDown(() {
+        if (_isAlive(process.pid)) {
+          Process.killPid(process.pid, ProcessSignal.sigkill);
+        }
+      });
+      final system = SystemInteractions(false, true);
+      final watch = Stopwatch()..start();
+      await system.killProcessTree(process.pid,
+          grace: const Duration(seconds: 30));
+      watch.stop();
+      expect(watch.elapsed, lessThan(const Duration(seconds: 10)),
+          reason: 'the wait must end once the tree is gone, not after grace');
+    }, skip: _posixOnly, timeout: const Timeout(Duration(seconds: 60)));
+  });
+
+  group('parseProcessIdentities', () {
+    test('U22: maps pids to start times and skips malformed lines', () {
+      final identities = parseProcessIdentities([
+        '  123 Sun Dec 20 03:44:13 2026',
+        '456   Fri Jan  2 00:00:01 2026',
+        'not a process line',
+        '',
+        '789',
+      ]);
+      expect(identities, {
+        123: 'Sun Dec 20 03:44:13 2026',
+        456: 'Fri Jan  2 00:00:01 2026',
+      });
+    });
   });
 
   group('listDirectoryContents deduplication', () {

@@ -105,9 +105,11 @@ class SystemInteractions {
   ///
   /// On POSIX the descendant tree is captured before any signal is sent,
   /// because descendants are reparented once their parent dies. Every
-  /// process in the tree receives SIGTERM; any process still alive after
-  /// [grace] receives SIGKILL. On Windows the tree is killed with
-  /// `taskkill /T /F`.
+  /// process in the tree receives SIGTERM and the wait is cut short as soon
+  /// as the tree is gone; processes still alive after [grace] receive
+  /// SIGKILL. Each target is identified by its start time, so a pid the os
+  /// recycled for an unrelated process is never killed. On Windows the tree
+  /// is killed with `taskkill /T /F`.
   Future<void> killProcessTree(int pid,
       {Duration grace = const Duration(seconds: 3)}) async {
     if (Platform.isWindows) {
@@ -119,18 +121,68 @@ class SystemInteractions {
       return;
     }
     final targets = <int>[..._descendantsOf(pid), pid];
+    // The start time identifies a process beyond its pid: once a target
+    // exits its pid may be reused by an unrelated process, and only the
+    // start time tells the two apart.
+    final identities = _processIdentities();
     for (final target in targets) {
       _sendSignal(target, ProcessSignal.sigterm);
     }
-    await Future<void>.delayed(grace);
-    final alive = _runningPids();
-    for (final target in targets) {
-      if (alive.contains(target)) {
-        _sendSignal(target, ProcessSignal.sigkill);
-      }
+    final deadline = DateTime.now().add(grace);
+    var survivors = _survivors(targets, identities);
+    while (survivors.isNotEmpty && DateTime.now().isBefore(deadline)) {
+      final remaining = deadline.difference(DateTime.now());
+      await Future<void>.delayed(
+          remaining < _killPollInterval ? remaining : _killPollInterval);
+      survivors = _survivors(targets, identities);
+    }
+    for (final survivor in survivors) {
+      _sendSignal(survivor, ProcessSignal.sigkill);
     }
   }
 }
+
+/// How often [SystemInteractions.killProcessTree] re-checks the tree while
+/// waiting for SIGTERM to take effect.
+const _killPollInterval = Duration(milliseconds: 100);
+
+/// The pids of [targets] that are still the same process as when [captured]
+/// was read: a pid with a different start time was recycled and is skipped.
+List<int> _survivors(List<int> targets, Map<int, String> captured) {
+  final alive = _processIdentities();
+  return targets.where((target) {
+    final identity = captured[target];
+    if (identity == null) {
+      // No identity could be captured for this pid; fall back to liveness.
+      return alive.containsKey(target);
+    }
+    return alive[target] == identity;
+  }).toList();
+}
+
+/// Parses `ps -o pid=,lstart=` output into a map from pid to start time.
+///
+/// The start time is a process's identity: a recycled pid belongs to a
+/// different process and therefore carries a different start time.
+Map<int, String> parseProcessIdentities(List<String> lines) {
+  final identities = <int, String>{};
+  for (final line in lines) {
+    final match = _pidAndStartTime.firstMatch(line.trim());
+    if (match == null) {
+      continue;
+    }
+    final pid = int.tryParse(match.group(1)!);
+    if (pid != null) {
+      identities[pid] = match.group(2)!.trim();
+    }
+  }
+  return identities;
+}
+
+final _pidAndStartTime = RegExp(r'^(\d+)\s+(.*)$');
+
+Map<int, String> _processIdentities() =>
+    parseProcessIdentities(_runPs(['-ax', '-o', 'pid=,lstart=']));
 
 /// Sends [signal] to [pid], ignoring an already terminated process.
 void _sendSignal(int pid, ProcessSignal signal) {
@@ -170,14 +222,6 @@ List<int> _descendantsOf(int pid) {
     }
   }
   return descendants;
-}
-
-/// Returns the pids of all currently running processes.
-Set<int> _runningPids() {
-  return _runPs(['-ax', '-o', 'pid='])
-      .map((line) => int.tryParse(line.trim()))
-      .whereType<int>()
-      .toSet();
 }
 
 /// Runs `ps` with [arguments] and returns its output lines, empty when the

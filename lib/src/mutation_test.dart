@@ -218,14 +218,34 @@ class MutationTest {
           data.configuration, data.results.system, current.path,
           dry: dry);
       var failed = 0;
+      Object? failure;
+      StackTrace? failureStack;
       try {
         failed = await _doMutationTests(data,
             schemata: schemata, skip: shardOffset, limit: shardCount);
-      } finally {
+      } catch (error, stackTrace) {
+        failure = error;
+        failureStack = stackTrace;
+      }
+      if (failure != null || !_continue) {
+        // Let an in-flight test process tree die before the source is
+        // restored: a still running test must not observe the restored file.
+        await _testRunner?.whenKilled();
+      }
+      if (!dry) {
         // restore original, no matter what happened
-        if (!dry) {
+        try {
           system.writeFile(current.path, source);
+        } catch (restoreError, restoreStack) {
+          if (failure == null) {
+            Error.throwWithStackTrace(restoreError, restoreStack);
+          }
+          // An in-flight failure wins; report the restore error beside it.
+          system.writeLine('Failed to restore ${current.path}: $restoreError');
         }
+      }
+      if (failure != null) {
+        Error.throwWithStackTrace(failure, failureStack!);
       }
       data.bar.endFile(failed);
       if (dry) {

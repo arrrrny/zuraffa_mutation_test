@@ -2,6 +2,8 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
+import 'dart:io';
+
 import 'package:mutation_test/mutation_test.dart';
 import 'package:mutation_test/src/configuration/configuration.dart';
 import 'package:mutation_test/src/core/core.dart';
@@ -66,6 +68,61 @@ class _AwaitTrackingRunner extends MockTestRunner {
   }
 }
 
+/// Fails the write that restores the original source, as a full disk would.
+class _RestoreFailingSystem extends MockSystemInteractions {
+  @override
+  void writeFile(String path, String text) {
+    if (text == _source) {
+      throw FileSystemException('disk full', path);
+    }
+    super.writeFile(path, text);
+  }
+}
+
+/// Completes [whenKilled] asynchronously and records whether the source was
+/// restored before it finished.
+class _AsyncKillRunner extends MockTestRunner {
+  bool killCompleted = false;
+  bool restoredBeforeKill = false;
+  MutationTest? mutationTest;
+
+  @override
+  Future<void> whenKilled() async {
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    killCompleted = true;
+  }
+
+  @override
+  Future<TestReport> run(Configuration config, SystemInteractions system,
+      {bool outputOnFailure = false,
+      Map<String, String>? environment,
+      bool Function(Command)? include,
+      bool allowEarlyKill = true,
+      String? targetFile}) async {
+    runCallCount++;
+    if (runCallCount == 1) {
+      return TestReport(TestResult.Undetected);
+    }
+    mutationTest?.abortMutationTest();
+    return TestReport(TestResult.Undetected);
+  }
+}
+
+/// Records whether the source restore happened before the kill finished.
+class _RestoreOrderSystem extends MockSystemInteractions {
+  _RestoreOrderSystem(this.runner);
+
+  final _AsyncKillRunner runner;
+
+  @override
+  void writeFile(String path, String text) {
+    if (text == _source && !runner.killCompleted) {
+      runner.restoredBeforeKill = true;
+    }
+    super.writeFile(path, text);
+  }
+}
+
 MockPlatformFactory _platform(
     MockTestRunner runner, MockSystemInteractions mock) {
   final platform = MockPlatformFactory();
@@ -99,6 +156,21 @@ void main() {
       expect(mock.argTexts.last, _source,
           reason: 'the original file content must be restored');
     });
+
+    test('U24: a restore failure does not mask the original exception',
+        () async {
+      final mock = _RestoreFailingSystem();
+      mock.useRealFileSystem = false;
+      mock.rvFileContents['a.dart'] = _source;
+      mock.rvFileContents['config.xml'] = _config;
+      final platform = _platform(_ThrowingRunner(), mock);
+      final mutations = _mutationTest(platform);
+
+      await expectLater(
+          mutations.runMutationTest(),
+          throwsA(isA<MutationError>().having((e) => e.toString(), 'message',
+              contains('simulated process spawn failure'))));
+    });
   });
 
   group('abort handling', () {
@@ -121,6 +193,22 @@ void main() {
           reason: 'the sweep must wait for the kill to complete');
       expect(mock.argTexts.last, _source,
           reason: 'the original file content must be restored on abort');
+    });
+
+    test('U25: abort restores the source only after the in-flight kill ends',
+        () async {
+      final runner = _AsyncKillRunner();
+      final mock = _RestoreOrderSystem(runner);
+      mock.useRealFileSystem = false;
+      mock.rvFileContents['a.dart'] = _source;
+      mock.rvFileContents['config.xml'] = _config;
+      final platform = _platform(runner, mock);
+      final mutations = _mutationTest(platform);
+      runner.mutationTest = mutations;
+
+      await mutations.runMutationTest();
+      expect(runner.restoredBeforeKill, isFalse,
+          reason: 'a still-running test must not observe the restored file');
     });
   });
 }

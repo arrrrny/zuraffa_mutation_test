@@ -42,6 +42,19 @@ void main() {
           _parse('<command expected="1" expected-return="1">make</command>');
       expect(configuration.commands[0].expectedReturnValue, 1);
     });
+
+    test('U18: expected="01" and expected-return="1" agree numerically', () {
+      final configuration = _parse(
+          '<command expected="01" expected-return="1">make</command>');
+      expect(configuration.commands[0].expectedReturnValue, 1);
+    });
+
+    test('U19: non-numeric return values throw MutationError', () {
+      expect(() => _parse('<command expected-return="abc">make</command>'),
+          throwsA(isA<MutationError>()));
+      expect(() => _parse('<command expected="abc">make</command>'),
+          throwsA(isA<MutationError>()));
+    });
   });
 
   group('command tokenization', () {
@@ -78,6 +91,32 @@ void main() {
       expect(cmd.command, 'dart');
       expect(cmd.arguments, ['test', '--concurrency=2']);
       expect(cmd.arguments.any((a) => a.isEmpty), isFalse);
+    });
+
+    test('U16: backslash in double quotes is literal before a normal char',
+        () {
+      final configuration =
+          _parse(r'<command>dart test --name "matches \d+"</command>');
+      final cmd = configuration.commands[0];
+      expect(cmd.arguments, ['test', '--name', r'matches \d+']);
+    });
+
+    test('U17: backslash in double quotes still escapes shell-special chars',
+        () {
+      final configuration =
+          _parse(r'<command>dart run "say \"hi\" a\\b"</command>');
+      final cmd = configuration.commands[0];
+      expect(cmd.arguments, ['run', 'say "hi" a\\b']);
+    });
+
+    test('U20: unterminated double quote throws MutationError', () {
+      expect(() => _parse('<command>dart test --name "foo</command>'),
+          throwsA(isA<MutationError>()));
+    });
+
+    test('U21: unterminated single quote throws MutationError', () {
+      expect(() => _parse("<command>dart test --name 'foo</command>"),
+          throwsA(isA<MutationError>()));
     });
   });
 }

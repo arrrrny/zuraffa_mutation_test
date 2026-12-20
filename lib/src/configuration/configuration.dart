@@ -348,17 +348,17 @@ class Configuration {
     if (group != null) {
       cmd.group = group;
     }
-    final expected = element.getAttribute('expected');
-    final expectedReturn = element.getAttribute('expected-return');
-    if (expected != null &&
-        expectedReturn != null &&
-        expected != expectedReturn) {
+    final expected =
+        _parseReturnValue(element.getAttribute('expected'), 'expected');
+    final expectedReturn = _parseReturnValue(
+        element.getAttribute('expected-return'), 'expected-return');
+    if (expected != null && expectedReturn != null && expected != expectedReturn) {
       throw MutationError(
           'Conflicting return values in <command>: expected="$expected" and expected-return="$expectedReturn"!');
     }
     final parsedExpected = expectedReturn ?? expected;
     if (parsedExpected != null) {
-      cmd.expectedReturnValue = int.parse(parsedExpected);
+      cmd.expectedReturnValue = parsedExpected;
     }
     final timeout = element.getAttribute('timeout');
     if (timeout != null) {
@@ -399,6 +399,19 @@ class Configuration {
     }
     cmd.directory = element.getAttribute('working-directory');
     commands.add(cmd);
+  }
+
+  /// Parses the integer value of the return-code [attribute] and rejects
+  /// non-numeric text with a [MutationError] instead of a [FormatException].
+  int? _parseReturnValue(String? value, String attribute) {
+    if (value == null) {
+      return null;
+    }
+    final parsed = int.tryParse(value);
+    if (parsed == null) {
+      throw MutationError('Invalid $attribute="$value" in <command>!');
+    }
+    return parsed;
   }
 
   TestSelection _parseTestSelection(String value) {
@@ -477,7 +490,9 @@ List<String> _splitCommandLine(String input) {
     if (inDoubleQuotes) {
       if (char == '"') {
         inDoubleQuotes = false;
-      } else if (char == '\\' && i + 1 < input.length) {
+      } else if (char == '\\' &&
+          i + 1 < input.length &&
+          _doubleQuoteEscapes.contains(input[i + 1])) {
         i++;
         current.write(input[i]);
       } else {
@@ -506,8 +521,16 @@ List<String> _splitCommandLine(String input) {
       hasToken = true;
     }
   }
+  if (inSingleQuotes || inDoubleQuotes) {
+    throw MutationError('Unterminated quote in <command>');
+  }
   if (hasToken) {
     tokens.add(current.toString());
   }
   return tokens;
 }
+
+/// The characters a backslash escapes inside double quotes, mirroring a
+/// POSIX shell: before anything else the backslash stays literal, so a
+/// quoted regex such as `"matches \d+"` keeps its backslash.
+const _doubleQuoteEscapes = {'"', '\\', r'$', '`', '\n'};
