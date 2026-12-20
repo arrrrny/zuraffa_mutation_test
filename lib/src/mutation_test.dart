@@ -384,11 +384,7 @@ class MutationTest {
           if (result) {
             failed += 1;
           }
-          if (data.results.bailTriggered) {
-            _bailTriggered = true;
-            _continue = false;
-            data.results.system.writeLine(
-                'Bail limit reached: ${data.results.maxSurvivors} surviving mutant(s). Stopping the mutation test run.');
+          if (_checkBail(data)) {
             return failed;
           }
         }
@@ -452,6 +448,9 @@ class MutationTest {
         if (await _runTest(data, m)) {
           failed += 1;
         }
+        if (_checkBail(data)) {
+          return failed;
+        }
       }
       return failed;
     }
@@ -491,6 +490,9 @@ class MutationTest {
       } else {
         failed += result;
       }
+      if (_checkBail(data)) {
+        return failed;
+      }
     }
     for (final m in classic) {
       if (!_continue) {
@@ -499,8 +501,26 @@ class MutationTest {
       if (await _runTest(data, m)) {
         failed += 1;
       }
+      if (_checkBail(data)) {
+        return failed;
+      }
     }
     return failed;
+  }
+
+  /// Mirrors the classic bail handling for the schemata path.
+  ///
+  /// Returns true - and stops starting new tests - once the survivor limit
+  /// has been reached.
+  bool _checkBail(MutationData data) {
+    if (!data.results.bailTriggered) {
+      return false;
+    }
+    _bailTriggered = true;
+    _continue = false;
+    data.results.system.writeLine(
+        'Bail limit reached: ${data.results.maxSurvivors} surviving mutant(s). Stopping the mutation test run.');
+    return true;
   }
 
   /// Instruments, compiles and runs one schema [batch].
@@ -535,7 +555,7 @@ class MutationTest {
       }
       var failed = 0;
       for (final guard in batch) {
-        if (!_continue) {
+        if (!_continue || data.results.bailTriggered) {
           break;
         }
         final timer = Stopwatch()..start();
@@ -551,6 +571,12 @@ class MutationTest {
         data.bar.render();
         if (report.result == TestResult.Undetected) {
           failed += 1;
+          if (data.results.maxSurvivors != null) {
+            data.results.survivorCount += 1;
+            if (data.results.survivorCount >= data.results.maxSurvivors!) {
+              data.results.bailTriggered = true;
+            }
+          }
         }
       }
       return failed;

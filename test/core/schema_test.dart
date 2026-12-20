@@ -73,6 +73,30 @@ void main() {
       expect(lineCount(rendered), lineCount(source));
     });
 
+    test('multi-line chunks are not wrapped and keep the line count', () {
+      const source = 'void main() {\n  foo(a +\n      b, c);\n}\n';
+      final plan =
+          SchemaEngine.plan(source, [mutantAt('m0', source, '+', '-')]);
+      // The statement guard cannot wrap an unbalanced line either, so the
+      // mutant falls back to the classic path instead of duplicating the
+      // chunk's newlines in a ternary.
+      expect(plan.batches, isEmpty);
+      expect(plan.fallbacks.length, 1);
+    });
+
+    test('declaration chunks are not wrapped as expressions', () {
+      const source = 'void main() {\n  for (var i = 0; i < n; i++) {}\n}\n';
+      final plan =
+          SchemaEngine.plan(source, [mutantAt('m0', source, '0', '1')]);
+      expect(plan.fallbacks, isEmpty);
+      final rendered = SchemaEngine.render(source, plan.batches.first);
+      expect(
+          rendered,
+          contains("if (_mtOn('m0')) { for (var i = 1; i < n; i++) {} } "
+              'else { for (var i = 0; i < n; i++) {} }'));
+      expect(lineCount(rendered), lineCount(source));
+    });
+
     test('return expression is guarded', () {
       const source = 'int f() {\n  return a * b;\n}\n';
       final plan =

@@ -161,12 +161,17 @@ class SchemaEngine {
       ]);
     }
     final helpers = SchemaEngine.helpers(source);
+    // The mask and the bracket pairs are pure functions of the source; build
+    // them once instead of once per mutant.
+    final mask = codeMask(source);
+    final pairs = _bracketPairs(source, mask);
     final guards = <SchemaGuard>[];
     final fallbacks = <SchemaFallback>[];
     for (final mutant in mutants) {
-      final guard = guardFor(source, mutant, helpers);
+      final guard = _guardFor(source, mutant, helpers, mask, pairs);
       if (guard == null) {
-        fallbacks.add(SchemaFallback(mutant, fallbackReason(source, mutant)));
+        fallbacks
+            .add(SchemaFallback(mutant, _fallbackReason(source, mutant, mask)));
       } else {
         guards.add(guard);
       }
@@ -204,8 +209,11 @@ class SchemaEngine {
 
   /// Builds the guard of [mutant] or returns null when it is not expressible
   /// as a type safe switch.
-  static SchemaGuard? guardFor(
-      String source, SchemaMutant mutant, SchemaHelpers helpers) {
+  ///
+  /// [mask] and [pairs] are [codeMask] and the bracket pairs of [source];
+  /// [plan] builds them once and passes them to every mutant.
+  static SchemaGuard? _guardFor(String source, SchemaMutant mutant,
+      SchemaHelpers helpers, List<bool> mask, List<_Pair> pairs) {
     if (mutant.start < 0 ||
         mutant.end > source.length ||
         mutant.start >= mutant.end) {
@@ -214,18 +222,17 @@ class SchemaEngine {
     if (mutant.original.contains('\n') || mutant.replacement.contains('\n')) {
       return null;
     }
-    final mask = codeMask(source);
     if (!_isCode(mask, mutant.start, mutant.end)) {
       return null;
     }
-    final pairs = _bracketPairs(source, mask);
     final pair = _enclosingPair(pairs, mutant.start, mutant.end);
     if (pair != null) {
       final opener = source[pair.open];
       if (opener == '(' || opener == '[') {
         final chunk = _chunkContaining(
             source, mask, pair.open + 1, pair.close, mutant.start, mutant.end);
-        if (chunk != null) {
+        if (chunk != null &&
+            _isExpressionChunk(source.substring(chunk[0], chunk[1]))) {
           return _expressionGuard(source, mutant, chunk[0], chunk[1], helpers);
         }
       }
@@ -234,11 +241,11 @@ class SchemaEngine {
   }
 
   /// Explains why [mutant] could not be planned as a guard.
-  static String fallbackReason(String source, SchemaMutant mutant) {
+  static String _fallbackReason(
+      String source, SchemaMutant mutant, List<bool> mask) {
     if (mutant.original.contains('\n') || mutant.replacement.contains('\n')) {
       return 'the mutation spans multiple lines';
     }
-    final mask = codeMask(source);
     if (!_isCode(mask, mutant.start, mutant.end)) {
       return 'the mutation is inside a string or a comment';
     }
@@ -554,6 +561,20 @@ List<int>? _chunkContaining(
 }
 
 bool _isSpace(String c) => c == ' ' || c == '\t' || c == '\r';
+
+/// Whether [chunk] can be wrapped into a ternary guard as an expression.
+///
+/// A multi line chunk cannot: the guard repeats the chunk in both branches, so
+/// every newline would be emitted twice and every later line number would
+/// move. A declaration such as the `var i = 0` of a `for` initializer cannot
+/// either: it is not an expression, so the instrumented file would not
+/// compile. Both cases fall through to the statement guard instead.
+bool _isExpressionChunk(String chunk) {
+  if (chunk.contains('\n')) {
+    return false;
+  }
+  return !_rejectedStatement(chunk);
+}
 
 SchemaGuard _expressionGuard(String source, SchemaMutant mutant, int start,
     int end, SchemaHelpers helpers) {
