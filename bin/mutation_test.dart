@@ -33,6 +33,10 @@ void main(List<String> arguments) async {
   final failFastTests = 'fail-fast-tests';
   final bail = 'bail';
   final maxSurvivors = 'max-survivors';
+  final cache = 'cache';
+  final noCache = 'no-cache';
+  final cacheReadOnly = 'cache-read-only';
+  final resume = 'resume';
 
   final shardFlag = 'shard';
   final deterministic = 'deterministic';
@@ -124,6 +128,21 @@ void main(List<String> arguments) async {
     ..addOption(maxSurvivors,
         help: 'Stop the mutation test run after N surviving mutants',
         valueHelp: 'N')
+    ..addOption(cache,
+        help:
+            'Enables the content-addressed mutant result cache in the given directory',
+        valueHelp: 'directory')
+    ..addFlag(noCache,
+        help: 'Disables the mutant result cache',
+        negatable: false,
+        defaultsTo: false)
+    ..addFlag(cacheReadOnly,
+        help: 'Reads the mutant result cache but never writes new entries',
+        negatable: false,
+        defaultsTo: false)
+    ..addOption(resume,
+        help: 'Resumes an interrupted run from the given checkpoint journal',
+        valueHelp: 'file')
     ..addOption(format,
         abbr: 'f',
         help: 'Sets the report file format',
@@ -273,7 +292,11 @@ void main(List<String> arguments) async {
         shard: shardSelection,
         deterministic: argResults[deterministic] as bool,
         failFastTests: argResults[failFastTests] as bool,
-        maxSurvivors: survivorLimit);
+        maxSurvivors: survivorLimit,
+        cacheDirectory:
+            (argResults[noCache] as bool) ? null : argResults[cache] as String?,
+        cacheReadOnly: argResults[cacheReadOnly] as bool,
+        resumeFile: argResults[resume] as String?);
 
     registerAbortHandlers(mutations);
 
