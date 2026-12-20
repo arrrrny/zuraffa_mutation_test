@@ -1,4 +1,5 @@
 ## Unreleased
+ - The mutant cache (`--cache`) scopes its environment digest per file through the import graph when every test command runs with `--select-tests=imports`: editing an unrelated library or test no longer invalidates cached verdicts; any doubt falls back to the full-tree digest
  - Added `-j`/`--concurrency` to run mutations in parallel, each on its own worker in an isolated workspace
  - Added `--sandbox` to run every mutation in an isolated copy of the project instead of the working tree
 
