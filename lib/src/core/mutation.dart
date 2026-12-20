@@ -3,6 +3,7 @@
 // See LICENSE for the full text of the license
 
 import 'package:mutation_test/src/core/errors.dart';
+import 'package:mutation_test/src/core/file_mutation_index.dart';
 import 'package:mutation_test/src/core/mutated_line.dart';
 import 'package:mutation_test/src/core/mutation_iterator.dart';
 import 'package:mutation_test/src/core/replacements.dart';
@@ -32,10 +33,15 @@ class Mutation {
 
   /// Iterates through [text] and replaces all matches of the pattern with every replacement.
   /// Only one match is mutated at a time and replaced with a single replacement.
+  ///
+  /// When [index] - a [FileMutationIndex] built once for the same [text],
+  /// [whitelist] and [exclusions] - is given, position checks answer from the
+  /// precomputed intervals instead of rescanning every range.
   IterableMutation allMutations(
-      String text, List<Range> whitelist, List<Range> exclusions) {
+      String text, List<Range> whitelist, List<Range> exclusions,
+      {FileMutationIndex? index}) {
     return IterableMutation(
-        MutationIterator(this, text, whitelist, exclusions));
+        MutationIterator(this, text, whitelist, exclusions, index: index));
   }
 
   String get xUnitId => id != null ? id! : '$_backUpIdPrefix-$index';
@@ -65,5 +71,10 @@ class MutatedCode {
   /// End offset of the mutation in the original text.
   final int end;
 
-  MutatedCode(this.text, this.line, {this.start = 0, this.end = 0});
+  /// The match that produced this mutation when it came from
+  /// [MutationIterator]. Carries enough to replay the mutant - replacement
+  /// groups included - without rescanning the text.
+  final Match? match;
+
+  MutatedCode(this.text, this.line, {this.start = 0, this.end = 0, this.match});
 }

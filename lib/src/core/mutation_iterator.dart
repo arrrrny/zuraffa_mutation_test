@@ -2,19 +2,23 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
+import 'package:mutation_test/src/core/file_mutation_index.dart';
 import 'package:mutation_test/src/core/mutated_line.dart';
 import 'package:mutation_test/src/core/mutation.dart';
 import 'package:mutation_test/src/core/range.dart';
 
 /// Iterator for all mutations in a given text.
 class MutationIterator implements Iterator<MutatedCode> {
-  MutationIterator(this.mutation, this.text, this.whitelist, this.exclusions)
-      : _matches = mutation.pattern.allMatches(text).iterator;
+  MutationIterator(this.mutation, this.text, this.whitelist, this.exclusions,
+      {FileMutationIndex? index})
+      : _matches = mutation.pattern.allMatches(text).iterator,
+        _mutationIndex = index;
 
   final Mutation mutation;
   final String text;
   final List<Range> whitelist;
   final List<Range> exclusions;
+  final FileMutationIndex? _mutationIndex;
   int _index = 0;
   bool _initialized = false;
 
@@ -34,7 +38,8 @@ class MutationIterator implements Iterator<MutatedCode> {
       _index = 0;
       while (advance) {
         if (_matches.moveNext()) {
-          if (_isPositionOk(whitelist, exclusions, text, _matches.current)) {
+          if (_isPositionOk(
+              whitelist, exclusions, text, _matches.current, _mutationIndex)) {
             advance = false;
             _initialized = true;
           }
@@ -55,7 +60,9 @@ class MutationIterator implements Iterator<MutatedCode> {
     );
     line.replacementIndex = _index;
     _current = MutatedCode(mutatedText, line,
-        start: _matches.current.start, end: _matches.current.end);
+        start: _matches.current.start,
+        end: _matches.current.end,
+        match: _matches.current);
 
     _index += 1;
     return true;
@@ -63,8 +70,15 @@ class MutationIterator implements Iterator<MutatedCode> {
 }
 
 /// Checks if a [position] in [text] is inside the whitelists or if it is excluded.
-bool _isPositionOk(List<Range> whitelist, List<Range> exclusions, String text,
-    Match position) {
+///
+/// With a precomputed [index] the answer is a pair of binary searches over the
+/// file's intervals; otherwise every range is scanned for every position.
+bool _isPositionOk(
+    List<Range> whitelist, List<Range> exclusions, String text, Match position,
+    [FileMutationIndex? index]) {
+  if (index != null) {
+    return index.positionOk(position.start, position.end);
+  }
   final whitelisted = whitelist.isEmpty ||
       (_isInRange(whitelist, text, position.start) &&
           _isInRange(whitelist, text, position.end));
