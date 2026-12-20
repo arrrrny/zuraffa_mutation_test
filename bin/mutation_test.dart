@@ -23,11 +23,20 @@ void main(List<String> arguments) async {
   final format = 'format';
   final quiet = 'quiet';
   final excludeStrings = 'exclude-strings';
+  final concurrency = 'concurrency';
+  final sandbox = 'sandbox';
+  final selectTests = 'select-tests';
+  final untestedPolicy = 'untested-policy';
+  final alwaysRunTests = 'always-run-tests';
   final schemata = 'schemata';
   final mode = 'mode';
   final failFastTests = 'fail-fast-tests';
   final bail = 'bail';
   final maxSurvivors = 'max-survivors';
+  final cache = 'cache';
+  final noCache = 'no-cache';
+  final cacheReadOnly = 'cache-read-only';
+  final resume = 'resume';
 
   final shardFlag = 'shard';
   final deterministic = 'deterministic';
@@ -85,6 +94,17 @@ void main(List<String> arguments) async {
             '(experimental) exclude strings without interpolation from the test',
         negatable: false,
         defaultsTo: false)
+    ..addOption(concurrency,
+        abbr: 'j',
+        help:
+            'Number of mutations that run in parallel. Use "auto" for the number of processors on this machine.',
+        valueHelp: 'N or auto',
+        defaultsTo: '1')
+    ..addFlag(sandbox,
+        help:
+            'Run every mutation in an isolated copy of the project instead of the working tree',
+        negatable: false,
+        defaultsTo: false)
     ..addFlag(schemata,
         help:
             '(experimental) inject all mutants of a file at once and switch them at runtime by setting MUTATION_TEST_ACTIVE_ID - saves the recompilation per mutant',
@@ -108,11 +128,39 @@ void main(List<String> arguments) async {
     ..addOption(maxSurvivors,
         help: 'Stop the mutation test run after N surviving mutants',
         valueHelp: 'N')
+    ..addOption(cache,
+        help:
+            'Enables the content-addressed mutant result cache in the given directory',
+        valueHelp: 'directory')
+    ..addFlag(noCache,
+        help: 'Disables the mutant result cache',
+        negatable: false,
+        defaultsTo: false)
+    ..addFlag(cacheReadOnly,
+        help: 'Reads the mutant result cache but never writes new entries',
+        negatable: false,
+        defaultsTo: false)
+    ..addOption(resume,
+        help: 'Resumes an interrupted run from the given checkpoint journal',
+        valueHelp: 'file')
     ..addOption(format,
         abbr: 'f',
         help: 'Sets the report file format',
         allowed: ['html', 'md', 'xml', 'junit', 'xunit', 'json', 'all', 'none'],
         defaultsTo: 'html')
+    ..addOption(selectTests,
+        help:
+            'Static Dart test selection. "imports" runs only the test files that transitively import the mutated file',
+        allowed: ['none', 'imports'],
+        defaultsTo: 'none')
+    ..addOption(untestedPolicy,
+        help:
+            'What to do when no test depends on a mutated file: run the full suite or skip it and report the mutation as uncovered',
+        allowed: ['full-suite', 'skip'],
+        defaultsTo: 'full-suite')
+    ..addMultiOption(alwaysRunTests,
+        help: 'Test file globs that are always run (e.g. integration tests)',
+        valueHelp: 'glob')
     ..addOption(shardFlag,
         help:
             'Runs only the slice of the mutant plan for shard <index> of <total> (e.g. "2/8") so a mutation run can be split across CI jobs',
@@ -187,6 +235,14 @@ void main(List<String> arguments) async {
     isVerbose = false;
   }
 
+  final concurrencyValue = parseConcurrency(argResults[concurrency] as String);
+  if (concurrencyValue == null) {
+    print(
+        'Error while parsing command line arguments:\n  Invalid value for --concurrency: "${argResults[concurrency]}" (expected an integer >= 1 or "auto")');
+    printUsage(parser, 2);
+    return;
+  }
+
   Shard? shardSelection;
   try {
     shardSelection = Shard.parse(argResults[shardFlag] as String?);
@@ -198,6 +254,13 @@ void main(List<String> arguments) async {
           argResults.wasParsed(builtin) &&
           (argResults[builtin] as bool)) ||
       (ruleDocuments.isEmpty && (argResults[builtin] as bool));
+  final selection = argResults[selectTests] == 'imports'
+      ? TestSelection.imports
+      : TestSelection.none;
+  final policy = argResults[untestedPolicy] == 'skip'
+      ? UntestedPolicy.skip
+      : UntestedPolicy.fullSuite;
+  final alwaysRun = argResults[alwaysRunTests] as List<String>;
   final useSchemata =
       (argResults[schemata] as bool) || argResults[mode] == 'schemata';
   int? survivorLimit;
@@ -220,16 +283,22 @@ void main(List<String> arguments) async {
         quiet: isQuiet,
         coverage: argResults[coverage] as String?,
         excludeStrings: argResults[excludeStrings] as bool,
+        concurrency: concurrencyValue,
+        sandbox: argResults[sandbox] as bool,
+        selectTests: selection,
+        untestedPolicy: policy,
+        alwaysRunTests: alwaysRun,
         schemata: useSchemata,
         shard: shardSelection,
         deterministic: argResults[deterministic] as bool,
         failFastTests: argResults[failFastTests] as bool,
-        maxSurvivors: survivorLimit);
+        maxSurvivors: survivorLimit,
+        cacheDirectory:
+            (argResults[noCache] as bool) ? null : argResults[cache] as String?,
+        cacheReadOnly: argResults[cacheReadOnly] as bool,
+        resumeFile: argResults[resume] as String?);
 
-    ProcessSignal.sigint.watch().listen((signal) {
-      print('\nReceived system interrupt!');
-      mutations.abortMutationTest();
-    });
+    registerAbortHandlers(mutations);
 
     foundAll = await mutations.runMutationTest();
   } catch (e, stackTrace) {
@@ -239,6 +308,24 @@ void main(List<String> arguments) async {
     exit(1);
   }
   exit(0);
+}
+
+/// Registers the signal handlers that abort [mutations].
+///
+/// SIGINT is always handled; SIGTERM (sent by CI runners, container
+/// runtimes and process supervisors) is additionally watched on POSIX,
+/// because it cannot be watched on Windows.
+void registerAbortHandlers(MutationTest mutations) {
+  ProcessSignal.sigint.watch().listen((signal) {
+    print('\nReceived system interrupt!');
+    mutations.abortMutationTest();
+  });
+  if (!Platform.isWindows) {
+    ProcessSignal.sigterm.watch().listen((signal) {
+      print('\nReceived SIGTERM!');
+      mutations.abortMutationTest();
+    });
+  }
 }
 
 void handleCommandLineError(ArgParser parser, [String errorMessage = '']) {

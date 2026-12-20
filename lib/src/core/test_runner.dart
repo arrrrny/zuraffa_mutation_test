@@ -4,6 +4,7 @@
 import 'package:mutation_test/src/core/commands.dart';
 import 'package:mutation_test/src/configuration/configuration.dart';
 import 'package:mutation_test/src/core/system_interactions.dart';
+import 'package:mutation_test/src/core/test_selection.dart';
 import 'package:mutation_test/src/core/test_events.dart';
 import 'dart:async';
 import 'dart:io';
@@ -11,8 +12,50 @@ import 'dart:convert';
 
 /// Runs the tests for mutations and stores the results.
 class TestRunner {
+  /// Optional mapper for the working directory of every command.
+  ///
+  /// Parallel workers set this so that each command runs inside their
+  /// isolated workspace instead of the primary working tree.
+  String? Function(String? directory)? mapWorkingDirectory;
+
+  Configuration? _selectionConfiguration;
+  TestSelectionEngine? _selection;
+
+  TestSelectionEngine _selectionEngine(
+      Configuration config, SystemInteractions system) {
+    if (_selection == null || !identical(_selectionConfiguration, config)) {
+      _selectionConfiguration = config;
+      _selection = TestSelectionEngine(system, config);
+    }
+    return _selection!;
+  }
+
+  /// Prints the number of test files the import graph selected for
+  /// [targetFile], so test selection can be audited. Verbose runs print it
+  /// for every file, dry runs always print it.
+  void reportSelection(
+      Configuration config, SystemInteractions system, String targetFile,
+      {bool dry = false}) {
+    for (final command in config.commands) {
+      final engine = _selectionEngine(config, system);
+      if (engine.effectiveSelection(command) != TestSelection.imports) {
+        continue;
+      }
+      final count = engine.impactedTests(command, targetFile).length;
+      final line = 'select-tests: $targetFile -> $count impacted test file(s)';
+      if (dry) {
+        system.writeLine(line);
+      } else {
+        system.verboseWriteLine(line);
+      }
+      return;
+    }
+  }
+
   /// Runs all test commands from [config] in document order.
   ///
+  /// When [targetFile] is given and test selection is active, each command
+  /// runs only the tests that can observe a mutation in that file.
   /// The method will report aggregate of the result in and some other data.
   /// If [outputOnFailure] is true, the complete command output will be printed in case of failure.
   /// [environment] is passed to every started process. It is merged with the
@@ -27,19 +70,29 @@ class TestRunner {
       {bool outputOnFailure = false,
       Map<String, String>? environment,
       bool Function(Command)? include,
-      bool allowEarlyKill = true}) async {
+      bool allowEarlyKill = true,
+      String? targetFile}) async {
     for (final cmd in config.commands) {
       if (include != null && !include(cmd)) {
         continue;
       }
+      var effective = cmd;
+      if (targetFile != null) {
+        final selected =
+            _selectionEngine(config, system).commandFor(cmd, targetFile);
+        if (selected == null) {
+          return TestReport(TestResult.NotCovered, command: cmd);
+        }
+        effective = selected;
+      }
       final monitorJson =
-          allowEarlyKill && cmd.resolvesJsonMonitor(config.failFastTests);
+          allowEarlyKill && effective.resolvesJsonMonitor(config.failFastTests);
       final arguments = allowEarlyKill
-          ? cmd.resolvedArguments(config.failFastTests)
-          : cmd.arguments;
-      final report = await _start(cmd, system, arguments,
+          ? effective.resolvedArguments(config.failFastTests)
+          : effective.arguments;
+      final report = await _start(effective, system, arguments,
           monitorJson: monitorJson,
-          retry: cmd.resolvesRetry,
+          retry: effective.resolvesRetry,
           outputOnFailure: outputOnFailure,
           environment: environment);
       if (report.result != TestResult.Undetected) {
@@ -67,14 +120,18 @@ class TestRunner {
     var timeout = false;
     final stopwatch = Stopwatch();
     stopwatch.start();
+    final workingDirectory = mapWorkingDirectory != null
+        ? mapWorkingDirectory!(cmd.directory)
+        : cmd.directory;
     final process = await Process.start(cmd.command, arguments,
-        workingDirectory: cmd.directory,
+        workingDirectory: workingDirectory,
         environment: environment,
         runInShell: Platform.isWindows);
     _pid = process.pid;
+    _system = system;
     _started = true;
-    var stdout = '';
-    var stderr = '';
+    final stdoutCapture = _BoundedCapture();
+    final stderrCapture = _BoundedCapture();
     final monitor = monitorJson ? TestEventMonitor(retry: retry) : null;
     var earlyKilled = false;
     String? killingTest;
@@ -82,28 +139,26 @@ class TestRunner {
     final awaitableStdout = process.stdout
         .transform(Utf8Decoder(allowMalformed: true))
         .forEach((chunk) {
-      stdout += chunk;
+      stdoutCapture.write(chunk);
       if (monitor != null && !earlyKilled && monitor.feedChunk(chunk)) {
         earlyKilled = true;
         killingTest = monitor.killingTest;
         final testName = killingTest == null ? '' : ' of test "$killingTest"';
         system.verboseWriteLine(
             'Early termination: failure detected$testName - killing the process tree of ${process.pid}.');
-        unawaited(_killProcessTree(process.pid));
+        unawaited(system.killProcessTree(process.pid));
       }
     });
     final awaitableStderr = process.stderr
         .transform(Utf8Decoder(allowMalformed: true))
-        .forEach((chunk) {
-      stderr += chunk;
-    });
+        .forEach(stderrCapture.write);
 
     var exitFuture = process.exitCode;
     if (cmd.timeout != null) {
-      exitFuture = exitFuture.timeout(cmd.timeout!, onTimeout: () {
+      exitFuture = exitFuture.timeout(cmd.timeout!, onTimeout: () async {
         system.writeLine(
-            'Command time out after: ${stopwatch.elapsed}! Killing process with pid: ${process.pid}.');
-        process.kill(ProcessSignal.sigterm);
+            'Command time out after: ${stopwatch.elapsed}! Killing process tree with pid: ${process.pid}.');
+        await system.killProcessTree(process.pid);
         timeout = true;
         return -1;
       });
@@ -126,8 +181,8 @@ class TestRunner {
           'Timeout: $timeout (elapsed time: ${stopwatch.elapsed} - exit code may be wrong on timeout)');
       system.writeLine(
           'Exit code: $exitCode (expected ${cmd.expectedReturnValue})');
-      system.writeLine('stdout: "$stdout"');
-      system.writeLine('stderr: "$stderr"');
+      system.writeLine('stdout: "$stdoutCapture"');
+      system.writeLine('stderr: "$stderrCapture"');
     }
     if (earlyKilled) {
       return TestReport(TestResult.Detected,
@@ -142,58 +197,60 @@ class TestRunner {
     return TestReport(TestResult.Undetected);
   }
 
-  /// Kills [pid] and all of its descendants.
-  ///
-  /// The child processes of a test run keep running when only the parent is
-  /// killed, so the tree is collected first on unix systems.
-  Future<void> _killProcessTree(int pid) async {
-    if (Platform.isWindows) {
-      try {
-        await Process.run('taskkill', ['/F', '/T', '/PID', '$pid']);
-      } catch (_) {
-        // the process may already be gone
-      }
-      return;
-    }
-    final descendants = <int>[];
-    try {
-      final ps = await Process.run('ps', ['-eo', 'pid=,ppid=']);
-      final children = <int, List<int>>{};
-      for (final line in '${ps.stdout}'.split('\n')) {
-        final parts = line.trim().split(RegExp(r'\s+'));
-        if (parts.length < 2) {
-          continue;
-        }
-        final child = int.tryParse(parts[0]);
-        final parent = int.tryParse(parts[1]);
-        if (child == null || parent == null) {
-          continue;
-        }
-        children.putIfAbsent(parent, () => []).add(child);
-      }
-      final queue = <int>[...?children[pid]];
-      while (queue.isNotEmpty) {
-        final current = queue.removeAt(0);
-        descendants.add(current);
-        queue.addAll(children[current] ?? const []);
-      }
-    } catch (_) {
-      // fall back to killing the direct child only
-    }
-    for (final child in descendants.reversed) {
-      Process.killPid(child, ProcessSignal.sigkill);
-    }
-    Process.killPid(pid, ProcessSignal.sigkill);
-  }
-
   int _pid = 0;
   bool _started = false;
+  SystemInteractions? _system;
+  Future<void>? _treeKill;
 
-  /// Kills the current child process
+  /// Kills the current child process tree.
+  ///
+  /// The termination runs asynchronously; await [whenKilled] to wait for the
+  /// SIGKILL escalation to finish.
   bool kill() {
     if (!_started) {
       return false;
     }
-    return Process.killPid(_pid, ProcessSignal.sigterm);
+    final system = _system;
+    if (system == null) {
+      return false;
+    }
+    _treeKill = system.killProcessTree(_pid);
+    return true;
+  }
+
+  /// Completes when the process tree termination started by [kill] has
+  /// finished, including the SIGKILL escalation for processes that ignored
+  /// SIGTERM.
+  Future<void> whenKilled() async {
+    await _treeKill;
+  }
+}
+
+/// Captures stream output while retaining at most the last 64 KiB of text,
+/// so a chatty test command cannot grow memory without bound.
+class _BoundedCapture {
+  static const maxChars = 64 * 1024;
+  final _buffer = StringBuffer();
+
+  void write(String chunk) {
+    _buffer.write(chunk);
+    if (_buffer.length > 2 * maxChars) {
+      _trim();
+    }
+  }
+
+  void _trim() {
+    final text = _buffer.toString();
+    _buffer
+      ..clear()
+      ..write(text.substring(text.length - maxChars));
+  }
+
+  @override
+  String toString() {
+    if (_buffer.length > maxChars) {
+      _trim();
+    }
+    return _buffer.toString();
   }
 }

@@ -2,11 +2,18 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
+import 'package:mutation_test/src/core/commands.dart';
 import 'package:mutation_test/src/core/mutated_line.dart';
 import 'package:mutation_test/src/core/mutation.dart';
 import 'package:mutation_test/src/core/replacements.dart';
 import 'package:mutation_test/src/core/range.dart';
+import 'package:mutation_test/src/mutation_test.dart';
+import 'package:mutation_test/src/reports/report_formats.dart';
 import 'package:test/test.dart';
+
+import 'mock_platform_factory.dart';
+import 'mock_system_interactions.dart';
+import 'mock_test_runner.dart';
 
 void main() {
   final mut = Mutation(0, 'aaa');
@@ -134,6 +141,30 @@ void main() {
           '<span class="addedLine">+ <span class="changedTokens">-.co</span>llapsible {</span>');
     });
 
+    test('single line mutation ends on its start line', () {
+      final mut = createMutatedLine(
+        5,
+        9,
+        'smoe\n.collapsible {\nsdfsfsf\n',
+        'smoe\n-.collapsible {\nsdfsfsf\n',
+        Mutation(0, '.'),
+      );
+      expect(mut.line, 2);
+      expect(mut.lineEnd, 2);
+    });
+
+    test('mutation spanning lines reports the last touched line', () {
+      final mut = createMutatedLine(
+        5,
+        25,
+        'smoe\n.collapsible {\nsdfsfsf\n',
+        'smoe\n-.collapsible\nsdfsfsf\n',
+        Mutation(0, '.'),
+      );
+      expect(mut.line, 2);
+      expect(mut.lineEnd, 3);
+    });
+
     test('range inverted', () {
       final mut = createMutatedLine(
         8,
@@ -229,4 +260,48 @@ void main() {
       }
     });
   });
+
+  group('coverage of the mutated range', () {
+    test('a multi-line mutation runs when any line in its range is covered',
+        () async {
+      final factory = MockPlatformFactory();
+      final system = MockSystemInteractions()..useRealFileSystem = false;
+      factory.system = system;
+      system.rvFiles = [sourcePath];
+      system.rvFileContents[sourcePath] = source;
+      system.rvFileContents['pubspec.yaml'] = 'name: fixture';
+      system.rvFileContents[coveragePath] =
+          'SF:$sourcePath\nDA:2,0\nDA:3,3\nDA:4,0\nend_of_record\n';
+      factory.runner = MockTestRunner()
+        ..rvReport = TestReport(TestResult.Undetected);
+      final mutations = MutationTest(
+          [sourcePath], 'out', false, false, ReportFormat.NONE,
+          ruleFiles: [],
+          builtinRules: true,
+          quiet: true,
+          platform: factory,
+          coverage: coveragePath);
+      await mutations.runMutationTest();
+
+      final notCovered =
+          mutations.reporter.testedFiles[sourcePath]!.notCoveredByTests;
+      // the multi-line `if` starts on the 0-hit line 2 but reaches the
+      // covered line 3 - it must run, not be reported NotCovered.
+      expect(notCovered.where((m) => m.line == 2 && m.lineEnd > 2), isEmpty);
+      // a single line mutation on a 0-hit line is still skipped.
+      expect(notCovered.where((m) => m.line == 4), isNotEmpty);
+    });
+  });
 }
+
+const sourcePath = 'source.dart';
+const coveragePath = 'coverage.info';
+const source = '''
+int f(int a, int b) {
+  if (a > 0 &&
+      b > 0) {
+    return a + b;
+  }
+  return 0;
+}
+''';

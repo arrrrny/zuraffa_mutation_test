@@ -31,6 +31,15 @@ class Configuration {
   /// The commands to execute to detect mutations
   List<Command> commands;
 
+  /// The default test selection for commands without their own attribute.
+  TestSelection selectTests = TestSelection.none;
+
+  /// What to do when no test statically depends on a mutated file.
+  UntestedPolicy untestedPolicy = UntestedPolicy.fullSuite;
+
+  /// Test files that are always run, regardless of the import graph.
+  List<PathMatcher> alwaysRunTests = [];
+
   /// Enables test level early termination for all commands that do not
   /// override it. Set from the command line.
   bool failFastTests = false;
@@ -328,26 +337,38 @@ class Configuration {
   /// Parses a &lt;command&gt; token from [element] and adds it to the internal structure.
   void _addCommand(xml.XmlElement element) {
     final original = element.innerText;
-    final text = original.split(' ');
-    if (text.isEmpty) {
+    final tokens = _splitCommandLine(original);
+    if (tokens.isEmpty) {
       throw MutationError('Received empty text for a <command>');
     }
-    final process = text[0].trim();
-    final args = <String>[];
-    args.addAll(text);
-    args.removeAt(0);
+    final process = tokens[0];
+    final args = tokens.sublist(1);
     final cmd = Command(original, process, args);
     final group = element.getAttribute('group');
     if (group != null) {
       cmd.group = group;
     }
-    final expected = element.getAttribute('expected');
-    if (expected != null) {
-      cmd.expectedReturnValue = int.parse(expected);
+    final expected =
+        _parseReturnValue(element.getAttribute('expected'), 'expected');
+    final expectedReturn = _parseReturnValue(
+        element.getAttribute('expected-return'), 'expected-return');
+    if (expected != null &&
+        expectedReturn != null &&
+        expected != expectedReturn) {
+      throw MutationError(
+          'Conflicting return values in <command>: expected="$expected" and expected-return="$expectedReturn"!');
+    }
+    final parsedExpected = expectedReturn ?? expected;
+    if (parsedExpected != null) {
+      cmd.expectedReturnValue = parsedExpected;
     }
     final timeout = element.getAttribute('timeout');
     if (timeout != null) {
       cmd.timeout = Duration(seconds: int.parse(timeout));
+    }
+    final selectTests = element.getAttribute('select-tests');
+    if (selectTests != null) {
+      cmd.selectTests = _parseTestSelection(selectTests);
     }
     final failFast = element.getAttribute('fail-fast');
     if (failFast != null) {
@@ -380,6 +401,31 @@ class Configuration {
     }
     cmd.directory = element.getAttribute('working-directory');
     commands.add(cmd);
+  }
+
+  /// Parses the integer value of the return-code [attribute] and rejects
+  /// non-numeric text with a [MutationError] instead of a [FormatException].
+  int? _parseReturnValue(String? value, String attribute) {
+    if (value == null) {
+      return null;
+    }
+    final parsed = int.tryParse(value);
+    if (parsed == null) {
+      throw MutationError('Invalid $attribute="$value" in <command>!');
+    }
+    return parsed;
+  }
+
+  TestSelection _parseTestSelection(String value) {
+    switch (value) {
+      case 'none':
+        return TestSelection.none;
+      case 'imports':
+        return TestSelection.imports;
+      default:
+        throw MutationError(
+            'Unsupported select-tests value "$value" - expected one of [none, imports]');
+    }
   }
 
   /// Adds a literal text replacement rule from [element]
@@ -422,3 +468,71 @@ class Configuration {
     mutations.add(mutation);
   }
 }
+
+/// Splits the text of a &lt;command&gt; element into process and arguments.
+///
+/// Single quotes, double quotes and backslash escapes keep whitespace inside
+/// one token; all other whitespace separates tokens and collapses.
+List<String> _splitCommandLine(String input) {
+  final tokens = <String>[];
+  final current = StringBuffer();
+  var inSingleQuotes = false;
+  var inDoubleQuotes = false;
+  var hasToken = false;
+  for (var i = 0; i < input.length; i++) {
+    final char = input[i];
+    if (inSingleQuotes) {
+      if (char == "'") {
+        inSingleQuotes = false;
+      } else {
+        current.write(char);
+      }
+      continue;
+    }
+    if (inDoubleQuotes) {
+      if (char == '"') {
+        inDoubleQuotes = false;
+      } else if (char == '\\' &&
+          i + 1 < input.length &&
+          _doubleQuoteEscapes.contains(input[i + 1])) {
+        i++;
+        current.write(input[i]);
+      } else {
+        current.write(char);
+      }
+      continue;
+    }
+    if (char == '\\' && i + 1 < input.length) {
+      i++;
+      current.write(input[i]);
+      hasToken = true;
+    } else if (char == "'") {
+      inSingleQuotes = true;
+      hasToken = true;
+    } else if (char == '"') {
+      inDoubleQuotes = true;
+      hasToken = true;
+    } else if (char.trim().isEmpty) {
+      if (hasToken) {
+        tokens.add(current.toString());
+        current.clear();
+        hasToken = false;
+      }
+    } else {
+      current.write(char);
+      hasToken = true;
+    }
+  }
+  if (inSingleQuotes || inDoubleQuotes) {
+    throw MutationError('Unterminated quote in <command>');
+  }
+  if (hasToken) {
+    tokens.add(current.toString());
+  }
+  return tokens;
+}
+
+/// The characters a backslash escapes inside double quotes, mirroring a
+/// POSIX shell: before anything else the backslash stays literal, so a
+/// quoted regex such as `"matches \d+"` keeps its backslash.
+const _doubleQuoteEscapes = {'"', '\\', r'$', '`', '\n'};

@@ -4,11 +4,13 @@
 
 export 'package:mutation_test/src/core/app_progress_bar.dart';
 export 'package:mutation_test/src/core/commands.dart';
+export 'package:mutation_test/src/core/concurrency.dart';
 export 'package:mutation_test/src/core/errors.dart';
 export 'package:mutation_test/src/core/mutated_line.dart';
 export 'package:mutation_test/src/core/mutation_data.dart';
 export 'package:mutation_test/src/core/mutation_iterator.dart';
 export 'package:mutation_test/src/core/mutation.dart';
+export 'package:mutation_test/src/core/mutant_cache.dart';
 export 'package:mutation_test/src/core/mutant_plan.dart';
 export 'package:mutation_test/src/core/platform_factory.dart';
 export 'package:mutation_test/src/core/progress_bar.dart';
@@ -19,3 +21,4 @@ export 'package:mutation_test/src/core/system_interactions.dart';
 export 'package:mutation_test/src/core/test_events.dart';
 export 'package:mutation_test/src/core/test_runner.dart';
 export 'package:mutation_test/src/core/shard.dart';
+export 'package:mutation_test/src/core/worker_workspace.dart';
