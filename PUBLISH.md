@@ -99,6 +99,6 @@ The safe-local-scope change is a behavioral breaking change and requires a new m
 - Deliberate maintainer full run: add `--allow-local-full` to that invocation only.
 - Direct API full run: construct `MutationTest(..., allowLocalFull: true)`.
 - Direct API changed scope: construct `MutationTest(..., changedSince: '<git-ref>')`.
-- GitHub Actions: no local option is required; full and sharded hosted runs are unchanged.
+- GitHub Actions: no local option is required; full and sharded hosted runs are unchanged. It is the only CI provider auto-exempted; other providers need `--changed-since <ref>` or `--allow-local-full`.
 
 Repository configuration and persisted state cannot grant local-full consent.

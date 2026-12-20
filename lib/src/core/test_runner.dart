@@ -162,11 +162,7 @@ class TestRunner {
         ? mapWorkingDirectory!(cmd.directory)
         : cmd.directory;
     if (!_allowsProcess(config)) {
-      throw MutationError(
-        'Local mutation is changed-scope by default. Pass --changed-since <ref> '
-        'for a Git-proven changed slice, or --allow-local-full to explicitly '
-        'permit this full local run. Hosted CI needs neither option.',
-      );
+      throw MutationError(GitMutationScopePolicy.localFullRefusal);
     }
     final process = await Process.start(
       cmd.command,

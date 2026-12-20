@@ -51,7 +51,7 @@ A maintainer can deliberately request one full local run:
 dart run mutation_test --allow-local-full
 ```
 
-Do not add that option to automation, merge, release, or default CI commands. GitHub Actions retains full-scope and sharded behavior without either local option. Help, version, and dry census remain available locally; use `--dry --changed-since <ref>` for a changed-scope census.
+Do not add that option to automation, merge, release, or default CI commands. GitHub Actions (`GITHUB_ACTIONS=true`) is the only hosted environment exempted automatically: it retains full-scope and sharded behavior without either local option. Other CI providers (GitLab, Jenkins, CircleCI, ...) are treated as local and must pass `--changed-since <ref>` or `--allow-local-full`. Help, version, and dry census remain available locally; use `--dry --changed-since <ref>` for a changed-scope census.
 
 A full run may take hours depending on the project. Output is written to `./mutation-test-report`.
 The default report format is html. A top-level [report](https://domohuhn.github.io/mutation-test/doc/output/mutation-test-report.html) will be generated listing all input files:

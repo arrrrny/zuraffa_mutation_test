@@ -36,9 +36,6 @@ class MutationScopeDecision {
 
   final MutationScopeAuthorization authorization;
   final Set<String> changedFiles;
-
-  bool get allowsFullScope =>
-      authorization != MutationScopeAuthorization.changed;
 }
 
 /// Resolves execution scope before a mutation run starts.
@@ -61,6 +58,12 @@ abstract interface class MutationScopePolicy {
 /// consent: only arguments from this invocation participate in the decision.
 final class GitMutationScopePolicy implements MutationScopePolicy {
   const GitMutationScopePolicy();
+
+  /// The one refusal text shared by the authorization and process guards.
+  static const localFullRefusal =
+      'Local mutation is changed-scope by default. Pass --changed-since <ref> '
+      'for a Git-proven changed slice, or --allow-local-full to explicitly '
+      'permit this full local run. Hosted CI needs neither option.';
 
   @override
   Future<MutationScopeDecision> authorize({
@@ -85,11 +88,7 @@ final class GitMutationScopePolicy implements MutationScopePolicy {
     if (allowLocalFull) {
       return MutationScopeDecision.explicitFull;
     }
-    throw MutationError(
-      'Local mutation is changed-scope by default. Pass --changed-since <ref> '
-      'for a Git-proven changed slice, or --allow-local-full to explicitly '
-      'permit this full local run. Hosted CI needs neither option.',
-    );
+    throw MutationError(GitMutationScopePolicy.localFullRefusal);
   }
 
   @override
@@ -120,15 +119,20 @@ Future<Set<String>> changedFilesSince(String since, String projectRoot) async {
       mergeBase.exitCode == 0 && (mergeBase.stdout as String).trim().isNotEmpty
       ? (mergeBase.stdout as String).trim()
       : since;
+  // --relative keeps diff paths relative to projectRoot and excludes changes
+  // outside it, matching the working-directory-relative configuration paths
+  // and `ls-files --others` below when projectRoot is inside the work tree.
   final committed = await _git([
     'diff',
     '--name-only',
+    '--relative',
     '$from..HEAD',
     '--',
   ], projectRoot);
   final working = await _git([
     'diff',
     '--name-only',
+    '--relative',
     'HEAD',
     '--',
   ], projectRoot);

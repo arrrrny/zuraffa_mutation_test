@@ -220,6 +220,63 @@ void main() {
     },
   );
 
+  test(
+    'BE-03 a project root inside the work tree keeps tracked changes',
+    () async {
+      final sub = Directory('${fixture.path}/sub');
+      final subLib = Directory('${sub.path}/lib')..createSync(recursive: true);
+      final subProbe = File('${sub.path}/probe.dart')
+        ..writeAsStringSync('''
+import 'dart:io';
+void main() {
+  final source = File('lib/first.dart').readAsStringSync().trim();
+  if (source != 'int first() => 10;') exit(1);
+  File('${marker.path}').writeAsStringSync('spawned');
+}
+''');
+      File('${subLib.path}/first.dart').writeAsStringSync('int first() => 1;\n');
+      File('${subLib.path}/second.dart')
+          .writeAsStringSync('int second() => 2;\n');
+      File('${sub.path}/scope.xml').writeAsStringSync('''
+<mutations version="1.2">
+  <files>
+    <file>lib/first.dart</file>
+    <file>lib/second.dart</file>
+  </files>
+  <commands>
+    <command group="test" expected-return="0" working-directory=".">${Platform.resolvedExecutable} ${subProbe.path}</command>
+  </commands>
+</mutations>
+''');
+      _git(fixture, ['add', '-A']);
+      _git(fixture, ['commit', '-qm', 'sub package']);
+      File('${subLib.path}/first.dart').writeAsStringSync('int first() => 10;\n');
+      _git(fixture, ['add', 'sub/lib/first.dart']);
+      _git(fixture, ['commit', '-qm', 'change sub first']);
+
+      final result = await Process.run(
+        Platform.resolvedExecutable,
+        [
+          '$packageRoot/bin/mutation_test.dart',
+          '-f',
+          'none',
+          '-o',
+          '${fixture.path}/out-sub',
+          '--changed-since',
+          'HEAD~1',
+          'scope.xml',
+        ],
+        workingDirectory: sub.path,
+        environment: {'GITHUB_ACTIONS': 'false'},
+      );
+
+      expect(result.exitCode, 0, reason: '${result.stdout}${result.stderr}');
+      expect(result.stdout, contains('lib/first.dart'));
+      expect(result.stdout, isNot(contains('lib/second.dart')));
+      expect(marker.existsSync(), isTrue);
+    },
+  );
+
   test('BE-03 a blank Git ref is refused before spawning a command', () async {
     final result = await runCli(['--changed-since', ' ', 'scope.xml']);
 
