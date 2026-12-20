@@ -389,6 +389,21 @@ void main() {
     );
     final current = mutant(source, '1', '2');
 
+    Map<String, ResumeEntry> resumedEntries(
+      String fileHash, {
+      String? environmentDigest,
+    }) {
+      return {
+        mutantId(file: 'lib/f.dart', mutant: current): ResumeEntry(
+          id: mutantId(file: 'lib/f.dart', mutant: current),
+          file: 'lib/f.dart',
+          fileHash: fileHash,
+          environment: environmentDigest ?? environment.digest,
+          verdict: MutantVerdict(TestResult.Detected),
+        ),
+      };
+    }
+
     test(
       'scopedTo depends only on its two inputs and keeps the global parts',
       () {
@@ -507,21 +522,6 @@ void main() {
         );
       },
     );
-
-    Map<String, ResumeEntry> resumedEntries(
-      String fileHash, {
-      String? environmentDigest,
-    }) {
-      return {
-        mutantId(file: 'lib/f.dart', mutant: current): ResumeEntry(
-          id: mutantId(file: 'lib/f.dart', mutant: current),
-          file: 'lib/f.dart',
-          fileHash: fileHash,
-          environment: environmentDigest ?? environment.digest,
-          verdict: MutantVerdict(TestResult.Detected),
-        ),
-      };
-    }
 
     test('replays journal entries for unchanged files', () {
       final dir = Directory.systemTemp.createTempSync('mutant-resume-');

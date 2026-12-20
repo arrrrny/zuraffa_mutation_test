@@ -282,7 +282,17 @@ void main() {
         final engine = TestSelectionEngine(mock, config);
         final scope = engine.cacheScopeFor(cmd, 'lib/a.dart')!;
         expect(scope.dependencies, ['lib/b.dart', 'lib/c.dart']);
-        expect(scope.tests, ['test/a_test.dart', 'test/helpers/fixtures.dart']);
+        // the tests' own closure includes what they import (lib and helpers)
+        expect(
+          scope.tests,
+          unorderedEquals([
+            'lib/a.dart',
+            'lib/b.dart',
+            'lib/c.dart',
+            'test/a_test.dart',
+            'test/helpers/fixtures.dart',
+          ]),
+        );
         expect(
           engine.cacheScopeFor(cmd, 'lib/unrelated.dart'),
           isNull,
@@ -324,7 +334,7 @@ void main() {
       config.commands.add(cmd);
       final engine = TestSelectionEngine(mock, config);
       expect(engine.cacheScopeFor(cmd, 'lib/a.dart'), isNull);
-      config.alwaysRunTests = [PathMatcher('test/**/*_test.dart', false)];
+      config.alwaysRunTests = [PathMatcher('test/**', false)];
       expect(engine.cacheScopeFor(cmd, 'lib/a.dart'), isNotNull);
     });
 
