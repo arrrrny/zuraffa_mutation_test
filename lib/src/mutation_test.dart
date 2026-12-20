@@ -54,6 +54,22 @@ class MutationTest {
   /// Stops the run after this many surviving mutants.
   final int? maxSurvivors;
 
+  /// The directory of the content-addressed mutant result cache, if enabled.
+  final String? cacheDirectory;
+
+  /// Whether the cache is only read, never written.
+  final bool cacheReadOnly;
+
+  /// The checkpoint journal to resume an interrupted sweep from, if enabled.
+  final String? resumeFile;
+
+  /// The coverage input file, kept to fingerprint the coverage data.
+  String? coveragePath;
+
+  MutationCache? _cache;
+  ResumeJournal? _journal;
+  Map<String, ResumeEntry> _resumedEntries = const {};
+
   /// Abstraction for the system.
   late SystemInteractions system;
 
@@ -89,13 +105,17 @@ class MutationTest {
       String? coverage,
       this.excludeStrings = false,
       this.failFastTests = false,
-      this.maxSurvivors}) {
+      this.maxSurvivors,
+      this.cacheDirectory,
+      this.cacheReadOnly = false,
+      this.resumeFile}) {
     platformFactory = platform ?? PlatformFactory();
     system = platformFactory.createSystemInteractions(
         verbose: verbose, quiet: quiet);
     reporter = ReportData(builtinRules, system);
     bar = AppProgressBar(0, 0.8, system);
     if (coverage != null) {
+      coveragePath = coverage;
       coverageData = ProjectLineCoverage.fromLCOV(system.readFile(coverage));
     } else {
       coverageData = ProjectLineCoverage();
@@ -107,26 +127,55 @@ class MutationTest {
   ///
   /// During testing, a new process will be spawned for each given command.
   Future<bool> runMutationTest() async {
-    await count();
-    var foundAll = true;
-    if (inputs.isNotEmpty) {
-      for (final file in inputs) {
-        if (!_continue) {
-          foundAll = false;
-          break;
+    _initializeIncrementalState();
+    try {
+      await count();
+      var foundAll = true;
+      if (inputs.isNotEmpty) {
+        for (final file in inputs) {
+          if (!_continue) {
+            foundAll = false;
+            break;
+          }
+          final result = await _runMutationTest(file, dry,
+              ruleFiles: ruleFiles, addBuiltin: builtinRules);
+          foundAll = result && foundAll;
         }
-        final result = await _runMutationTest(file, dry,
-            ruleFiles: ruleFiles, addBuiltin: builtinRules);
-        foundAll = result && foundAll;
+      } else {
+        foundAll = await _runMutationTest('', dry,
+            ruleFiles: ruleFiles,
+            addBuiltin: builtinRules,
+            useDefaultConfig: true);
       }
-    } else {
-      foundAll = await _runMutationTest('', dry,
-          ruleFiles: ruleFiles,
-          addBuiltin: builtinRules,
-          useDefaultConfig: true);
+      if (_cache != null || _journal != null) {
+        reporter.cacheEnabled = _cache != null;
+        reporter.resumeEnabled = _journal != null;
+        reporter.cacheHits = _cache?.hits ?? 0;
+        reporter.cacheMisses = _cache?.misses ?? 0;
+        reporter.resumeSkips = _journal?.skipped ?? 0;
+      }
+      createReport(reporter, outputPath, format, coverageData);
+      return foundAll && !_bailTriggered;
+    } finally {
+      _journal?.close();
+      _journal = null;
+      _cache = null;
+      _resumedEntries = const {};
     }
-    createReport(reporter, outputPath, format, coverageData);
-    return foundAll && !_bailTriggered;
+  }
+
+  void _initializeIncrementalState() {
+    _cache = cacheDirectory == null
+        ? null
+        : MutationCache(cacheDirectory!, readOnly: cacheReadOnly);
+    final resume = resumeFile;
+    if (resume == null) {
+      _journal = null;
+      _resumedEntries = const {};
+    } else {
+      _resumedEntries = ResumeJournal.readEntries(resume);
+      _journal = ResumeJournal.open(resume);
+    }
   }
 
   /// Runs the mutation tests using the xml configuration file [inputFile].
@@ -153,6 +202,9 @@ class MutationTest {
       final source = system.readFile(current.path);
       data.filename = current;
       data.contents = source;
+      if (data.session != null) {
+        data.contentsHash = sha256Hex(source);
+      }
 
       final count = await _countMutations(data);
       data.results.startFileTest(current.path, data.contents);
@@ -262,8 +314,20 @@ class MutationTest {
     reporter.quality = configuration.ratings;
     reporter.maxSurvivors = maxSurvivors;
     bar.threshold = configuration.ratings.failure;
+    MutantSession? session;
+    if (_cache != null || _journal != null) {
+      session = MutantSession(
+          cache: _cache,
+          journal: _journal,
+          resumed: _resumedEntries,
+          environment: createCacheEnvironment(
+              system: system,
+              configuration: configuration,
+              coveragePath: coveragePath));
+    }
     return MutationData(configuration, tests, TargetFile('', []), '', reporter,
-        bar, coverageData);
+        bar, coverageData,
+        session: session);
   }
 
   /// Checks if the tests in [cfg] can be run by the test runner [executor] on the unmodified sources.
@@ -359,8 +423,23 @@ class MutationTest {
 /// Undetected Mutations are added to the TestRunner in [data].
 /// Returns true if the mutation was not found by the tests.
 Future<bool> _runTest(MutationData data, MutatedCode mutated) async {
+  final session = data.configuration.dry ? null : data.session;
+  if (session != null) {
+    final replay = session.lookup(
+        file: data.filename.path,
+        sourceHash: data.contentsHash,
+        mutant: mutated);
+    if (replay != null) {
+      return _replayVerdict(data, mutated, replay, session);
+    }
+  }
   if (!data.coverageData
       .isCoveredByTests(data.filename.path, mutated.line.line)) {
+    session?.record(
+        file: data.filename.path,
+        sourceHash: data.contentsHash,
+        mutant: mutated,
+        verdict: MutantVerdict(TestResult.NotCovered));
     data.results.addTestReport(
         data.filename.path, mutated.line, TestReport(TestResult.NotCovered));
     return true;
@@ -375,6 +454,41 @@ Future<bool> _runTest(MutationData data, MutatedCode mutated) async {
   final test = await data.test.run(data.configuration, data.results.system);
   timer.stop();
   mutated.line.elapsed = timer.elapsed;
+  session?.record(
+      file: data.filename.path,
+      sourceHash: data.contentsHash,
+      mutant: mutated,
+      verdict: MutantVerdict(test.result,
+          killingTest: test.killingTest,
+          elapsedMs: timer.elapsedMilliseconds,
+          command: test.command?.original,
+          group: test.command?.group ?? ''));
+  return _recordVerdict(data, mutated, test);
+}
+
+/// Replays a stored verdict without running the tests.
+bool _replayVerdict(MutationData data, MutatedCode mutated, MutantReplay replay,
+    MutantSession session) {
+  final verdict = replay.verdict;
+  mutated.line.elapsed = Duration(milliseconds: verdict.elapsedMs);
+  final report = verdict.toTestReport(data.configuration);
+  if (!replay.fromResume) {
+    // A cache hit is a completed mutant too: keep the checkpoint complete.
+    session.record(
+        file: data.filename.path,
+        sourceHash: data.contentsHash,
+        mutant: mutated,
+        verdict: verdict);
+  }
+  if (verdict.result == TestResult.NotCovered) {
+    data.results.addTestReport(data.filename.path, mutated.line, report);
+    return true;
+  }
+  return _recordVerdict(data, mutated, report);
+}
+
+/// Adds [test] to the results and applies the survivor limit.
+bool _recordVerdict(MutationData data, MutatedCode mutated, TestReport test) {
   data.results.addTestReport(data.filename.path, mutated.line, test);
   if (test.killingTest != null) {
     data.results.system.verboseWriteLine('Killed by test: ${test.killingTest}');
