@@ -20,6 +20,28 @@ const fileBPath = 'lib/b.dart';
 const fileA = 'aaa aaa aaa\n';
 const fileB = 'aaa\n';
 
+const astConfigPath = 'ast.xml';
+const astFilePath = 'lib/ast.dart';
+const astFile = '''
+String label() => 'aaa';
+int add(int a, int b) => a + b;
+''';
+
+const astConfig = '''<?xml version="1.0" encoding="UTF-8"?>
+<mutations version="1.0">
+  <files>
+    <file>$astFilePath</file>
+  </files>
+  <commands>
+    <command group="test" expected="0" working-directory=".">dart test</command>
+  </commands>
+  <rules>
+    <literal text="aaa">
+      <mutation text="bbb"/>
+    </literal>
+  </rules>
+</mutations>''';
+
 const config = '''<?xml version="1.0" encoding="UTF-8"?>
 <mutations version="1.0">
   <files>
@@ -51,6 +73,7 @@ void main() {
     Directory(p.join(project.path, 'lib')).createSync(recursive: true);
     File(p.join(project.path, fileAPath)).writeAsStringSync(fileA);
     File(p.join(project.path, fileBPath)).writeAsStringSync(fileB);
+    File(p.join(project.path, astFilePath)).writeAsStringSync(astFile);
     File(p.join(project.path, 'pubspec.yaml'))
         .writeAsStringSync('name: fixture\n');
     Directory(p.join(project.path, '.dart_tool')).createSync();
@@ -104,6 +127,42 @@ void main() {
     stopwatch.stop();
     return _Run(mutations, system, factory, stopwatch.elapsed, foundAll);
   }
+
+  Future<_Run> runAstFixture(int concurrency) async {
+    final system = createSystem();
+    system.rvFileContents[astConfigPath] = astConfig;
+    system.rvFileContents[astFilePath] = astFile;
+    final factory = _TimedFactory(system, const Duration(milliseconds: 20));
+    final mutations = MutationTest([astConfigPath], p.join(project.path, 'out'),
+        false, false, ReportFormat.ALL,
+        ruleFiles: [],
+        builtinRules: true,
+        quiet: true,
+        platform: factory,
+        concurrency: concurrency,
+        projectRoot: project.path,
+        sandboxBasePath: sandboxBase.path,
+        useCopyOnWrite: false,
+        engine: MutationEngine.ast);
+    final stopwatch = Stopwatch()..start();
+    final foundAll = await mutations.runMutationTest();
+    stopwatch.stop();
+    return _Run(mutations, system, factory, stopwatch.elapsed, foundAll);
+  }
+
+  test('ast engine applies in the parallel path', () async {
+    final sequential = await runAstFixture(1);
+    final parallel = await runAstFixture(4);
+    expect(sequential.reporter.totalMutations, greaterThan(0));
+    expect(parallel.verdictKey(), sequential.verdictKey());
+    // The text rule matches inside the string literal; the AST engine must
+    // never run it, in any path.
+    for (final run in [sequential, parallel]) {
+      for (final text in run.system.writtenFiles.values) {
+        expect(text, isNot(contains('bbb')));
+      }
+    }
+  });
 
   test('parallel run overlaps in wall clock time', () async {
     final sequential = await runFixture(1);

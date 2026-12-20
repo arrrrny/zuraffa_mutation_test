@@ -232,8 +232,13 @@ class AstPattern implements Pattern {
 
   @override
   Match? matchAsPrefix(String string, [int start = 0]) {
+    // Matches are not guaranteed to be in source order (the visitor records
+    // outer nodes before inner ones), so the first match at or after [start]
+    // is not necessarily the one that begins exactly there.
     for (final match in allMatches(string, start)) {
-      return match.start == start ? match : null;
+      if (match.start == start) {
+        return match;
+      }
     }
     return null;
   }

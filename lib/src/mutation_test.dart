@@ -410,6 +410,21 @@ class MutationTest {
     }
   }
 
+  /// The mutation rules active for [data].
+  ///
+  /// The AST engine only applies to Dart sources; every other file keeps using
+  /// the text based rules. Every run path (classic, parallel, schemata) must
+  /// select its rules here, so the planned and executed mutants always agree.
+  List<Mutation> _activeMutations(MutationData data) {
+    final useAst = data.configuration.engine == MutationEngine.ast &&
+        data.filename.path.endsWith('.dart');
+    if (useAst) {
+      validateDartSource(data.filename.path, data.contents);
+      return data.configuration.astMutations;
+    }
+    return data.configuration.mutations;
+  }
+
   /// Counts the mutations possible mutations in [data].
   Future<int> _countMutations(MutationData data) async {
     system
@@ -452,16 +467,7 @@ class MutationTest {
     var failed = 0;
     var seen = 0;
     final end = limit == null ? null : skip + limit;
-    // The AST engine only applies to Dart sources; every other file keeps
-    // using the text based rules.
-    final useAst = data.configuration.engine == MutationEngine.ast &&
-        data.filename.path.endsWith('.dart');
-    if (useAst) {
-      validateDartSource(data.filename.path, data.contents);
-    }
-    final mutations =
-        useAst ? data.configuration.astMutations : data.configuration.mutations;
-    for (final mutation in mutations) {
+    for (final mutation in _activeMutations(data)) {
       data.results.system.verboseWriteLine('Pattern: ${mutation.pattern}');
       try {
         for (final m in mutation.allMutations(data.contents,
@@ -502,7 +508,7 @@ class MutationTest {
     final tasks = <_MutantTask>[];
     var seen = 0;
     final end = limit == null ? null : skip + limit;
-    for (final mutation in data.configuration.mutations) {
+    for (final mutation in _activeMutations(data)) {
       data.results.system.verboseWriteLine('Pattern: ${mutation.pattern}');
       try {
         for (final mutated in mutation.allMutations(data.contents,
@@ -599,7 +605,7 @@ class MutationTest {
   /// order the classic path visits them.
   List<MutatedCode> _collectMutants(MutationData data) {
     final mutants = <MutatedCode>[];
-    for (final mutation in data.configuration.mutations) {
+    for (final mutation in _activeMutations(data)) {
       data.results.system.verboseWriteLine('Pattern: ${mutation.pattern}');
       try {
         for (final m in mutation.allMutations(data.contents,
