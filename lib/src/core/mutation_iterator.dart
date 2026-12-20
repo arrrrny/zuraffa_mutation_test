@@ -9,16 +9,22 @@ import 'package:mutation_test/src/core/range.dart';
 
 /// Iterator for all mutations in a given text.
 class MutationIterator implements Iterator<MutatedCode> {
-  MutationIterator(this.mutation, this.text, this.whitelist, this.exclusions,
-      {FileMutationIndex? index})
-      : _matches = mutation.pattern.allMatches(text).iterator,
-        _mutationIndex = index;
+  MutationIterator(
+    this.mutation,
+    this.text,
+    this.whitelist,
+    this.exclusions, {
+    FileMutationIndex? index,
+  }) : _matches = mutation.pattern.allMatches(text).iterator,
+       _mutationIndex = index,
+       _lineIndex = index?.lineIndex ?? LineIndex(text);
 
   final Mutation mutation;
   final String text;
   final List<Range> whitelist;
   final List<Range> exclusions;
   final FileMutationIndex? _mutationIndex;
+  final LineIndex _lineIndex;
   int _index = 0;
   bool _initialized = false;
 
@@ -39,7 +45,12 @@ class MutationIterator implements Iterator<MutatedCode> {
       while (advance) {
         if (_matches.moveNext()) {
           if (_isPositionOk(
-              whitelist, exclusions, text, _matches.current, _mutationIndex)) {
+            whitelist,
+            exclusions,
+            text,
+            _matches.current,
+            _mutationIndex,
+          )) {
             advance = false;
             _initialized = true;
           }
@@ -48,8 +59,10 @@ class MutationIterator implements Iterator<MutatedCode> {
         }
       }
     }
-    final mutatedText =
-        mutation.replacements[_index].replace(text, _matches.current);
+    final mutatedText = mutation.replacements[_index].replace(
+      text,
+      _matches.current,
+    );
 
     final line = createMutatedLine(
       _matches.current.start,
@@ -57,16 +70,51 @@ class MutationIterator implements Iterator<MutatedCode> {
       text,
       mutatedText,
       mutation,
+      lineIndex: _lineIndex,
     );
     line.replacementIndex = _index;
-    _current = MutatedCode(mutatedText, line,
-        start: _matches.current.start,
-        end: _matches.current.end,
-        match: _matches.current);
+    _current = MutatedCode(
+      mutatedText,
+      line,
+      start: _matches.current.start,
+      end: _matches.current.end,
+      match: _matches.current,
+    );
 
     _index += 1;
     return true;
   }
+}
+
+/// True for a zero-width match positioned on a newline: no code is mutated
+/// and the line mapping cannot represent it, so discovery skips it.
+bool isDegenerateNewlineMatch(String text, Match match) {
+  return match.start == match.end &&
+      text.length > match.start &&
+      text[match.start] == '\n';
+}
+
+/// Counts every mutant [mutation] produces in [text] without materializing
+/// the mutated texts - the fast path for dry counting. Parity with
+/// [MutationIterator] is exact: same zero-width skip, same position checks,
+/// and each accepted match yields one mutant per replacement.
+int countMutationsFor(
+  Mutation mutation,
+  String text,
+  List<Range> whitelist,
+  List<Range> exclusions, {
+  FileMutationIndex? index,
+}) {
+  var count = 0;
+  for (final match in mutation.pattern.allMatches(text)) {
+    if (isDegenerateNewlineMatch(text, match)) {
+      continue;
+    }
+    if (_isPositionOk(whitelist, exclusions, text, match, index)) {
+      count += mutation.replacements.length;
+    }
+  }
+  return count;
 }
 
 /// Checks if a [position] in [text] is inside the whitelists or if it is excluded.
@@ -74,15 +122,21 @@ class MutationIterator implements Iterator<MutatedCode> {
 /// With a precomputed [index] the answer is a pair of binary searches over the
 /// file's intervals; otherwise every range is scanned for every position.
 bool _isPositionOk(
-    List<Range> whitelist, List<Range> exclusions, String text, Match position,
-    [FileMutationIndex? index]) {
+  List<Range> whitelist,
+  List<Range> exclusions,
+  String text,
+  Match position, [
+  FileMutationIndex? index,
+]) {
   if (index != null) {
     return index.positionOk(position.start, position.end);
   }
-  final whitelisted = whitelist.isEmpty ||
+  final whitelisted =
+      whitelist.isEmpty ||
       (_isInRange(whitelist, text, position.start) &&
           _isInRange(whitelist, text, position.end));
-  final blacklisted = _isInRange(exclusions, text, position.start) ||
+  final blacklisted =
+      _isInRange(exclusions, text, position.start) ||
       _isInRange(exclusions, text, position.end);
   return whitelisted && !blacklisted;
 }

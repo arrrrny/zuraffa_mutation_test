@@ -629,13 +629,22 @@ class MutationTest {
     system.verboseWriteLine(
       'Counting mutations in file "${data.filename.path}"',
     );
-    return _doMutationTests(
-      data,
-      allowParallel: false,
-      functor: (MutationData data, MutatedCode mutated) async {
-        return true;
-      },
+    final index = FileMutationIndex(
+      data.contents,
+      data.filename.whitelist,
+      data.configuration.exclusions,
     );
+    var count = 0;
+    for (final mutation in _activeMutations(data)) {
+      count += countMutationsFor(
+        mutation,
+        data.contents,
+        data.filename.whitelist,
+        data.configuration.exclusions,
+        index: index,
+      );
+    }
+    return count;
   }
 
   /// Performs the mutation tests in [data].
@@ -732,6 +741,11 @@ class MutationTest {
     final tasks = <_MutantTask>[];
     var seen = 0;
     final end = limit == null ? null : skip + limit;
+    final index = FileMutationIndex(
+      data.contents,
+      data.filename.whitelist,
+      data.configuration.exclusions,
+    );
     for (final mutation in _activeMutations(data)) {
       data.results.system.verboseWriteLine('Pattern: ${mutation.pattern}');
       try {
@@ -739,6 +753,7 @@ class MutationTest {
           data.contents,
           data.filename.whitelist,
           data.configuration.exclusions,
+          index: index,
         )) {
           if (end != null && seen >= end) {
             return tasks;

@@ -2,6 +2,7 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
+import 'package:mutation_test/src/core/file_mutation_index.dart';
 import 'package:mutation_test/src/core/mutation.dart';
 import 'package:mutation_test/src/reports/string_helpers.dart';
 
@@ -139,8 +140,9 @@ MutatedLine createMutatedLine(
   int absoluteEnd,
   String original,
   String mutated,
-  Mutation mutation,
-) {
+  Mutation mutation, {
+  LineIndex? lineIndex,
+}) {
   if (absoluteStart < 0) {
     absoluteStart = 0;
   }
@@ -153,9 +155,10 @@ MutatedLine createMutatedLine(
   if (absoluteEnd > original.length) {
     absoluteEnd = original.length;
   }
-  var line = findLineFromPosition(original, absoluteStart);
-  final lineStart = findBeginOfLineFromPosition(original, absoluteStart);
-  final lineEnd = findEndOfLineFromPosition(original, absoluteEnd);
+  final index = lineIndex ?? LineIndex(original);
+  var line = index.lineAt(absoluteStart);
+  final lineStart = index.lineStart(absoluteStart);
+  final lineEnd = index.lineEnd(absoluteEnd);
   // this may be false if the mutation matches the newline character and starts there.
   final mutationStart = lineStart <= absoluteStart
       ? absoluteStart - lineStart
@@ -175,7 +178,7 @@ MutatedLine createMutatedLine(
   // the last character actually covered by the mutation decides the end line;
   // an empty match stays on its start line.
   final endLine = absoluteEnd > absoluteStart
-      ? findLineFromPosition(original, absoluteEnd - 1)
+      ? index.lineAt(absoluteEnd - 1)
       : line;
   return MutatedLine(
     line,
