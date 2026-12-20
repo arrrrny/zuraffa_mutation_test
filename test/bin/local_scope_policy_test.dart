@@ -234,7 +234,8 @@ void main() {
   File('${marker.path}').writeAsStringSync('spawned');
 }
 ''');
-      File('${subLib.path}/first.dart').writeAsStringSync('int first() => 1;\n');
+      File('${subLib.path}/first.dart')
+          .writeAsStringSync('int first() => 1;\n');
       File('${subLib.path}/second.dart')
           .writeAsStringSync('int second() => 2;\n');
       File('${sub.path}/scope.xml').writeAsStringSync('''
@@ -250,7 +251,8 @@ void main() {
 ''');
       _git(fixture, ['add', '-A']);
       _git(fixture, ['commit', '-qm', 'sub package']);
-      File('${subLib.path}/first.dart').writeAsStringSync('int first() => 10;\n');
+      File('${subLib.path}/first.dart')
+          .writeAsStringSync('int first() => 10;\n');
       _git(fixture, ['add', 'sub/lib/first.dart']);
       _git(fixture, ['commit', '-qm', 'change sub first']);
 
