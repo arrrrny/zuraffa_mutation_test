@@ -15,17 +15,24 @@ import 'mock_test_runner.dart';
 
 /// Builds a dry-run mutation test over the shared two-file fixture with an
 /// optional shard / deterministic flag.
-MutationTest build(
-    {Shard? shard,
-    bool deterministic = false,
-    ReportFormat format = ReportFormat.NONE}) {
-  final mutations = MutationTest([], 'out', false, true, format,
-      ruleFiles: [],
-      builtinRules: true,
-      quiet: true,
-      platform: MockPlatformFactory(),
-      shard: shard,
-      deterministic: deterministic);
+MutationTest build({
+  Shard? shard,
+  bool deterministic = false,
+  ReportFormat format = ReportFormat.NONE,
+}) {
+  final mutations = MutationTest(
+    [],
+    'out',
+    false,
+    true,
+    format,
+    ruleFiles: [],
+    builtinRules: true,
+    quiet: true,
+    platform: MockPlatformFactory(),
+    shard: shard,
+    deterministic: deterministic,
+  );
   final factory = mutations.platformFactory as MockPlatformFactory;
   final system = factory.system!;
   system.useRealFileSystem = false;
@@ -40,8 +47,10 @@ MutationTest build(
 
 /// Number of mutants actually recorded by the run - the executed slice,
 /// independent of the progress bar's arithmetic.
-int executed(MutationTest run) => run.reporter.testedFiles.values
-    .fold(0, (sum, file) => sum + file.mutationCount);
+int executed(MutationTest run) => run.reporter.testedFiles.values.fold(
+  0,
+  (sum, file) => sum + file.mutationCount,
+);
 
 void main() {
   group('sharded dry runs', () {
@@ -55,10 +64,16 @@ void main() {
 
       final total = executed(full);
       expect(total, greaterThan(0));
-      expect(executed(first) + executed(second), total,
-          reason: 'shard slices must partition the executed mutants');
-      expect((executed(first) - executed(second)).abs(), lessThanOrEqualTo(1),
-          reason: 'shard sizes differ by at most one');
+      expect(
+        executed(first) + executed(second),
+        total,
+        reason: 'shard slices must partition the executed mutants',
+      );
+      expect(
+        (executed(first) - executed(second)).abs(),
+        lessThanOrEqualTo(1),
+        reason: 'shard sizes differ by at most one',
+      );
     });
 
     test('U17: deterministic flag does not change the plan size', () async {
@@ -78,29 +93,44 @@ void main() {
         await run.runMutationTest();
         sum += executed(run);
       }
-      expect(sum, executed(full),
-          reason: 'all shards together cover every mutant exactly once');
-    });
-
-    test('U19: JSON shard metadata reports the plan total as totalInScope',
-        () async {
-      final full = build();
-      await full.runMutationTest();
-      final first = build(shard: const Shard(1, 2), format: ReportFormat.JSON);
-      await first.runMutationTest();
-
-      final system = (first.platformFactory as MockPlatformFactory).system!;
-      final text = system.argTexts.firstWhere(
-          (t) => t.trimLeft().startsWith('{') && t.contains('"schemaVersion"'));
-      final shard = (jsonDecode(text) as Map<String, dynamic>)['shard']
-          as Map<String, dynamic>;
-      expect(shard['index'], 1);
-      expect(shard['total'], 2);
-      expect(shard['mutantsInShard'], executed(first));
-      expect(shard['totalInScope'], executed(full),
-          reason: 'totalInScope is the whole plan, not this shard');
       expect(
-          shard['totalInScope'], greaterThan(shard['mutantsInShard'] as int));
+        sum,
+        executed(full),
+        reason: 'all shards together cover every mutant exactly once',
+      );
     });
+
+    test(
+      'U19: JSON shard metadata reports the plan total as totalInScope',
+      () async {
+        final full = build();
+        await full.runMutationTest();
+        final first = build(
+          shard: const Shard(1, 2),
+          format: ReportFormat.JSON,
+        );
+        await first.runMutationTest();
+
+        final system = (first.platformFactory as MockPlatformFactory).system!;
+        final text = system.argTexts.firstWhere(
+          (t) => t.trimLeft().startsWith('{') && t.contains('"schemaVersion"'),
+        );
+        final shard =
+            (jsonDecode(text) as Map<String, dynamic>)['shard']
+                as Map<String, dynamic>;
+        expect(shard['index'], 1);
+        expect(shard['total'], 2);
+        expect(shard['mutantsInShard'], executed(first));
+        expect(
+          shard['totalInScope'],
+          executed(full),
+          reason: 'totalInScope is the whole plan, not this shard',
+        );
+        expect(
+          shard['totalInScope'],
+          greaterThan(shard['mutantsInShard'] as int),
+        );
+      },
+    );
   });
 }

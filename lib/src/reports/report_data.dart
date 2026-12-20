@@ -32,23 +32,23 @@ class ReportData {
       results.detectedMutations
           .where((element) => element.mutation.index == index)
           .forEach((match) {
-        tmp.detectedMutations.add(match);
-      });
+            tmp.detectedMutations.add(match);
+          });
       results.undetectedMutations
           .where((element) => element.mutation.index == index)
           .forEach((match) {
-        tmp.undetectedMutations.add(match);
-      });
+            tmp.undetectedMutations.add(match);
+          });
       results.timeoutMutations
           .where((element) => element.mutation.index == index)
           .forEach((match) {
-        tmp.timeoutMutations.add(match);
-      });
+            tmp.timeoutMutations.add(match);
+          });
       results.notCoveredByTests
           .where((element) => element.mutation.index == index)
           .forEach((match) {
-        tmp.notCoveredByTests.add(match);
-      });
+            tmp.notCoveredByTests.add(match);
+          });
       if (tmp.mutationCount > 0) {
         rv[file] = tmp;
       }
@@ -128,8 +128,11 @@ class ReportData {
       case TestResult.Detected:
         system.verboseWriteLine('Found mutation with ${test.command}');
         if (test.command != null && test.command!.group.isNotEmpty) {
-          _groupStatistics.update(test.command!.group, (v) => v + 1,
-              ifAbsent: () => 1);
+          _groupStatistics.update(
+            test.command!.group,
+            (v) => v + 1,
+            ifAbsent: () => 1,
+          );
         }
         mutation.killingTest = test.killingTest;
         _totalFound += 1;

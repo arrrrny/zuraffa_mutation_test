@@ -34,7 +34,8 @@ class PathMatcher {
     final normalized = normalizedPath;
     if (normalized.isEmpty || _containsParentTraversal(normalized)) {
       throw MutationError(
-          'Paths must not be empty or contain "/.." - got "$path"');
+        'Paths must not be empty or contain "/.." - got "$path"',
+      );
     }
     for (final unit in normalized.codeUnits.indexed) {
       if (unit.$2 == 42) {

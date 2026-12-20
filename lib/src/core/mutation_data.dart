@@ -40,7 +40,14 @@ class MutationData {
 
   /// Constructor for the mutation data.
   /// The object is given to the test runner to run tests on the given [filename].
-  MutationData(this.configuration, this.test, this.filename, this.contents,
-      this.results, this.bar, this.coverageData,
-      {this.session});
+  MutationData(
+    this.configuration,
+    this.test,
+    this.filename,
+    this.contents,
+    this.results,
+    this.bar,
+    this.coverageData, {
+    this.session,
+  });
 }

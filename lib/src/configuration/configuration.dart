@@ -3,6 +3,7 @@
 // See LICENSE for the full text of the license
 
 import 'package:xml/xml.dart' as xml;
+import 'package:mutation_test/src/core/ast_mutation.dart';
 import 'package:mutation_test/src/core/core.dart';
 import 'package:mutation_test/src/reports/ratings.dart';
 import 'package:mutation_test/src/configuration/path_matcher.dart';
@@ -12,7 +13,7 @@ class TargetFile {
   final String path;
   final List<Range> whitelist;
   TargetFile(this.path, List<Range> whitelist)
-      : whitelist = List.unmodifiable(whitelist);
+    : whitelist = List.unmodifiable(whitelist);
 }
 
 /// Reads the xml configuration file
@@ -47,27 +48,46 @@ class Configuration {
   /// Lists the excluded sections in files
   List<Range> exclusions;
 
+  /// The mutation engine selected for Dart source files.
+  MutationEngine engine = MutationEngine.regex;
+
+  /// The AST mutation rules, populated when the AST engine is active.
+  List<Mutation> astMutations = [];
+
+  /// AST rule ids disabled through `<engine>` elements.
+  final Set<String> disabledAstRules = {};
+
+  /// Adds the builtin AST rules that were not disabled.
+  void addAstBuiltinRules() {
+    astMutations.addAll(
+      createAstMutations(
+        firstIndex: astMutations.length,
+        disabledRules: disabledAstRules,
+      ),
+    );
+  }
+
   Ratings ratings;
   bool dry;
   bool topLevelFound = false;
   SystemInteractions system;
 
   Configuration(this.system, this.dry)
-      : files = [],
-        excludedPaths = [],
-        mutations = [],
-        commands = [],
-        exclusions = [],
-        ratings = Ratings();
+    : files = [],
+      excludedPaths = [],
+      mutations = [],
+      commands = [],
+      exclusions = [],
+      ratings = Ratings();
 
   /// Constructs the configuration from an xml file in [path]
   Configuration.fromFile(String path, this.system, this.dry)
-      : files = [],
-        excludedPaths = [],
-        mutations = [],
-        commands = [],
-        exclusions = [],
-        ratings = Ratings() {
+    : files = [],
+      excludedPaths = [],
+      mutations = [],
+      commands = [],
+      exclusions = [],
+      ratings = Ratings() {
     addRulesFromFile(path);
   }
 
@@ -118,7 +138,8 @@ class Configuration {
     const path = 'pubspec.yaml';
     if (!system.fileExists(path)) {
       system.writeLine(
-          'Failed to detect test commands: no "$path" found in the current working directory!');
+        'Failed to detect test commands: no "$path" found in the current working directory!',
+      );
       return;
     }
     final pubSpec = system.readFile(path);
@@ -127,11 +148,13 @@ class Configuration {
     if (pubSpec.contains('flutter:') &&
         pubSpec.contains(RegExp(r'sdk:[ \t]*flutter'))) {
       system.verboseWriteLine(
-          'Assuming a flutter project based on the contents of "$path". Using "flutter test".');
+        'Assuming a flutter project based on the contents of "$path". Using "flutter test".',
+      );
       _addInferredCommand('flutter test', 'flutter', ['test']);
     } else {
       system.verboseWriteLine(
-          'Assuming a dart project based on the contents of "$path". Using "dart test".');
+        'Assuming a dart project based on the contents of "$path". Using "dart test".',
+      );
       _addInferredCommand('dart test', 'dart', ['test']);
     }
   }
@@ -149,10 +172,13 @@ class Configuration {
   /// That means at least one input file, one test command and
   /// one mutation rule.
   void validate() {
-    if ((files.isEmpty) || mutations.isEmpty || commands.isEmpty) {
+    if ((files.isEmpty) ||
+        (mutations.isEmpty && astMutations.isEmpty) ||
+        commands.isEmpty) {
       throw MutationError(
-          'At least one entry in the configuration for each of the following elements is needed:\n'
-          'files: ${files.length} mutation rules: ${mutations.length} verification commands: ${commands.length}');
+        'At least one entry in the configuration for each of the following elements is needed:\n'
+        'files: ${files.length} mutation rules: ${mutations.length + astMutations.length} verification commands: ${commands.length}',
+      );
     }
     ratings.sanitize();
   }
@@ -162,12 +188,14 @@ class Configuration {
     topLevelFound = true;
     if (str == null) {
       throw MutationError(
-          'No version attribute found in xml element <mutations>!');
+        'No version attribute found in xml element <mutations>!',
+      );
     }
     final double version = double.parse(str);
     if (version != 1.0 && version != 1.1 && version != 1.2) {
       throw MutationError(
-          'Configuration file version not supported! version="$str" is not one of [1.0, 1.1, 1.2]');
+        'Configuration file version not supported! version="$str" is not one of [1.0, 1.1, 1.2]',
+      );
     }
     system.verboseWriteLine('- configuration file version $str');
 
@@ -179,6 +207,8 @@ class Configuration {
       _processXMLNode(el, 'directory', _addDirectory);
     });
     system.verboseWriteLine(' ${files.length} input files');
+
+    _processXMLNode(root, 'engine', _parseEngine);
 
     _processXMLNode(root, 'rules', (xml.XmlElement el) {
       _processXMLNode(el, 'literal', _addLiteralRule);
@@ -201,15 +231,65 @@ class Configuration {
       _processXMLNode(el, 'command', _addCommand);
     });
     system.verboseWriteLine(
-        ' ${commands.length} commands will be executed to detect mutations');
+      ' ${commands.length} commands will be executed to detect mutations',
+    );
 
     _processXMLNode(root, 'threshold', _parseThreshold);
   }
 
   void _processXMLNode(
-      xml.XmlElement root, String type, void Function(xml.XmlElement) functor) {
+    xml.XmlElement root,
+    String type,
+    void Function(xml.XmlElement) functor,
+  ) {
     for (var element in root.findAllElements(type)) {
       functor(element);
+    }
+  }
+
+  /// Parses an `<engine mode="..."/>` element and its optional `<rule>` children.
+  void _parseEngine(xml.XmlElement element) {
+    final mode = element.getAttribute('mode');
+    if (mode == null) {
+      throw MutationError(
+        '<engine> needs a mode attribute ("regex" or "ast")!',
+      );
+    }
+    if (mode == 'regex') {
+      engine = MutationEngine.regex;
+    } else if (mode == 'ast') {
+      engine = MutationEngine.ast;
+    } else {
+      throw MutationError(
+        'Unsupported <engine> mode "$mode"! Use "regex" or "ast".',
+      );
+    }
+    _processXMLNode(element, 'rule', _parseAstRuleToggle);
+  }
+
+  /// Parses a `<rule id="..." enabled="true|false"/>` AST rule toggle.
+  void _parseAstRuleToggle(xml.XmlElement element) {
+    final id = element.getAttribute('id');
+    if (id == null) {
+      throw MutationError(
+        'Every <rule> inside <engine> needs an id attribute!',
+      );
+    }
+    if (!astRuleDefinitions.any((rule) => rule.id == id)) {
+      throw MutationError(
+        'Unknown AST rule id "$id"!\n'
+        'Known rules: ${astRuleDefinitions.map((rule) => rule.id).join(', ')}',
+      );
+    }
+    final enabled = element.getAttribute('enabled');
+    if (enabled == null || enabled == 'true') {
+      disabledAstRules.remove(id);
+    } else if (enabled == 'false') {
+      disabledAstRules.add(id);
+    } else {
+      throw MutationError(
+        'The enabled attribute of an AST <rule> must be "true" or "false", got "$enabled"!',
+      );
     }
   }
 
@@ -223,8 +303,10 @@ class Configuration {
     _addFilesFromPatternToTargetList(pattern, whitelist);
   }
 
-  void _addFilesFromPatternToTargetList(PathMatcher pattern,
-      [List<Range> whitelist = const <Range>[]]) {
+  void _addFilesFromPatternToTargetList(
+    PathMatcher pattern, [
+    List<Range> whitelist = const <Range>[],
+  ]) {
     if (!pattern.hasWildcards) {
       if (!system.fileExists(pattern.path)) {
         throw MutationError('Input file "${pattern.path}" not found!');
@@ -232,7 +314,10 @@ class Configuration {
       files.add(TargetFile(pattern.path, whitelist));
     } else {
       final allContents = system.listDirectoryContents(
-          pattern.directoryBeforeFirstWildcard, true, []);
+        pattern.directoryBeforeFirstWildcard,
+        true,
+        [],
+      );
       for (final input in allContents) {
         if (pattern.matches(input)) {
           files.add(TargetFile(pattern.normalizePath(input), whitelist));
@@ -257,19 +342,23 @@ class Configuration {
       final pat = el.getAttribute('pattern');
       if (pat == null) {
         throw MutationError(
-            '<matching> tokens must have a pattern as attribute!');
+          '<matching> tokens must have a pattern as attribute!',
+        );
       }
       patterns.add(RegExp(pat));
     });
-    files.addAll(system
-        .listDirectoryContents(path, recurse, patterns)
-        .map((e) => TargetFile(e, [])));
+    files.addAll(
+      system
+          .listDirectoryContents(path, recurse, patterns)
+          .map((e) => TargetFile(e, [])),
+    );
   }
 
   void _parseThreshold(xml.XmlElement element) {
     if (ratings.initialized) {
       throw MutationError(
-          'There must be only one <threshold> element in the inputs!');
+        'There must be only one <threshold> element in the inputs!',
+      );
     }
     final failure = element.getAttribute('failure');
     if (failure == null) {
@@ -282,7 +371,8 @@ class Configuration {
       final name = el.getAttribute('name');
       if (lowerBound == null || name == null) {
         throw MutationError(
-            '<rating> needs attributes "over" and "name" - got $lowerBound, $name');
+          '<rating> needs attributes "over" and "name" - got $lowerBound, $name',
+        );
       }
       ratings.addRating(double.parse(lowerBound), name);
     });
@@ -348,15 +438,20 @@ class Configuration {
     if (group != null) {
       cmd.group = group;
     }
-    final expected =
-        _parseReturnValue(element.getAttribute('expected'), 'expected');
+    final expected = _parseReturnValue(
+      element.getAttribute('expected'),
+      'expected',
+    );
     final expectedReturn = _parseReturnValue(
-        element.getAttribute('expected-return'), 'expected-return');
+      element.getAttribute('expected-return'),
+      'expected-return',
+    );
     if (expected != null &&
         expectedReturn != null &&
         expected != expectedReturn) {
       throw MutationError(
-          'Conflicting return values in <command>: expected="$expected" and expected-return="$expectedReturn"!');
+        'Conflicting return values in <command>: expected="$expected" and expected-return="$expectedReturn"!',
+      );
     }
     final parsedExpected = expectedReturn ?? expected;
     if (parsedExpected != null) {
@@ -378,7 +473,8 @@ class Configuration {
         cmd.failFast = false;
       } else {
         throw MutationError(
-            'The fail-fast attribute of a <command> must be "true" or "false", got "$failFast"!');
+          'The fail-fast attribute of a <command> must be "true" or "false", got "$failFast"!',
+        );
       }
     }
     final reporter = element.getAttribute('reporter');
@@ -386,7 +482,8 @@ class Configuration {
       final trimmed = reporter.trim();
       if (trimmed.isEmpty) {
         throw MutationError(
-            'The reporter attribute of a <command> must not be empty!');
+          'The reporter attribute of a <command> must not be empty!',
+        );
       }
       cmd.reporter = trimmed;
     }
@@ -395,7 +492,8 @@ class Configuration {
       final parsed = int.tryParse(retry);
       if (parsed == null || parsed < 0) {
         throw MutationError(
-            'The retry attribute of a <command> must be a non negative integer, got "$retry"!');
+          'The retry attribute of a <command> must be a non negative integer, got "$retry"!',
+        );
       }
       cmd.retry = parsed;
     }
@@ -424,7 +522,8 @@ class Configuration {
         return TestSelection.imports;
       default:
         throw MutationError(
-            'Unsupported select-tests value "$value" - expected one of [none, imports]');
+          'Unsupported select-tests value "$value" - expected one of [none, imports]',
+        );
     }
   }
 
@@ -434,8 +533,11 @@ class Configuration {
     if (str == null) {
       throw MutationError('Each <literal> must have a text attribute!');
     }
-    final mutation =
-        Mutation(mutations.length, str, id: element.getAttribute('id'));
+    final mutation = Mutation(
+      mutations.length,
+      str,
+      id: element.getAttribute('id'),
+    );
     for (var child in element.findAllElements('mutation')) {
       final replacement = child.getAttribute('text');
       if (replacement == null) {
@@ -445,15 +547,19 @@ class Configuration {
     }
     if (mutation.replacements.isEmpty) {
       throw MutationError(
-          'Each <literal> rule must have at least one <mutation> child!');
+        'Each <literal> rule must have at least one <mutation> child!',
+      );
     }
     mutations.add(mutation);
   }
 
   /// Adds a regular expression text replacement rule from [element]
   void _addRegexRule(xml.XmlElement element) {
-    final mutation = Mutation(mutations.length, _parseRegEx(element),
-        id: element.getAttribute('id'));
+    final mutation = Mutation(
+      mutations.length,
+      _parseRegEx(element),
+      id: element.getAttribute('id'),
+    );
     for (var child in element.findAllElements('mutation')) {
       final replacement = child.getAttribute('text');
       if (replacement == null) {
@@ -463,7 +569,8 @@ class Configuration {
     }
     if (mutation.replacements.isEmpty) {
       throw MutationError(
-          'Each <regex> rule must have at least one <mutation> child!');
+        'Each <regex> rule must have at least one <mutation> child!',
+      );
     }
     mutations.add(mutation);
   }

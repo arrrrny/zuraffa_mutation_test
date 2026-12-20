@@ -7,8 +7,10 @@ import 'package:mutation_test/src/core/test_runner.dart';
 
 /// A Factory class injected into the mutation test interface.
 class PlatformFactory {
-  SystemInteractions createSystemInteractions(
-      {bool verbose = false, bool quiet = false}) {
+  SystemInteractions createSystemInteractions({
+    bool verbose = false,
+    bool quiet = false,
+  }) {
     return SystemInteractions(verbose, quiet);
   }
 

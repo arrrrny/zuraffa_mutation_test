@@ -39,10 +39,15 @@ class MutatedLine {
   /// the order in the list of replacements for this rule
   int replacementIndex = 0;
 
-  MutatedLine(this.line, int first, int last, this.original, this.mutated,
-      this.mutation,
-      {int? endLine})
-      : lineEnd = endLine != null && endLine > line ? endLine : line {
+  MutatedLine(
+    this.line,
+    int first,
+    int last,
+    this.original,
+    this.mutated,
+    this.mutation, {
+    int? endLine,
+  }) : lineEnd = endLine != null && endLine > line ? endLine : line {
     /// make wrong states impossible to represent
     start = first >= 0 ? first : 0;
     end = last <= original.length ? last : original.length;
@@ -67,7 +72,8 @@ class MutatedLine {
 
   String _formatRemoved(bool escape) {
     final rv = StringBuffer(
-        '&nbsp;&nbsp;&nbsp;&nbsp;<span style="background-color: rgb(255, 200, 200);">');
+      '&nbsp;&nbsp;&nbsp;&nbsp;<span style="background-color: rgb(255, 200, 200);">',
+    );
     rv.write('- ${_escapeChars(original.substring(0, start), escape)}');
     rv.write('<span style="background-color: rgb(255, 50, 50);">');
     rv.write(_escapeChars(original.substring(start, end), escape));
@@ -80,7 +86,8 @@ class MutatedLine {
   String _formatAdded(bool escape) {
     final begin = start < mutated.length ? start : 0;
     final rv = StringBuffer(
-        '&nbsp;&nbsp;&nbsp;&nbsp;<span style="background-color: rgb(200, 255, 200);">');
+      '&nbsp;&nbsp;&nbsp;&nbsp;<span style="background-color: rgb(200, 255, 200);">',
+    );
     rv.write('+ ${_escapeChars(mutated.substring(0, begin), escape)}');
     rv.write('<span style="background-color: rgb(50, 255, 50);">');
     var mutationEnd = end + mutated.length - original.length;
@@ -150,8 +157,9 @@ MutatedLine createMutatedLine(
   final lineStart = findBeginOfLineFromPosition(original, absoluteStart);
   final lineEnd = findEndOfLineFromPosition(original, absoluteEnd);
   // this may be false if the mutation matches the newline character and starts there.
-  final mutationStart =
-      lineStart <= absoluteStart ? absoluteStart - lineStart : 0;
+  final mutationStart = lineStart <= absoluteStart
+      ? absoluteStart - lineStart
+      : 0;
   // if the mutation begin is on the newline character, we want to add one to the line number
   if (absoluteStart + 1 == lineStart) {
     line += 1;
@@ -160,8 +168,10 @@ MutatedLine createMutatedLine(
   // correct the end position in case the length changed.
   final mutationEnd =
       mutationEndInOriginal - (original.length - mutated.length);
-  final lineEndMutated =
-      findEndOfLineFromPosition(mutated, lineStart + mutationEnd);
+  final lineEndMutated = findEndOfLineFromPosition(
+    mutated,
+    lineStart + mutationEnd,
+  );
   // the last character actually covered by the mutation decides the end line;
   // an empty match stays on its start line.
   final endLine = absoluteEnd > absoluteStart

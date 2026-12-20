@@ -4,6 +4,7 @@
 
 import 'package:mutation_test/src/core/range.dart';
 import 'package:test/test.dart';
+
 import 'dart:io';
 
 void main() {
@@ -14,9 +15,7 @@ void main() {
   final exclusion2 = TokenRange('//', '\n');
   final exclusion3 = LineRange(2, 3);
   final exclusion4 = RegexRange(RegExp(r'\/[*].*?[*]\/', dotAll: true));
-  final exclusion5 = RegexRange(RegExp(
-    r'//.*\n',
-  ));
+  final exclusion5 = RegexRange(RegExp(r'//.*\n'));
   final exclusion6 = RegexRange(RegExp(r'[\s]for[\s]*\([\s\S].*?\)[\s]*{'));
 
   test('exclusion multiline 1', () {
@@ -115,14 +114,18 @@ void main() {
     test('double quote strings', () {
       for (var i = 0; i < textStrSingleQuote.length; i++) {
         expect(exclusionStrDoubleQuote.isInRange(textStrSingleQuote, i), false);
-        expect(exclusionStrDoubleQuote.isInRange(textStrDoubleQuote, i),
-            8 <= i && i <= 21);
+        expect(
+          exclusionStrDoubleQuote.isInRange(textStrDoubleQuote, i),
+          8 <= i && i <= 21,
+        );
       }
     });
     test('single quote strings', () {
       for (var i = 0; i < textStrSingleQuote.length; i++) {
-        expect(exclusionStrSingleQuote.isInRange(textStrSingleQuote, i),
-            8 <= i && i <= 21);
+        expect(
+          exclusionStrSingleQuote.isInRange(textStrSingleQuote, i),
+          8 <= i && i <= 21,
+        );
         expect(exclusionStrSingleQuote.isInRange(textStrDoubleQuote, i), false);
       }
     });

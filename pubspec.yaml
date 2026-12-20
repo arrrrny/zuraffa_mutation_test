@@ -6,7 +6,7 @@ repository: https://github.com/domohuhn/mutation-test
 issue_tracker: https://github.com/domohuhn/mutation-test/issues
 
 environment:
-  sdk: '>=3.0.0 <4.0.0'
+  sdk: '>=3.13.0 <4.0.0'
 
 executables:
   mutation_test:
@@ -16,6 +16,7 @@ dependencies:
   crypto: ^3.0.0
   xml: ^7.0.0
   path: ^1.8.3
+  analyzer: ^14.8.0
 
 dev_dependencies:
   lints: ^6.0.0

@@ -15,8 +15,11 @@ void main() {
 
     test('U2: rejects out-of-range and malformed specs', () {
       for (final bad in ['0/4', '3/2', '1/0', 'a/b', '1', '', '-1/4', '2/2x']) {
-        expect(() => Shard.parse(bad), throwsA(isA<MutationError>()),
-            reason: '"$bad" must be rejected');
+        expect(
+          () => Shard.parse(bad),
+          throwsA(isA<MutationError>()),
+          reason: '"$bad" must be rejected',
+        );
       }
       expect(() => Shard.parse('5/4'), throwsA(isA<MutationError>()));
     });

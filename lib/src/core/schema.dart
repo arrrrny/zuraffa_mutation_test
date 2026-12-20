@@ -33,7 +33,12 @@ class SchemaMutant {
   /// [mutatedText] is the full file content with this mutant applied and
   /// [source] is the unmodified file content.
   factory SchemaMutant.fromMutatedCode(
-      String id, int start, int end, String mutatedText, String source) {
+    String id,
+    int start,
+    int end,
+    String mutatedText,
+    String source,
+  ) {
     final original = source.substring(start, end);
     final length = (end - start) + (mutatedText.length - source.length);
     final replacement = mutatedText.substring(start, start + length);
@@ -62,7 +67,8 @@ class SchemaHelpers {
   ///
   /// Everything is kept on a single line and inserted after the last
   /// directive so that no line number of the original source moves.
-  String get declarations => "import 'dart:io' as $ioPrefix; "
+  String get declarations =>
+      "import 'dart:io' as $ioPrefix; "
       'final String $activeId = $ioPrefix'
       ".Platform.environment['$activeMutantEnvironmentVariable'] ?? ''; "
       'bool $guardFunction(String id) => $activeId == id;';
@@ -84,9 +90,15 @@ class SchemaGuard {
   /// Whether the guard is an expression or a statement.
   final bool expression;
 
-  SchemaGuard(this.mutant, this.start, this.end, this.original,
-      this.replacement, this.guard,
-      {required this.expression});
+  SchemaGuard(
+    this.mutant,
+    this.start,
+    this.end,
+    this.original,
+    this.replacement,
+    this.guard, {
+    required this.expression,
+  });
 }
 
 /// A mutant that could not be expressed as a guard.
@@ -155,9 +167,10 @@ class SchemaEngine {
       return SchemaPlan([], [
         for (final mutant in mutants)
           SchemaFallback(
-              mutant,
-              'part files cannot import the runtime helper - '
-              'the mutation needs the classic path')
+            mutant,
+            'part files cannot import the runtime helper - '
+            'the mutation needs the classic path',
+          ),
       ]);
     }
     final helpers = SchemaEngine.helpers(source);
@@ -170,8 +183,9 @@ class SchemaEngine {
     for (final mutant in mutants) {
       final guard = _guardFor(source, mutant, helpers, mask, pairs);
       if (guard == null) {
-        fallbacks
-            .add(SchemaFallback(mutant, _fallbackReason(source, mutant, mask)));
+        fallbacks.add(
+          SchemaFallback(mutant, _fallbackReason(source, mutant, mask)),
+        );
       } else {
         guards.add(guard);
       }
@@ -184,7 +198,8 @@ class SchemaEngine {
   /// A mutation nested in the guard of another one lands in a later batch.
   /// The result is deterministic for a given input order.
   static List<List<SchemaGuard>> partition(List<SchemaGuard> guards) {
-    final remaining = [...guards]..sort((lhs, rhs) {
+    final remaining = [...guards]
+      ..sort((lhs, rhs) {
         final byStart = lhs.start.compareTo(rhs.start);
         return byStart != 0 ? byStart : lhs.end.compareTo(rhs.end);
       });
@@ -212,8 +227,13 @@ class SchemaEngine {
   ///
   /// [mask] and [pairs] are [codeMask] and the bracket pairs of [source];
   /// [plan] builds them once and passes them to every mutant.
-  static SchemaGuard? _guardFor(String source, SchemaMutant mutant,
-      SchemaHelpers helpers, List<bool> mask, List<_Pair> pairs) {
+  static SchemaGuard? _guardFor(
+    String source,
+    SchemaMutant mutant,
+    SchemaHelpers helpers,
+    List<bool> mask,
+    List<_Pair> pairs,
+  ) {
     if (mutant.start < 0 ||
         mutant.end > source.length ||
         mutant.start >= mutant.end) {
@@ -230,7 +250,13 @@ class SchemaEngine {
       final opener = source[pair.open];
       if (opener == '(' || opener == '[') {
         final chunk = _chunkContaining(
-            source, mask, pair.open + 1, pair.close, mutant.start, mutant.end);
+          source,
+          mask,
+          pair.open + 1,
+          pair.close,
+          mutant.start,
+          mutant.end,
+        );
         if (chunk != null &&
             _isExpressionChunk(source.substring(chunk[0], chunk[1]))) {
           return _expressionGuard(source, mutant, chunk[0], chunk[1], helpers);
@@ -242,7 +268,10 @@ class SchemaEngine {
 
   /// Explains why [mutant] could not be planned as a guard.
   static String _fallbackReason(
-      String source, SchemaMutant mutant, List<bool> mask) {
+    String source,
+    SchemaMutant mutant,
+    List<bool> mask,
+  ) {
     if (mutant.original.contains('\n') || mutant.replacement.contains('\n')) {
       return 'the mutation spans multiple lines';
     }
@@ -256,15 +285,19 @@ class SchemaEngine {
   static String render(String source, List<SchemaGuard> guards) {
     final helpers = SchemaEngine.helpers(source);
     final insert = directiveInsertOffset(source);
-    final operations = <_Operation>[
-      _Operation(insert < 0 ? 0 : insert, insert < 0 ? 0 : insert,
-          ' ${helpers.declarations} '),
-      for (final guard in guards)
-        _Operation(guard.start, guard.end, guard.guard),
-    ]..sort((lhs, rhs) {
-        final byStart = lhs.start.compareTo(rhs.start);
-        return byStart != 0 ? byStart : lhs.end.compareTo(rhs.end);
-      });
+    final operations =
+        <_Operation>[
+          _Operation(
+            insert < 0 ? 0 : insert,
+            insert < 0 ? 0 : insert,
+            ' ${helpers.declarations} ',
+          ),
+          for (final guard in guards)
+            _Operation(guard.start, guard.end, guard.guard),
+        ]..sort((lhs, rhs) {
+          final byStart = lhs.start.compareTo(rhs.start);
+          return byStart != 0 ? byStart : lhs.end.compareTo(rhs.end);
+        });
     final buffer = StringBuffer();
     var cursor = 0;
     for (final operation in operations) {
@@ -311,7 +344,8 @@ class SchemaEngine {
       if (lineStart == 0 && trimmed.startsWith('#!')) {
         continue;
       }
-      final directive = trimmed.startsWith('import ') ||
+      final directive =
+          trimmed.startsWith('import ') ||
           trimmed.startsWith('export ') ||
           trimmed.startsWith('library ') ||
           trimmed.startsWith('part ');
@@ -412,7 +446,8 @@ List<bool> codeMask(String source) {
       continue;
     }
     if (c == "'" || c == '"') {
-      final raw = i > 0 &&
+      final raw =
+          i > 0 &&
           source[i - 1] == 'r' &&
           (i < 2 || !_isIdentifier(source[i - 2]));
       final triple =
@@ -524,11 +559,18 @@ List<_Pair> _bracketPairs(String source, List<bool> mask) {
 /// contains [[start], [end]), trimmed. Returns null if the mutant crosses a
 /// chunk boundary.
 List<int>? _chunkContaining(
-    String source, List<bool> mask, int from, int to, int start, int end) {
+  String source,
+  List<bool> mask,
+  int from,
+  int to,
+  int start,
+  int end,
+) {
   var depth = 0;
   var chunkStart = from;
   for (var i = from; i <= to; i++) {
-    final split = i == to ||
+    final split =
+        i == to ||
         (mask[i] && (source[i] == ',' || source[i] == ';') && depth == 0);
     if (!split) {
       if (mask[i]) {
@@ -576,14 +618,26 @@ bool _isExpressionChunk(String chunk) {
   return !_rejectedStatement(chunk);
 }
 
-SchemaGuard _expressionGuard(String source, SchemaMutant mutant, int start,
-    int end, SchemaHelpers helpers) {
+SchemaGuard _expressionGuard(
+  String source,
+  SchemaMutant mutant,
+  int start,
+  int end,
+  SchemaHelpers helpers,
+) {
   final original = source.substring(start, end);
   final replacement = _apply(original, mutant, start);
   final guard =
       "(${helpers.guardFunction}('${mutant.id}') ? ($replacement) : ($original))";
-  return SchemaGuard(mutant, start, end, original, replacement, guard,
-      expression: true);
+  return SchemaGuard(
+    mutant,
+    start,
+    end,
+    original,
+    replacement,
+    guard,
+    expression: true,
+  );
 }
 
 String _apply(String segment, SchemaMutant mutant, int segmentStart) {
@@ -594,8 +648,12 @@ String _apply(String segment, SchemaMutant mutant, int segmentStart) {
       segment.substring(relEnd);
 }
 
-SchemaGuard? _statementGuard(String source, List<bool> mask,
-    SchemaMutant mutant, SchemaHelpers helpers) {
+SchemaGuard? _statementGuard(
+  String source,
+  List<bool> mask,
+  SchemaMutant mutant,
+  SchemaHelpers helpers,
+) {
   final lineStart = source.lastIndexOf('\n', mutant.start - 1) + 1;
   var lineEnd = source.indexOf('\n', mutant.end);
   if (lineEnd < 0) {
@@ -628,7 +686,12 @@ SchemaGuard? _statementGuard(String source, List<bool> mask,
   final expression = _expressionRegion(source, mask, start, end, mutant);
   if (expression != null) {
     return _expressionGuard(
-        source, mutant, expression[0], expression[1], helpers);
+      source,
+      mutant,
+      expression[0],
+      expression[1],
+      helpers,
+    );
   }
   if (!_isBalanced(source, mask, start, end)) {
     return null;
@@ -639,8 +702,15 @@ SchemaGuard? _statementGuard(String source, List<bool> mask,
   final replacement = _apply(original, mutant, start);
   final guard =
       "if (${helpers.guardFunction}('${mutant.id}')) { $replacement } else { $original }";
-  return SchemaGuard(mutant, start, end, original, replacement, guard,
-      expression: false);
+  return SchemaGuard(
+    mutant,
+    start,
+    end,
+    original,
+    replacement,
+    guard,
+    expression: false,
+  );
 }
 
 bool _isBalanced(String source, List<bool> mask, int start, int end) {
@@ -668,7 +738,12 @@ bool _isBalanced(String source, List<bool> mask, int start, int end) {
 /// before the mutant and ends at the next top level `;`. Returns null if the
 /// line has no such boundary.
 List<int>? _expressionRegion(
-    String source, List<bool> mask, int start, int end, SchemaMutant mutant) {
+  String source,
+  List<bool> mask,
+  int start,
+  int end,
+  SchemaMutant mutant,
+) {
   var boundary = -1;
   var depth = 0;
   for (var i = start; i < end; i++) {

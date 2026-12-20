@@ -125,6 +125,33 @@ There is also an experimental option to exclude strings without interpolation as
 dart run mutation_test --exclude-strings
 ```
 
+### Dart AST engine
+
+For Dart projects the mutants can be generated from the AST instead of text
+replacements. The AST engine parses every `.dart` input with
+`package:analyzer` and only mutates executable code: comments, imports,
+exports, parts, annotations, type annotations and string literals are never
+entered, so a rule like `-` -> `+` cannot corrupt `'webview-session'` or
+`RegExp(r'[A-Za-z0-9+/=]')`.
+
+```bash
+dart run mutation_test --engine=ast
+```
+
+The engine can also be selected in an XML document with
+`<engine mode="ast"/>`. Every AST rule has a stable `builtin.ast.*` id and can
+be disabled individually:
+
+```xml
+<engine mode="ast">
+  <rule id="builtin.ast.if.condition" enabled="false"/>
+</engine>
+```
+
+`--engine=regex` remains the default, and non Dart input files always use the
+text based rules. A Dart file that cannot be parsed fails the run with a
+`MutationError` that names the file and the parse diagnostics.
+
 ## Features
   - Fully configurable mutation rules via XML documents and regular expressions
   - Sections of files can be whitelisted on a per file basis
@@ -372,7 +399,9 @@ Here is a table of all XML elements that are parsed by this program:
 
 | Element     | Children                        | Attributes  | Description |
 | ---------   | ------------------------------- | ----------- | ----------- |
-| mutations   | files, rules, exclude, commands | version     | Top level element |
+| mutations   | files, rules, exclude, commands, engine | version     | Top level element |
+| engine      | rule                            | mode        | Selects the mutation engine for Dart files (`regex` or `ast`). |
+| rule        |                                 | id, enabled | Enables (`true`, default) or disables (`false`) one AST rule by its `builtin.ast.*` id. |
 | files       | file                            |             | Holds the list of files to mutate |
 | directories | directory                       | recursive   | Holds the list of directories to search for files |
 | exclude     | token, regex, lines, file, directory            |             | Holds the list of exclusions from mutations. |
@@ -412,6 +441,7 @@ The program accepts the following command line arguments:
 | -o             | --output=<directory>      | Sets the output directory (defaults to ".")                                                               |
 | -f             | --format                  | Sets the report file format \[html (default), junit, xunit, json, md, xml, all, none\]. md and xml are deprecated. |
 | -r             | --rules=<path to XML file>| Overrides the builtin rule set with the rules in the given XML Document                                    |
+|                | --engine=<regex\|ast>    | Selects the mutation engine for Dart source files (default regex). ast skips comments, annotations, imports and string literals. |
 |                | --exclude-strings         | Adds experimental string exclusion                                                                         |
 |                | --shard=<index/total>     | Runs only the slice of the mutant plan for shard \<index\> of \<total\> (e.g. "2/8"), so one mutation run can be split across CI jobs. |
 |                | --deterministic           | Renders machine-readable reports with normalized volatile fields (timestamps, hostname, elapsed times) for byte-identical output. |

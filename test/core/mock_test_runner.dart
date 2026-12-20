@@ -24,12 +24,15 @@ class MockTestRunner extends TestRunner {
   TestReport rvReport = TestReport(TestResult.Detected);
 
   @override
-  Future<TestReport> run(Configuration config, SystemInteractions system,
-      {bool outputOnFailure = false,
-      Map<String, String>? environment,
-      bool Function(Command)? include,
-      bool allowEarlyKill = true,
-      String? targetFile}) async {
+  Future<TestReport> run(
+    Configuration config,
+    SystemInteractions system, {
+    bool outputOnFailure = false,
+    Map<String, String>? environment,
+    bool Function(Command)? include,
+    bool allowEarlyKill = true,
+    String? targetFile,
+  }) async {
     runCallCount++;
     environments.add(environment);
     if (scripted.isNotEmpty) {

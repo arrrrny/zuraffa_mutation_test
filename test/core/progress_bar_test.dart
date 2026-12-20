@@ -24,7 +24,9 @@ void main() {
     bar.totalSuffix = 'MB';
     bar.update(40);
     expect(
-        bar.toString(), '[================>                 ]  50% (40/80MB)');
+      bar.toString(),
+      '[================>                 ]  50% (40/80MB)',
+    );
   });
 
   test('Progress bar - Almost full ', () {
@@ -32,7 +34,9 @@ void main() {
     bar.totalSuffix = 'MB';
     bar.update(79);
     expect(
-        bar.toString(), '[=================================>]  99% (79/80MB)');
+      bar.toString(),
+      '[=================================>]  99% (79/80MB)',
+    );
   });
 
   test('Progress bar - Full ', () {
@@ -40,7 +44,9 @@ void main() {
     bar.totalSuffix = 'MB';
     bar.update(80);
     expect(
-        bar.toString(), '[=====================================] 100% (80MB)');
+      bar.toString(),
+      '[=====================================] 100% (80MB)',
+    );
   });
 
   test('Progress bar - No total ', () {
@@ -49,7 +55,9 @@ void main() {
     bar.totalSuffix = 'MB';
     bar.update(40);
     expect(
-        bar.toString(), '[=====================>                      ]  50%');
+      bar.toString(),
+      '[=====================>                      ]  50%',
+    );
   });
 
   test('Progress bar - No percent ', () {
@@ -58,7 +66,9 @@ void main() {
     bar.totalSuffix = 'MB';
     bar.update(40);
     expect(
-        bar.toString(), '[==================>                   ] (40/80MB)');
+      bar.toString(),
+      '[==================>                   ] (40/80MB)',
+    );
   });
 
   test('Progress bar - No text ', () {
@@ -94,8 +104,11 @@ void main() {
 
   test('Progress bar - Narrow width degrades without throwing', () {
     final bar = ProgressBar(10000, width: 10);
-    expect(bar.toString(), '0% (0/10000)',
-        reason: 'no dangling closing bracket when the bar is dropped');
+    expect(
+      bar.toString(),
+      '0% (0/10000)',
+      reason: 'no dangling closing bracket when the bar is dropped',
+    );
   });
 
   test('Progress bar - High counts with default width do not throw', () {

@@ -139,21 +139,25 @@ export 'c.dart';
       expect(graph.impactedTests('lib/foo.dart'), ['test/foo_test.dart']);
     });
 
-    test('part of by library name maps mutations to the owning library tests',
-        () {
-      final graph = _graph(
-        files: {
-          'lib/foo.dart': "library foo;\npart 'foo_part.dart';",
-          'lib/foo_part.dart': 'part of foo;',
-          'test/foo_test.dart': "import 'package:pkg/foo.dart';",
-        },
-        directories: {
-          'lib': ['lib/foo.dart', 'lib/foo_part.dart'],
-          'test': ['test/foo_test.dart'],
-        },
-      );
-      expect(graph.impactedTests('lib/foo_part.dart'), ['test/foo_test.dart']);
-    });
+    test(
+      'part of by library name maps mutations to the owning library tests',
+      () {
+        final graph = _graph(
+          files: {
+            'lib/foo.dart': "library foo;\npart 'foo_part.dart';",
+            'lib/foo_part.dart': 'part of foo;',
+            'test/foo_test.dart': "import 'package:pkg/foo.dart';",
+          },
+          directories: {
+            'lib': ['lib/foo.dart', 'lib/foo_part.dart'],
+            'test': ['test/foo_test.dart'],
+          },
+        );
+        expect(graph.impactedTests('lib/foo_part.dart'), [
+          'test/foo_test.dart',
+        ]);
+      },
+    );
 
     test('conditional import includes every candidate', () {
       final graph = _graph(
@@ -192,7 +196,8 @@ export 'c.dart';
     test('fake import lines in comments and strings add no edges', () {
       final graph = _graph(
         files: {
-          'lib/a.dart': "// import 'b.dart';\n"
+          'lib/a.dart':
+              "// import 'b.dart';\n"
               "final s = \"import 'c.dart';\";\n"
               'int a = 1;',
           'lib/b.dart': 'int b = 1;',
@@ -237,9 +242,12 @@ export 'c.dart';
       );
       expect(graph.impactedTests('lib/unrelated.dart'), isEmpty);
       expect(
-          graph.impactedTests('lib/unrelated.dart',
-              alwaysRun: [PathMatcher('test/integration/**', false)]),
-          ['test/integration/e2e_test.dart']);
+        graph.impactedTests(
+          'lib/unrelated.dart',
+          alwaysRun: [PathMatcher('test/integration/**', false)],
+        ),
+        ['test/integration/e2e_test.dart'],
+      );
     });
   });
 }

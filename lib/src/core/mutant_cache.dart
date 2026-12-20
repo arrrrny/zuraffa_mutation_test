@@ -80,16 +80,18 @@ class CacheEnvironment {
   final String project;
 
   /// The combined digest used in every cache key.
-  late final String digest = sha256Hex([
-    'cache-environment-v1',
-    'commands:$commands',
-    'dependencies:$dependencies',
-    'tests:$tests',
-    'sdk:$sdkVersion',
-    'tool:$toolVersion',
-    'coverage:$coverage',
-    'project:$project',
-  ].join('\n'));
+  late final String digest = sha256Hex(
+    [
+      'cache-environment-v1',
+      'commands:$commands',
+      'dependencies:$dependencies',
+      'tests:$tests',
+      'sdk:$sdkVersion',
+      'tool:$toolVersion',
+      'coverage:$coverage',
+      'project:$project',
+    ].join('\n'),
+  );
 }
 
 String _commandDigest(Configuration configuration) {
@@ -98,7 +100,8 @@ String _commandDigest(Configuration configuration) {
     buffer.writeln('command:${command.command}');
     buffer.writeln('arguments:${command.arguments.join(' ')}');
     buffer.writeln(
-        'resolved:${command.resolvedArguments(configuration.failFastTests).join(' ')}');
+      'resolved:${command.resolvedArguments(configuration.failFastTests).join(' ')}',
+    );
     buffer.writeln('expected:${command.expectedReturnValue}');
     buffer.writeln('timeout:${command.timeout?.inMilliseconds}');
     buffer.writeln('directory:${command.directory}');
@@ -196,34 +199,45 @@ String mutantCacheKey({
   required MutatedCode mutant,
   required CacheEnvironment environment,
 }) {
-  return sha256Hex([
-    'mutant-cache-v1',
-    _mutantIdentity(file, mutant),
-    'environment:${environment.digest}',
-  ].join('\n'));
+  return sha256Hex(
+    [
+      'mutant-cache-v1',
+      _mutantIdentity(file, mutant),
+      'environment:${environment.digest}',
+    ].join('\n'),
+  );
 }
 
 /// The replayed verdict of a mutant.
 class MutantVerdict {
-  MutantVerdict(this.result,
-      {this.killingTest, this.elapsedMs = 0, this.command, this.group = ''});
+  MutantVerdict(
+    this.result, {
+    this.killingTest,
+    this.elapsedMs = 0,
+    this.command,
+    this.group = '',
+  });
 
   /// Restores a verdict from its JSON representation.
   factory MutantVerdict.fromJson(Map<String, dynamic> json) {
     final verdict = json['verdict'];
     final result = verdict is String
-        ? TestResult.values.firstWhere((value) => value.name == verdict,
-            orElse: () => TestResult.Undetected)
+        ? TestResult.values.firstWhere(
+            (value) => value.name == verdict,
+            orElse: () => TestResult.Undetected,
+          )
         : TestResult.Undetected;
     final killingTest = json['killingTest'];
     final elapsedMs = json['elapsedMs'];
     final command = json['command'];
     final group = json['group'];
-    return MutantVerdict(result,
-        killingTest: killingTest is String ? killingTest : null,
-        elapsedMs: elapsedMs is int ? elapsedMs : 0,
-        command: command is String ? command : null,
-        group: group is String ? group : '');
+    return MutantVerdict(
+      result,
+      killingTest: killingTest is String ? killingTest : null,
+      elapsedMs: elapsedMs is int ? elapsedMs : 0,
+      command: command is String ? command : null,
+      group: group is String ? group : '',
+    );
   }
 
   final TestResult result;
@@ -233,12 +247,12 @@ class MutantVerdict {
   final String group;
 
   Map<String, dynamic> toJson() => {
-        'verdict': result.name,
-        'killingTest': killingTest,
-        'elapsedMs': elapsedMs,
-        'command': command,
-        'group': group,
-      };
+    'verdict': result.name,
+    'killingTest': killingTest,
+    'elapsedMs': elapsedMs,
+    'command': command,
+    'group': group,
+  };
 
   /// Rebuilds the [TestReport] this verdict was derived from.
   TestReport toTestReport(Configuration configuration) {
@@ -254,8 +268,10 @@ class MutantVerdict {
       if (resolved == null) {
         final parts = original.split(' ');
         resolved = Command(
-            original, parts.first, parts.length > 1 ? parts.sublist(1) : [])
-          ..group = group;
+          original,
+          parts.first,
+          parts.length > 1 ? parts.sublist(1) : [],
+        )..group = group;
       }
     }
     return TestReport(result, command: resolved, killingTest: killingTest);
@@ -326,8 +342,9 @@ class MutationCache {
     target.parent.createSync(recursive: true);
     final temporary = File('${target.path}.$pid.${_sequence++}.tmp');
     temporary.writeAsStringSync(
-        jsonEncode({'version': 1, 'key': key, ...verdict.toJson()}),
-        flush: true);
+      jsonEncode({'version': 1, 'key': key, ...verdict.toJson()}),
+      flush: true,
+    );
     try {
       temporary.renameSync(target.path);
     } on FileSystemException {
@@ -372,11 +389,12 @@ class ResumeEntry {
         return null;
       }
       return ResumeEntry(
-          id: id,
-          file: file,
-          fileHash: fileHash,
-          environment: environment,
-          verdict: MutantVerdict.fromJson(verdict));
+        id: id,
+        file: file,
+        fileHash: fileHash,
+        environment: environment,
+        verdict: MutantVerdict.fromJson(verdict),
+      );
     } catch (_) {
       return null;
     }
@@ -389,12 +407,12 @@ class ResumeEntry {
   final MutantVerdict verdict;
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'file': file,
-        'fileHash': fileHash,
-        'environment': environment,
-        'verdict': verdict.toJson(),
-      };
+    'id': id,
+    'file': file,
+    'fileHash': fileHash,
+    'environment': environment,
+    'verdict': verdict.toJson(),
+  };
 }
 
 /// The append only NDJSON checkpoint journal of a sweep.
@@ -466,12 +484,12 @@ class MutantReplay {
 
 /// Ties the cache and the checkpoint journal to one configuration.
 class MutantSession {
-  MutantSession(
-      {this.cache,
-      this.journal,
-      Map<String, ResumeEntry> resumed = const {},
-      required this.environment})
-      : resumed = Map.of(resumed);
+  MutantSession({
+    this.cache,
+    this.journal,
+    Map<String, ResumeEntry> resumed = const {},
+    required this.environment,
+  }) : resumed = Map.of(resumed);
 
   final MutationCache? cache;
   final ResumeJournal? journal;
@@ -483,10 +501,11 @@ class MutantSession {
   /// A journal entry is only replayed when the source file and the
   /// environment are unchanged; a cache entry is keyed by the environment
   /// already.
-  MutantReplay? lookup(
-      {required String file,
-      required String sourceHash,
-      required MutatedCode mutant}) {
+  MutantReplay? lookup({
+    required String file,
+    required String sourceHash,
+    required MutatedCode mutant,
+  }) {
     final entry = resumed[mutantId(file: file, mutant: mutant)];
     if (entry != null &&
         entry.fileHash == sourceHash &&
@@ -495,7 +514,8 @@ class MutantSession {
       return MutantReplay(entry.verdict, fromResume: true);
     }
     final cached = cache?.lookup(
-        mutantCacheKey(file: file, mutant: mutant, environment: environment));
+      mutantCacheKey(file: file, mutant: mutant, environment: environment),
+    );
     if (cached != null) {
       return MutantReplay(cached, fromResume: false);
     }
@@ -504,19 +524,24 @@ class MutantSession {
 
   /// Records the [verdict] of a completed mutant in the journal and the
   /// cache.
-  void record(
-      {required String file,
-      required String sourceHash,
-      required MutatedCode mutant,
-      required MutantVerdict verdict}) {
-    journal?.append(ResumeEntry(
+  void record({
+    required String file,
+    required String sourceHash,
+    required MutatedCode mutant,
+    required MutantVerdict verdict,
+  }) {
+    journal?.append(
+      ResumeEntry(
         id: mutantId(file: file, mutant: mutant),
         file: file,
         fileHash: sourceHash,
         environment: environment.digest,
-        verdict: verdict));
+        verdict: verdict,
+      ),
+    );
     cache?.store(
-        mutantCacheKey(file: file, mutant: mutant, environment: environment),
-        verdict);
+      mutantCacheKey(file: file, mutant: mutant, environment: environment),
+      verdict,
+    );
   }
 }

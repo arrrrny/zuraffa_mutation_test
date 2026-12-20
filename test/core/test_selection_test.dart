@@ -26,14 +26,14 @@ MockSystemInteractions _mock() {
     'test/domain',
     'test/data',
     'test/integration',
-    'sub/test'
+    'sub/test',
   });
   mock.rvDirectoryContents.addAll({
     'lib': ['lib/x.dart', 'lib/y.dart'],
     'test': [
       'test/domain/x_test.dart',
       'test/data/y_test.dart',
-      'test/integration/e2e_test.dart'
+      'test/integration/e2e_test.dart',
     ],
     'test/domain': ['test/domain/x_test.dart'],
     'test/data': ['test/data/y_test.dart'],
@@ -53,25 +53,37 @@ void main() {
   test('selects only impacted tests and preserves runner flags', () {
     final mock = _mock();
     final config = _config(mock);
-    final cmd = Command('dart test --concurrency=2 test/domain test/data',
-        'dart', ['test', '--concurrency=2', 'test/domain', 'test/data']);
+    final cmd = Command(
+      'dart test --concurrency=2 test/domain test/data',
+      'dart',
+      ['test', '--concurrency=2', 'test/domain', 'test/data'],
+    );
     config.commands.add(cmd);
     final engine = TestSelectionEngine(mock, config);
     final result = engine.commandFor(cmd, 'lib/x.dart')!;
-    expect(result.arguments,
-        ['test', '--concurrency=2', 'test/domain/x_test.dart']);
+    expect(result.arguments, [
+      'test',
+      '--concurrency=2',
+      'test/domain/x_test.dart',
+    ]);
   });
 
   test('expands the {tests} placeholder', () {
     final mock = _mock();
     final config = _config(mock);
-    final cmd = Command('dart test --concurrency=2 {tests}', 'dart',
-        ['test', '--concurrency=2', '{tests}']);
+    final cmd = Command('dart test --concurrency=2 {tests}', 'dart', [
+      'test',
+      '--concurrency=2',
+      '{tests}',
+    ]);
     config.commands.add(cmd);
     final engine = TestSelectionEngine(mock, config);
     final result = engine.commandFor(cmd, 'lib/x.dart')!;
-    expect(result.arguments,
-        ['test', '--concurrency=2', 'test/domain/x_test.dart']);
+    expect(result.arguments, [
+      'test',
+      '--concurrency=2',
+      'test/domain/x_test.dart',
+    ]);
   });
 
   test('appends the selection when the command has no test roots', () {
@@ -88,8 +100,10 @@ void main() {
     final mock = _mock();
     final config = _config(mock);
     config.untestedPolicy = UntestedPolicy.fullSuite;
-    final cmd =
-        Command('dart test test/domain', 'dart', ['test', 'test/domain']);
+    final cmd = Command('dart test test/domain', 'dart', [
+      'test',
+      'test/domain',
+    ]);
     config.commands.add(cmd);
     final engine = TestSelectionEngine(mock, config);
     final result = engine.commandFor(cmd, 'lib/unrelated.dart')!;
@@ -100,8 +114,10 @@ void main() {
     final mock = _mock();
     final config = _config(mock);
     config.untestedPolicy = UntestedPolicy.skip;
-    final cmd =
-        Command('dart test test/domain', 'dart', ['test', 'test/domain']);
+    final cmd = Command('dart test test/domain', 'dart', [
+      'test',
+      'test/domain',
+    ]);
     config.commands.add(cmd);
     final engine = TestSelectionEngine(mock, config);
     expect(engine.commandFor(cmd, 'lib/unrelated.dart'), isNull);
@@ -110,38 +126,52 @@ void main() {
   test('selection disabled by default', () {
     final mock = _mock();
     final config = Configuration(mock, false);
-    final cmd =
-        Command('dart test test/domain', 'dart', ['test', 'test/domain']);
+    final cmd = Command('dart test test/domain', 'dart', [
+      'test',
+      'test/domain',
+    ]);
     config.commands.add(cmd);
     final engine = TestSelectionEngine(mock, config);
-    expect(engine.commandFor(cmd, 'lib/x.dart')!.arguments,
-        ['test', 'test/domain']);
+    expect(engine.commandFor(cmd, 'lib/x.dart')!.arguments, [
+      'test',
+      'test/domain',
+    ]);
   });
 
   test('command attribute overrides the global setting', () {
     final mock = _mock();
     final config = Configuration(mock, false);
     config.selectTests = TestSelection.none;
-    final cmd =
-        Command('dart test test/domain', 'dart', ['test', 'test/domain']);
+    final cmd = Command('dart test test/domain', 'dart', [
+      'test',
+      'test/domain',
+    ]);
     cmd.selectTests = TestSelection.imports;
     config.commands.add(cmd);
     final engine = TestSelectionEngine(mock, config);
-    expect(engine.commandFor(cmd, 'lib/x.dart')!.arguments,
-        ['test', 'test/domain/x_test.dart']);
+    expect(engine.commandFor(cmd, 'lib/x.dart')!.arguments, [
+      'test',
+      'test/domain/x_test.dart',
+    ]);
   });
 
   test('always run tests are unioned into the selection', () {
     final mock = _mock();
     final config = _config(mock);
     config.alwaysRunTests = [PathMatcher('test/integration/**', false)];
-    final cmd = Command('dart test test/domain test/integration', 'dart',
-        ['test', 'test/domain', 'test/integration']);
+    final cmd = Command('dart test test/domain test/integration', 'dart', [
+      'test',
+      'test/domain',
+      'test/integration',
+    ]);
     config.commands.add(cmd);
     final engine = TestSelectionEngine(mock, config);
     final result = engine.commandFor(cmd, 'lib/x.dart')!;
-    expect(result.arguments,
-        ['test', 'test/domain/x_test.dart', 'test/integration/e2e_test.dart']);
+    expect(result.arguments, [
+      'test',
+      'test/domain/x_test.dart',
+      'test/integration/e2e_test.dart',
+    ]);
   });
 
   test('selected paths are relative to the working directory', () {
@@ -181,13 +211,18 @@ void main() {
     final mock = _mock();
     final config = _config(mock);
     config.alwaysRunTests = [PathMatcher('test/integration/**', false)];
-    final cmd =
-        Command('dart test test/domain', 'dart', ['test', 'test/domain']);
+    final cmd = Command('dart test test/domain', 'dart', [
+      'test',
+      'test/domain',
+    ]);
     config.commands.add(cmd);
     final engine = TestSelectionEngine(mock, config);
     final result = engine.commandFor(cmd, 'lib/x.dart')!;
-    expect(result.arguments,
-        ['test', 'test/domain/x_test.dart', 'test/integration/e2e_test.dart']);
+    expect(result.arguments, [
+      'test',
+      'test/domain/x_test.dart',
+      'test/integration/e2e_test.dart',
+    ]);
   });
 
   test('each command runs only the tests under its own roots', () {
@@ -195,15 +230,23 @@ void main() {
     mock.rvFileContents['test/data/y_test.dart'] =
         "import 'package:pkg/x.dart';";
     final config = _config(mock);
-    final dartCmd =
-        Command('dart test test/domain', 'dart', ['test', 'test/domain']);
-    final flutterCmd =
-        Command('flutter test test/data', 'flutter', ['test', 'test/data']);
+    final dartCmd = Command('dart test test/domain', 'dart', [
+      'test',
+      'test/domain',
+    ]);
+    final flutterCmd = Command('flutter test test/data', 'flutter', [
+      'test',
+      'test/data',
+    ]);
     config.commands.addAll([dartCmd, flutterCmd]);
     final engine = TestSelectionEngine(mock, config);
-    expect(engine.commandFor(dartCmd, 'lib/x.dart')!.arguments,
-        ['test', 'test/domain/x_test.dart']);
-    expect(engine.commandFor(flutterCmd, 'lib/x.dart')!.arguments,
-        ['test', 'test/data/y_test.dart']);
+    expect(engine.commandFor(dartCmd, 'lib/x.dart')!.arguments, [
+      'test',
+      'test/domain/x_test.dart',
+    ]);
+    expect(engine.commandFor(flutterCmd, 'lib/x.dart')!.arguments, [
+      'test',
+      'test/data/y_test.dart',
+    ]);
   });
 }

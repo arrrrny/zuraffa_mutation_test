@@ -1,0 +1,277 @@
+// Copyright 2026, domohuhn.
+// License: BSD-3-Clause
+// See LICENSE for the full text of the license
+
+import 'package:analyzer/dart/analysis/utilities.dart';
+import 'package:mutation_test/src/core/ast_mutation.dart';
+import 'package:mutation_test/src/core/core.dart';
+import 'package:test/test.dart';
+
+/// Every mutation text produced by [rules] for [source].
+List<String> _mutated(List<Mutation> rules, String source) {
+  final result = <String>[];
+  for (final rule in rules) {
+    for (final mutation in rule.allMutations(source, [], [])) {
+      result.add(mutation.text);
+    }
+  }
+  return result;
+}
+
+/// Every mutation text of the rule with [ruleId].
+List<String> _mutatedBy(String ruleId, String source) {
+  final rules = createAstMutations()
+      .where((rule) => rule.id == ruleId)
+      .toList();
+  expect(rules, hasLength(1), reason: 'rule $ruleId must be registered once');
+  return _mutated(rules, source);
+}
+
+Mutation _rule(String ruleId) =>
+    createAstMutations().firstWhere((rule) => rule.id == ruleId);
+
+/// Asserts that [source] is syntactically valid Dart.
+void _expectParses(String source) {
+  final result = parseString(content: source, throwIfDiagnostics: false);
+  expect(
+    result.errors,
+    isEmpty,
+    reason:
+        'mutated source must parse:\n$source\n'
+        'errors: ${result.errors.map((e) => '${e.offset}: ${e.message}')}',
+  );
+}
+
+void main() {
+  group('AST engine ignores non-code tokens', () {
+    test('string and regex literals produce no mutations', () {
+      const source = r'''
+String session() => 'webview-session';
+String cookies() => 'harvest+cookies';
+String joined() => 'left' 'right';
+final pattern = RegExp(r'[A-Za-z0-9+/=]');
+final interpolated = 'value: ${1 + 2}';
+''';
+      expect(_mutated(createAstMutations(), source), isEmpty);
+    });
+
+    test('comments, annotations and doc comments produce no mutations', () {
+      const source = '''
+// a line comment with a - b + c == d
+/* a block comment with x * y / z */
+
+/// A doc comment with 1 - 2.
+@Deprecated('use - instead')
+class Annotated {
+  @override
+  String toString() => 'Annotated';
+}
+''';
+      expect(_mutated(createAstMutations(), source), isEmpty);
+    });
+
+    test('imports, exports and parts produce no mutations', () {
+      const source = '''
+import 'dart:math' as math;
+import 'src/helper.dart' show helper;
+export 'src/public.dart';
+part 'src/part.dart';
+''';
+      expect(_mutated(createAstMutations(), source), isEmpty);
+    });
+
+    test('type annotations produce no mutations', () {
+      const source = '''
+List<int> values = <int>[];
+Map<String, int> counts = <String, int>{};
+void accepts(void Function(int, int) callback) {}
+''';
+      expect(_mutated(createAstMutations(), source), isEmpty);
+    });
+  });
+
+  group('AST engine mutates executable code', () {
+    test('arithmetic operator is replaced exactly', () {
+      const source = 'int f(int a, int b) {\n  return a + b;\n}\n';
+      final mutated = _mutatedBy('builtin.ast.arith.add', source);
+      expect(mutated, ['int f(int a, int b) {\n  return a - b;\n}\n']);
+      mutated.forEach(_expectParses);
+    });
+
+    test('comparison operator is replaced exactly', () {
+      const source = 'bool f(int a, int b) {\n  return a == b;\n}\n';
+      final mutated = _mutatedBy('builtin.ast.op.eq', source);
+      expect(mutated, ['bool f(int a, int b) {\n  return a != b;\n}\n']);
+      mutated.forEach(_expectParses);
+    });
+
+    test('logical operator is replaced exactly', () {
+      const source = 'bool f(bool a, bool b) {\n  return a && b;\n}\n';
+      final mutated = _mutatedBy('builtin.ast.logical.and', source);
+      expect(mutated, ['bool f(bool a, bool b) {\n  return a || b;\n}\n']);
+      mutated.forEach(_expectParses);
+    });
+
+    test('compound assignment is replaced exactly', () {
+      const source = 'void f(int a) {\n  a += 1;\n}\n';
+      final mutated = _mutatedBy('builtin.ast.op.add_assign', source);
+      expect(mutated, ['void f(int a) {\n  a = 1;\n}\n']);
+      mutated.forEach(_expectParses);
+    });
+
+    test('boolean literal is flipped', () {
+      const source = 'bool f() {\n  return true;\n}\n';
+      final mutated = _mutatedBy('builtin.ast.bool.literal', source);
+      expect(mutated, ['bool f() {\n  return false;\n}\n']);
+      mutated.forEach(_expectParses);
+    });
+
+    test('if condition is negated, forced true and forced false', () {
+      const source = 'void f(bool x) {\n  if (x) {\n    print(1);\n  }\n}\n';
+      final mutated = _mutatedBy('builtin.ast.if.condition', source);
+      expect(mutated, hasLength(3));
+      expect(mutated, contains(contains('if (!(x))')));
+      expect(mutated, contains(contains('if (true)')));
+      expect(mutated, contains(contains('if (false)')));
+      mutated.forEach(_expectParses);
+    });
+
+    test('non empty collection literal is cleared', () {
+      const source = 'List<int> f() {\n  return [1, 2, 3];\n}\n';
+      final mutated = _mutatedBy('builtin.ast.list.clear', source);
+      expect(mutated, ['List<int> f() {\n  return [];\n}\n']);
+      mutated.forEach(_expectParses);
+    });
+
+    test('map literal is cleared', () {
+      const source = "Map<String, int> f() {\n  return {'a': 1};\n}\n";
+      final mutated = _mutatedBy('builtin.ast.list.clear', source);
+      expect(mutated, ['Map<String, int> f() {\n  return {};\n}\n']);
+      mutated.forEach(_expectParses);
+    });
+
+    test('void call statement is removed', () {
+      const source = 'void f() {\n  print(1);\n  print(2);\n}\n';
+      final mutated = _mutatedBy('builtin.ast.function.removeVoidCall', source);
+      expect(mutated, hasLength(2));
+      expect(mutated[0], 'void f() {\n  \n  print(2);\n}\n');
+      expect(mutated[1], 'void f() {\n  print(1);\n  \n}\n');
+      mutated.forEach(_expectParses);
+    });
+
+    test('positional arguments are swapped', () {
+      const source = 'int f(int a, int b) {\n  return add(a, b);\n}\n';
+      final mutated = _mutatedBy('builtin.ast.function.arg2', source);
+      expect(mutated, ['int f(int a, int b) {\n  return add(b, a);\n}\n']);
+      mutated.forEach(_expectParses);
+    });
+
+    test('named arguments are not swapped', () {
+      const source = 'int f(int a, int b) {\n  return add(a, named: b);\n}\n';
+      expect(_mutatedBy('builtin.ast.function.arg2', source), isEmpty);
+    });
+
+    test('every mutation of real code parses', () {
+      const source = '''
+int compute(int a, int b) {
+  if (a > b) {
+    return a + b;
+  }
+  final values = [a, b];
+  print(values);
+  return a - b;
+}
+''';
+      final all = _mutated(createAstMutations(), source);
+      expect(all, isNotEmpty);
+      all.forEach(_expectParses);
+    });
+  });
+
+  group('AST engine works with the existing filters', () {
+    test('exclusions filter AST mutations', () {
+      const source = 'int f(int a, int b) {\n  return a + b;\n}\n';
+      final rule = _rule('builtin.ast.arith.add');
+      expect(rule.allMutations(source, [], [LineRange(2, 2)]), isEmpty);
+    });
+
+    test('line whitelists filter AST mutations', () {
+      const source = 'int f(int a, int b) {\n  return a + b;\n}\n';
+      final rule = _rule('builtin.ast.arith.add');
+      expect(rule.allMutations(source, [LineRange(1, 1)], []), isEmpty);
+      expect(rule.allMutations(source, [LineRange(2, 2)], []), hasLength(1));
+    });
+
+    test('token and regex exclusions filter AST mutations', () {
+      const source = 'int f(int a, int b) {\n  return a + b;\n}\n';
+      final rule = _rule('builtin.ast.arith.add');
+      expect(
+        rule.allMutations(source, [], [TokenRange('return', ';')]),
+        isEmpty,
+      );
+      expect(
+        rule.allMutations(source, [], [RegexRange(RegExp(r'a \+ b'))]),
+        isEmpty,
+      );
+      expect(
+        rule.allMutations(source, [], [RegexRange(RegExp(r'a - b'))]),
+        hasLength(1),
+      );
+    });
+  });
+
+  group('AST engine rule registry', () {
+    test('every rule id is unique and stable', () {
+      final ids = astRuleDefinitions.map((rule) => rule.id).toList();
+      expect(ids.toSet().length, ids.length);
+      expect(
+        ids,
+        containsAll([
+          'builtin.ast.arith.add',
+          'builtin.ast.op.eq',
+          'builtin.ast.logical.and',
+          'builtin.ast.op.add_assign',
+          'builtin.ast.bool.literal',
+          'builtin.ast.if.condition',
+          'builtin.ast.list.clear',
+          'builtin.ast.function.removeVoidCall',
+          'builtin.ast.function.arg2',
+        ]),
+      );
+    });
+
+    test('rules can be individually disabled', () {
+      final filtered = createAstMutations(
+        disabledRules: {'builtin.ast.arith.add'},
+      );
+      final ids = filtered.map((rule) => rule.id);
+      expect(ids, isNot(contains('builtin.ast.arith.add')));
+      expect(ids, contains('builtin.ast.arith.sub'));
+    });
+  });
+
+  group('AST engine fails closed', () {
+    test('invalid dart is rejected with diagnostics', () {
+      expect(
+        () => validateDartSource('lib/broken.dart', 'int f( {\n'),
+        throwsA(
+          isA<MutationError>().having(
+            (error) => error.cause,
+            'cause',
+            allOf(contains('lib/broken.dart'), contains('Expected')),
+          ),
+        ),
+      );
+    });
+
+    test('patterns refuse to run on invalid dart', () {
+      expect(
+        () =>
+            _rule('builtin.ast.arith.add')
+                .allMutations('int f( {', [], [])
+                .toList(),
+        throwsA(isA<MutationError>()),
+      );
+    });
+  });
+}

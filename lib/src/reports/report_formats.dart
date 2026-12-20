@@ -26,5 +26,5 @@ enum ReportFormat {
   ALL,
 
   /// Creates no report.
-  NONE
+  NONE,
 }

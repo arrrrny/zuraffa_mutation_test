@@ -180,7 +180,8 @@ List<_Token> _tokenize(String source) {
       }
       continue;
     }
-    final raw = c == 'r' &&
+    final raw =
+        c == 'r' &&
         i + 1 < length &&
         (source[i + 1] == "'" || source[i + 1] == '"');
     if (c == "'" || c == '"' || raw) {
@@ -265,7 +266,8 @@ class ImportGraph {
     final initial = <String>[];
     if (_isDirectory('lib')) {
       initial.addAll(
-          system.listDirectoryContents('lib', true, [RegExp(r'\.dart$')]));
+        system.listDirectoryContents('lib', true, [RegExp(r'\.dart$')]),
+      );
     }
     for (final root in _testRoots) {
       if (_isFile(root)) {
@@ -274,8 +276,9 @@ class ImportGraph {
           _testFiles.add(root);
         }
       } else if (_isDirectory(root)) {
-        final files =
-            system.listDirectoryContents(root, true, [RegExp(r'\.dart$')]);
+        final files = system.listDirectoryContents(root, true, [
+          RegExp(r'\.dart$'),
+        ]);
         initial.addAll(files);
         _testFiles.addAll(files.where((file) => file.endsWith('_test.dart')));
       }
@@ -288,8 +291,10 @@ class ImportGraph {
   ///
   /// [alwaysRun] patterns are unioned into every result so integration tests
   /// with indirect coupling can opt out of the selection.
-  List<String> impactedTests(String target,
-      {List<PathMatcher> alwaysRun = const []}) {
+  List<String> impactedTests(
+    String target, {
+    List<PathMatcher> alwaysRun = const [],
+  }) {
     build();
     final result = <String>{};
     final visited = <String>{};

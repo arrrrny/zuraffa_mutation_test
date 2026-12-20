@@ -20,7 +20,7 @@ void main() {
   mut.replacements.addAll([
     LiteralReplacement('bbb'),
     LiteralReplacement('ccc'),
-    LiteralReplacement('ddd')
+    LiteralReplacement('ddd'),
   ]);
   final text = 'moo aaa xxx aaa';
 
@@ -32,7 +32,7 @@ void main() {
       'moo ddd xxx aaa',
       'moo aaa xxx bbb',
       'moo aaa xxx ccc',
-      'moo aaa xxx ddd'
+      'moo aaa xxx ddd',
     ];
     for (final modified in mut.allMutations(text, [], [])) {
       expect(modified.text, expected[index]);
@@ -61,7 +61,7 @@ void main() {
       'aaa \n aaa \n ddd \n aaa \n',
       'aaa \n aaa \n aaa \n bbb \n',
       'aaa \n aaa \n aaa \n ccc \n',
-      'aaa \n aaa \n aaa \n ddd \n'
+      'aaa \n aaa \n aaa \n ddd \n',
     ];
     for (final modified in mut.allMutations(text2, [whitelist], [])) {
       expect(modified.text, expected[index]);
@@ -76,15 +76,18 @@ void main() {
 &nbsp;&nbsp;&nbsp;&nbsp;<span style="background-color: rgb(200, 255, 200);">+  <span style="background-color: rgb(50, 255, 50);">bbb</span> </span><br>
 ''');
         expect(modified.line.toString(), '3: "bbb"');
-        expect(modified.line.formatMutatedCodeToHTML(),
-            '<span class="addedLine">+  <span class="changedTokens">bbb</span> </span>');
+        expect(
+          modified.line.formatMutatedCodeToHTML(),
+          '<span class="addedLine">+  <span class="changedTokens">bbb</span> </span>',
+        );
       }
     }
     expect(index, 6);
   });
   group('regex', () {
-    final reg =
-        RegexReplacement(r'$2 masd o\r\n $3 asdas \\\\$4\t\$123a $e $1');
+    final reg = RegexReplacement(
+      r'$2 masd o\r\n $3 asdas \\\\$4\t\$123a $e $1',
+    );
     test('Regex string without escape sequences', () {
       final expected = '\$2 masd o\r\n \$3 asdas \\\\\\\$4\t\$123a \$e \$1';
       expect(reg.text, expected);
@@ -99,7 +102,7 @@ void main() {
       var index = 0;
       final expected = [
         'xxx (ddd ccc bbbb aa) xxx',
-        'xxx bbbb masd o\r\n ccc asdas \\\\\\ddd\t\$123a \$e aa xxx'
+        'xxx bbbb masd o\r\n ccc asdas \\\\\\ddd\t\$123a \$e aa xxx',
       ];
       for (final modified in mutation2.allMutations(input, [], [])) {
         expect(modified.text, expected[index]);
@@ -130,15 +133,18 @@ void main() {
       );
       expect(mut.start, 0);
       expect(
-          mut.toHTML(),
-          'Line 2:<br>\n'
-          '&nbsp;&nbsp;&nbsp;&nbsp;<span style="background-color: rgb(255, 200, 200);">- <span style="background-color: rgb(255, 50, 50);">.co</span>llapsible {</span><br>\n'
-          '&nbsp;&nbsp;&nbsp;&nbsp;<span style="background-color: rgb(200, 255, 200);">+ <span style="background-color: rgb(50, 255, 50);">-.co</span>llapsible {</span><br>\n'
-          '');
+        mut.toHTML(),
+        'Line 2:<br>\n'
+        '&nbsp;&nbsp;&nbsp;&nbsp;<span style="background-color: rgb(255, 200, 200);">- <span style="background-color: rgb(255, 50, 50);">.co</span>llapsible {</span><br>\n'
+        '&nbsp;&nbsp;&nbsp;&nbsp;<span style="background-color: rgb(200, 255, 200);">+ <span style="background-color: rgb(50, 255, 50);">-.co</span>llapsible {</span><br>\n'
+        '',
+      );
       expect(mut.toMarkdown(), mut.toHTML());
       expect(mut.toString(), '2: "-.collapsible {"');
-      expect(mut.formatMutatedCodeToHTML(),
-          '<span class="addedLine">+ <span class="changedTokens">-.co</span>llapsible {</span>');
+      expect(
+        mut.formatMutatedCodeToHTML(),
+        '<span class="addedLine">+ <span class="changedTokens">-.co</span>llapsible {</span>',
+      );
     });
 
     test('single line mutation ends on its start line', () {
@@ -262,35 +268,42 @@ void main() {
   });
 
   group('coverage of the mutated range', () {
-    test('a multi-line mutation runs when any line in its range is covered',
-        () async {
-      final factory = MockPlatformFactory();
-      final system = MockSystemInteractions()..useRealFileSystem = false;
-      factory.system = system;
-      system.rvFiles = [sourcePath];
-      system.rvFileContents[sourcePath] = source;
-      system.rvFileContents['pubspec.yaml'] = 'name: fixture';
-      system.rvFileContents[coveragePath] =
-          'SF:$sourcePath\nDA:2,0\nDA:3,3\nDA:4,0\nend_of_record\n';
-      factory.runner = MockTestRunner()
-        ..rvReport = TestReport(TestResult.Undetected);
-      final mutations = MutationTest(
-          [sourcePath], 'out', false, false, ReportFormat.NONE,
+    test(
+      'a multi-line mutation runs when any line in its range is covered',
+      () async {
+        final factory = MockPlatformFactory();
+        final system = MockSystemInteractions()..useRealFileSystem = false;
+        factory.system = system;
+        system.rvFiles = [sourcePath];
+        system.rvFileContents[sourcePath] = source;
+        system.rvFileContents['pubspec.yaml'] = 'name: fixture';
+        system.rvFileContents[coveragePath] =
+            'SF:$sourcePath\nDA:2,0\nDA:3,3\nDA:4,0\nend_of_record\n';
+        factory.runner = MockTestRunner()
+          ..rvReport = TestReport(TestResult.Undetected);
+        final mutations = MutationTest(
+          [sourcePath],
+          'out',
+          false,
+          false,
+          ReportFormat.NONE,
           ruleFiles: [],
           builtinRules: true,
           quiet: true,
           platform: factory,
-          coverage: coveragePath);
-      await mutations.runMutationTest();
+          coverage: coveragePath,
+        );
+        await mutations.runMutationTest();
 
-      final notCovered =
-          mutations.reporter.testedFiles[sourcePath]!.notCoveredByTests;
-      // the multi-line `if` starts on the 0-hit line 2 but reaches the
-      // covered line 3 - it must run, not be reported NotCovered.
-      expect(notCovered.where((m) => m.line == 2 && m.lineEnd > 2), isEmpty);
-      // a single line mutation on a 0-hit line is still skipped.
-      expect(notCovered.where((m) => m.line == 4), isNotEmpty);
-    });
+        final notCovered =
+            mutations.reporter.testedFiles[sourcePath]!.notCoveredByTests;
+        // the multi-line `if` starts on the 0-hit line 2 but reaches the
+        // covered line 3 - it must run, not be reported NotCovered.
+        expect(notCovered.where((m) => m.line == 2 && m.lineEnd > 2), isEmpty);
+        // a single line mutation on a 0-hit line is still skipped.
+        expect(notCovered.where((m) => m.line == 4), isNotEmpty);
+      },
+    );
   });
 }
 

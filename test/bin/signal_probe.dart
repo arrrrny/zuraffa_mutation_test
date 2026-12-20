@@ -18,8 +18,13 @@ Future<void> main() async {
   final platform = MockPlatformFactory();
   platform.system = mock;
   final mutations = MutationTest(
-      [], 'build/reports', false, true, ReportFormat.NONE,
-      platform: platform);
+    [],
+    'build/reports',
+    false,
+    true,
+    ReportFormat.NONE,
+    platform: platform,
+  );
   bin.registerAbortHandlers(mutations);
   stdout.writeln('READY');
   final watch = Stopwatch()..start();

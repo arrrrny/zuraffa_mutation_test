@@ -241,6 +241,20 @@ String _xmlRules() {
 ''';
 }
 
+/// A XML snippet for a rules file.
+String _xmlEngine() {
+  return r'''
+  <!-- Selects the mutation engine for Dart source files. -->
+  <!-- regex (default) does text based mutations with the rules above. -->
+  <!-- ast parses Dart files and only mutates executable code: comments, -->
+  <!-- imports, annotations, type annotations and string literals are skipped. -->
+  <engine mode="regex">
+    <!-- Rules of the ast engine can be toggled individually. -->
+    <!-- <rule id="builtin.ast.if.condition" enabled="false"/> -->
+  </engine>
+''';
+}
+
 String builtinThresholds() {
   return '''  <!-- Configures the reporting thresholds as percentage of detected mutations -->
   <!-- Attribute failure is required and must be a floating point number. -->
@@ -268,6 +282,7 @@ String fullXMLFile() {
   return _xmlStart() +
       _xmlInputs() +
       _xmlRules() +
+      _xmlEngine() +
       builtinThresholds() +
       _xmlEnd();
 }

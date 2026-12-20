@@ -63,7 +63,7 @@ class Command {
   final List<String> arguments;
 
   Command(this.original, this.command, List<String> arguments)
-      : arguments = List.unmodifiable(arguments);
+    : arguments = List.unmodifiable(arguments);
 
   /// Returns true if any argument contains the [testsPlaceholder].
   bool get hasTestsPlaceholder =>
@@ -71,8 +71,11 @@ class Command {
 
   /// Creates a copy of this command that runs with [arguments] instead.
   Command copyWithArguments(List<String> arguments) {
-    final copy =
-        Command('$command ${arguments.join(' ')}'.trim(), command, arguments);
+    final copy = Command(
+      '$command ${arguments.join(' ')}'.trim(),
+      command,
+      arguments,
+    );
     copy.group = group;
     copy.directory = directory;
     copy.expectedReturnValue = expectedReturnValue;

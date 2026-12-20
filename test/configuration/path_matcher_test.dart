@@ -16,8 +16,10 @@ void main() {
     });
 
     test('normalized', () {
-      final matcher =
-          PathMatcher('this/is/a////path///without/wildcards', false);
+      final matcher = PathMatcher(
+        'this/is/a////path///without/wildcards',
+        false,
+      );
       expect(matcher.patternParts.length, 1);
       expect(matcher.normalizedPath, 'this/is/a/path/without/wildcards');
       expect(matcher.patternParts[0], 'this/is/a/path/without/wildcards');
@@ -26,8 +28,10 @@ void main() {
 
     test('invalid paths', () {
       expect(() => PathMatcher('', true), throwsA(isA<MutationError>()));
-      expect(() => PathMatcher('this/is/a/../path.dart', false),
-          throwsA(isA<MutationError>()));
+      expect(
+        () => PathMatcher('this/is/a/../path.dart', false),
+        throwsA(isA<MutationError>()),
+      );
     });
 
     test('one wildcard 1', () {
@@ -120,7 +124,7 @@ void main() {
         false,
         false,
         false,
-        false
+        false,
       ];
       for (final path in inputs.indexed) {
         expect(p.matches(path.$2), outputs[path.$1]);
@@ -140,7 +144,7 @@ void main() {
         false,
         false,
         false,
-        false
+        false,
       ];
       for (final path in inputs.indexed) {
         expect(p.matches(path.$2), outputs[path.$1]);
@@ -161,7 +165,7 @@ void main() {
         false,
         false,
         false,
-        false
+        false,
       ];
       for (final path in inputs.indexed) {
         expect(p.matches(path.$2), outputs[path.$1]);
@@ -182,7 +186,7 @@ void main() {
         false,
         false,
         false,
-        false
+        false,
       ];
       for (final path in inputs.indexed) {
         expect(p.matches(path.$2), outputs[path.$1]);
@@ -202,7 +206,7 @@ void main() {
         true,
         false,
         false,
-        false
+        false,
       ];
       for (final path in inputs.indexed) {
         expect(p.matches(path.$2), outputs[path.$1]);
@@ -222,7 +226,7 @@ void main() {
         true,
         false,
         false,
-        false
+        false,
       ];
       for (final path in inputs.indexed) {
         expect(p.matches(path.$2), outputs[path.$1]);
@@ -242,7 +246,7 @@ void main() {
         true,
         true,
         false,
-        true
+        true,
       ];
       for (final path in inputs.indexed) {
         expect(p.matches(path.$2), outputs[path.$1]);
@@ -262,7 +266,7 @@ void main() {
         true,
         true,
         false,
-        true
+        true,
       ];
       for (final path in inputs.indexed) {
         expect(p.matches(path.$2), outputs[path.$1]);
@@ -282,7 +286,7 @@ void main() {
         true,
         true,
         true,
-        true
+        true,
       ];
       for (final path in inputs.indexed) {
         expect(p.matches(path.$2), outputs[path.$1]);
@@ -302,7 +306,7 @@ void main() {
         true,
         true,
         true,
-        true
+        true,
       ];
       for (final path in inputs.indexed) {
         expect(p.matches(path.$2), outputs[path.$1]);
@@ -322,7 +326,7 @@ void main() {
         false,
         false,
         true,
-        false
+        false,
       ];
       for (final path in inputs.indexed) {
         expect(p.matches(path.$2), outputs[path.$1]);
@@ -342,7 +346,7 @@ void main() {
         false,
         false,
         false,
-        true
+        true,
       ];
       for (final path in inputs.indexed) {
         expect(p.matches(path.$2), outputs[path.$1]);
@@ -362,7 +366,7 @@ void main() {
         false,
         true,
         true,
-        true
+        true,
       ];
       for (final path in inputs.indexed) {
         expect(p.matches(path.$2), outputs[path.$1]);
@@ -380,18 +384,26 @@ void main() {
     });
 
     test('backtracks ** across segments', () {
-      expect(PathMatcher('lib/**/foo.dart', false).matches('lib/foo/foo.dart'),
-          isTrue);
-      expect(PathMatcher('a/**/b/*.dart', false).matches('a/b/c/b/x.dart'),
-          isTrue);
+      expect(
+        PathMatcher('lib/**/foo.dart', false).matches('lib/foo/foo.dart'),
+        isTrue,
+      );
+      expect(
+        PathMatcher('a/**/b/*.dart', false).matches('a/b/c/b/x.dart'),
+        isTrue,
+      );
       // The first occurrence of the next token is not the matching one.
       expect(
-          PathMatcher('**/x.dart', false).matches('a/x.dart/x.dart'), isTrue);
+        PathMatcher('**/x.dart', false).matches('a/x.dart/x.dart'),
+        isTrue,
+      );
     });
 
     test('rejects leading ../ traversal paths', () {
-      expect(() => PathMatcher('../outside.dart', false),
-          throwsA(isA<MutationError>()));
+      expect(
+        () => PathMatcher('../outside.dart', false),
+        throwsA(isA<MutationError>()),
+      );
     });
   });
 }
