@@ -22,13 +22,13 @@ suite_baseline: green
 
 | id  | behavior | traces | state | test |
 | --- | --- | --- | --- | --- |
-| U1  | `transitiveDependencies` = sorted forward closure minus the target | FR-1 | DONE | test/core/import_graph_test.dart |
-| U2  | `hasUnresolvedDependencies` true for a missing imported file or an unparsed target | FR-2 | DONE | test/core/import_graph_test.dart |
-| U3  | `cacheScopeFor` returns deps + impacted tests incl. their helper closure | FR-3 | DONE | test/core/test_selection_test.dart |
-| U4  | `cacheScopeFor` null: selection none / non-test command / missing dep / always-run glob without matches | FR-3 | DONE | test/core/test_selection_test.dart |
-| U5  | `canScopeCache` requires every command to be an import-selected test command | FR-6 | DONE | test/core/test_selection_test.dart |
-| U6  | `scopedTo` changes the digest only through its two inputs and keeps global parts | FR-4 | DONE | test/core/mutant_cache_test.dart |
-| U7  | `MutantSession(environmentFor:)` hits across an unrelated global change, misses on a per-file change, global when null | FR-5 | DONE | test/core/mutant_cache_test.dart |
+| U1  | `transitiveDependencies` = sorted forward closure minus the target | FR-1 | DONE (18b6577) | test/core/import_graph_test.dart |
+| U2  | `hasUnresolvedDependencies` true for a missing imported file or an unparsed target | FR-2 | DONE (18b6577) | test/core/import_graph_test.dart |
+| U3  | `cacheScopeFor` returns deps + impacted tests incl. their own import closure (lib + helpers) | FR-3 | DONE (18b6577) | test/core/test_selection_test.dart |
+| U4  | `cacheScopeFor` null: selection none / non-test command / missing dep / always-run glob without matches | FR-3 | DONE (18b6577) | test/core/test_selection_test.dart |
+| U5  | `canScopeCache` requires every command to be an import-selected test command | FR-6 | DONE (18b6577) | test/core/test_selection_test.dart |
+| U6  | `scopedTo` changes the digest only through its two inputs and keeps global parts | FR-4 | DONE (18b6577) | test/core/mutant_cache_test.dart |
+| U7  | `MutantSession(environmentFor:)` hits across an unrelated global change, misses on a per-file change, global when null | FR-5 | DONE (18b6577) | test/core/mutant_cache_test.dart |
 
 ## Invariants
 
