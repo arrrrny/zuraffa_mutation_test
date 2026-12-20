@@ -71,9 +71,17 @@ class AbortingTestRunner extends MockTestRunner {
 
   @override
   Future<TestReport> run(Configuration config, SystemInteractions system,
-      {bool outputOnFailure = false, bool allowEarlyKill = true}) async {
+      {bool outputOnFailure = false,
+      Map<String, String>? environment,
+      bool Function(Command)? include,
+      bool allowEarlyKill = true,
+      String? targetFile}) async {
     final report = await super.run(config, system,
-        outputOnFailure: outputOnFailure, allowEarlyKill: allowEarlyKill);
+        outputOnFailure: outputOnFailure,
+        environment: environment,
+        include: include,
+        allowEarlyKill: allowEarlyKill,
+        targetFile: targetFile);
     if (allowEarlyKill) {
       mutantRuns += 1;
       if (mutantRuns == abortAfter) {
