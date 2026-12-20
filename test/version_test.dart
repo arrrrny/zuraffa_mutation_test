@@ -1,4 +1,4 @@
-// Copyright 2026, arrrrrny.
+// Copyright 2026, arrrrny.
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 

@@ -154,6 +154,10 @@ mkdir -p "$GATE_ROOT/out"
 run dart compile exe -o "$GATE_ROOT/out/mutation_test" bin/mutation_test.dart
 run "$GATE_ROOT/out/mutation_test" --version
 "$GATE_ROOT/out/mutation_test" --help >/dev/null || die "compiled binary does not answer --help"
+# The published zuraffa_mutation_test alias executable must compile and run too.
+run dart compile exe -o "$GATE_ROOT/out/zuraffa_mutation_test" bin/zuraffa_mutation_test.dart
+run "$GATE_ROOT/out/zuraffa_mutation_test" --version
+"$GATE_ROOT/out/zuraffa_mutation_test" --help >/dev/null || die "compiled alias binary does not answer --help"
 
 log "pub.dev dry run from the pristine tree"
 run dart pub publish --dry-run
