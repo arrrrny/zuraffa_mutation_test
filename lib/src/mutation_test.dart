@@ -2,10 +2,13 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
+import 'dart:convert';
+
 import 'package:mutation_test/src/core/core.dart';
 import 'package:mutation_test/src/reports/create_report.dart';
 import 'package:mutation_test/src/reports/report_data.dart';
 import 'package:mutation_test/src/configuration/configuration.dart';
+import 'package:mutation_test/src/configuration/per_test_coverage.dart';
 import 'package:mutation_test/src/reports/report_formats.dart';
 import 'package:mutation_test/src/configuration/builtin_rules.dart';
 import 'package:mutation_test/src/configuration/coverage.dart';
@@ -62,6 +65,10 @@ class MutationTest {
 
   late ProjectLineCoverage coverageData;
 
+  /// Per-test coverage index for adaptive test selection (null = not
+  /// collected; every mutant then runs the full file-level suite).
+  PerTestCoverageIndex? perTestCoverage;
+
   /// The slice of the mutant plan this run executes (null = all mutants).
   final Shard? shard;
 
@@ -102,6 +109,7 @@ class MutationTest {
       this.quiet = false,
       PlatformFactory? platform,
       String? coverage,
+      String? perTestCoverage,
       this.excludeStrings = false,
       this.shard,
       this.deterministic = false,
@@ -116,6 +124,11 @@ class MutationTest {
       coverageData = ProjectLineCoverage.fromLCOV(system.readFile(coverage));
     } else {
       coverageData = ProjectLineCoverage();
+    }
+    if (perTestCoverage != null) {
+      final contents = system.readFile(perTestCoverage);
+      this.perTestCoverage = PerTestCoverageIndex.fromJson(
+          Map<String, dynamic>.from(jsonDecode(contents) as Map));
     }
   }
 
@@ -295,7 +308,7 @@ class MutationTest {
     reporter.maxSurvivors = maxSurvivors;
     bar.threshold = configuration.ratings.failure;
     return MutationData(configuration, tests, TargetFile('', []), '', reporter,
-        bar, coverageData);
+        bar, coverageData, perTestCoverage);
   }
 
   /// Checks if the tests in [cfg] can be run by the test runner [executor] on the unmodified sources.
@@ -419,10 +432,28 @@ Future<bool> _runTest(MutationData data, MutatedCode mutated) async {
   }
   final Stopwatch timer = Stopwatch()..start();
   data.results.system.writeFile(data.filename.path, mutated.text);
-  final test = await data.test.run(data.configuration, data.results.system);
+  final perTestTargets = data.perTestCoverage
+      ?.orderedTargets(data.filename.path, mutated.line.line);
+  final targets = (perTestTargets == null || perTestTargets.isEmpty)
+      ? null
+      : perTestTargets;
+  final test = await data.test
+      .run(data.configuration, data.results.system, testTargets: targets);
   timer.stop();
   mutated.line.elapsed = timer.elapsed;
   data.results.addTestReport(data.filename.path, mutated.line, test);
+  final perTest = data.perTestCoverage;
+  if (perTest != null) {
+    final durationMs = timer.elapsedMicroseconds / 1000.0;
+    final killingTest = test.killingTest;
+    if (test.result == TestResult.Detected && killingTest != null) {
+      perTest.recordKill(
+          data.filename.path, mutated.line.line, killingTest, durationMs);
+    } else {
+      perTest.record(
+          data.filename.path, mutated.line.line, killingTest ?? '', durationMs);
+    }
+  }
   if (test.killingTest != null) {
     data.results.system.verboseWriteLine('Killed by test: ${test.killingTest}');
   }

@@ -20,6 +20,7 @@ void main(List<String> arguments) async {
   final dry = 'dry';
   final output = 'output';
   final coverage = 'coverage';
+  final perTestCoverage = 'per-test-coverage';
   final format = 'format';
   final quiet = 'quiet';
   final excludeStrings = 'exclude-strings';
@@ -78,6 +79,10 @@ void main(List<String> arguments) async {
         help:
             'Provides the coverage information of your test suites to speed up the mutation test run',
         valueHelp: 'path to lcov.info')
+    ..addOption(perTestCoverage,
+        help:
+            'Provides the per-test coverage index to run only the test files executing the mutated line, ordered by past kill history and baseline duration. Missing data fails closed (the full suite runs)',
+        valueHelp: 'path to per-test coverage json')
     ..addFlag(excludeStrings,
         help:
             '(experimental) exclude strings without interpolation from the test',
@@ -206,6 +211,7 @@ void main(List<String> arguments) async {
         builtinRules: addBuiltin,
         quiet: isQuiet,
         coverage: argResults[coverage] as String?,
+        perTestCoverage: argResults[perTestCoverage] as String?,
         excludeStrings: argResults[excludeStrings] as bool,
         shard: shardSelection,
         deterministic: argResults[deterministic] as bool,

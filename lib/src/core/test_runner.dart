@@ -22,12 +22,15 @@ class TestRunner {
   /// check of the unmodified sources disables it, so a failing baseline always
   /// produces the complete output.
   Future<TestReport> run(Configuration config, SystemInteractions system,
-      {bool outputOnFailure = false, bool allowEarlyKill = true}) async {
+      {bool outputOnFailure = false,
+      bool allowEarlyKill = true,
+      List<String>? testTargets}) async {
     for (final cmd in config.commands) {
       final monitorJson =
           allowEarlyKill && cmd.resolvesJsonMonitor(config.failFastTests);
       final arguments = allowEarlyKill
-          ? cmd.resolvedArguments(config.failFastTests)
+          ? cmd.resolvedArguments(config.failFastTests,
+              testTargets: testTargets)
           : cmd.arguments;
       final report = await _start(cmd, system, arguments,
           monitorJson: monitorJson,

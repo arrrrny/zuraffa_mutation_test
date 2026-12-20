@@ -4,6 +4,7 @@
 
 import 'package:mutation_test/src/configuration/configuration.dart';
 import 'package:mutation_test/src/configuration/coverage.dart';
+import 'package:mutation_test/src/configuration/per_test_coverage.dart';
 import 'package:mutation_test/src/core/test_runner.dart';
 import 'package:mutation_test/src/reports/report_data.dart';
 
@@ -31,8 +32,13 @@ class MutationData {
 
   final ProjectLineCoverage coverageData;
 
+  /// Per-test coverage index for adaptive test selection (null = the
+  /// file-level suite runs for every mutant).
+  final PerTestCoverageIndex? perTestCoverage;
+
   /// Constructor for the mutation data.
   /// The object is given to the test runner to run tests on the given [filename].
   MutationData(this.configuration, this.test, this.filename, this.contents,
-      this.results, this.bar, this.coverageData);
+      this.results, this.bar, this.coverageData,
+      [this.perTestCoverage]);
 }

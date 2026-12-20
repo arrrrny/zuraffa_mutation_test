@@ -390,6 +390,7 @@ The program accepts the following command line arguments:
 |                | --exclude-strings         | Adds experimental string exclusion                                                                         |
 |                | --shard=<index/total>     | Runs only the slice of the mutant plan for shard \<index\> of \<total\> (e.g. "2/8"), so one mutation run can be split across CI jobs. |
 |                | --deterministic           | Renders machine-readable reports with normalized volatile fields (timestamps, hostname, elapsed times) for byte-identical output. |
+|                | --per-test-coverage=<path>| Provides a per-test coverage index (JSON, produced by a previous run) so mutants run only the test files executing the mutated line, ordered by past kill history and baseline duration. Missing data fails closed: the full suite runs. |
 |                | --fail-fast-tests        | Stops a test command as soon as a test fails (adds --fail-fast and reads the json events of dart/flutter test commands) |
 | -B             | --bail                    | Stops the mutation test run after the first surviving mutant (same as --max-survivors 1)                  |
 |                | --max-survivors=<N>       | Stops the mutation test run after N surviving mutants                                                    |

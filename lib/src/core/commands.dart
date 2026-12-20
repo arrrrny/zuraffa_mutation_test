@@ -91,8 +91,11 @@ class Command {
   /// Adds --fail-fast and the json reporter for dart and flutter test
   /// commands when early termination is enabled and the flags are not
   /// present yet.
-  List<String> resolvedArguments(bool global) {
+  List<String> resolvedArguments(bool global, {List<String>? testTargets}) {
     final args = List<String>.of(arguments);
+    if (testTargets != null && testTargets.isNotEmpty) {
+      args.addAll(testTargets);
+    }
     if (!runsDartOrFlutterTests) {
       return args;
     }
