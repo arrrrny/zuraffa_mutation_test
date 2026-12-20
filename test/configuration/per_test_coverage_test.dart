@@ -17,10 +17,13 @@ void main() {
       index.record('lib/a.dart', 5, 'test/a_test.dart', 120.0);
       index.record('lib/a.dart', 5, 'test/b_test.dart', 30.0);
       index.record('lib/a.dart', 7, 'test/c_test.dart', 10.0);
-      expect(index.targetsFor('lib/a.dart', 5).map((t) => t.path),
-          unorderedEquals(['test/a_test.dart', 'test/b_test.dart']));
-      expect(index.targetsFor('lib/a.dart', 7).map((t) => t.path),
-          ['test/c_test.dart']);
+      expect(
+        index.targetsFor('lib/a.dart', 5).map((t) => t.path),
+        unorderedEquals(['test/a_test.dart', 'test/b_test.dart']),
+      );
+      expect(index.targetsFor('lib/a.dart', 7).map((t) => t.path), [
+        'test/c_test.dart',
+      ]);
       expect(index.targetsFor('lib/a.dart', 6), isEmpty);
       expect(index.targetsFor('lib/missing.dart', 5), isEmpty);
     });
@@ -33,7 +36,7 @@ void main() {
       expect(index.orderedTargets('lib/a.dart', 5), [
         'test/fast_test.dart',
         'test/slow_killer_test.dart',
-        'test/nonkiller_test.dart'
+        'test/nonkiller_test.dart',
       ]);
     });
 
@@ -43,8 +46,9 @@ void main() {
       index.recordKill('lib/a.dart', 7, 'test/b_test.dart', 30.0);
       final json = index.toJson();
       final restored = PerTestCoverageIndex.fromJson(json);
-      expect(restored.targetsFor('lib/a.dart', 5).map((t) => t.path),
-          ['test/a_test.dart']);
+      expect(restored.targetsFor('lib/a.dart', 5).map((t) => t.path), [
+        'test/a_test.dart',
+      ]);
       expect(restored.toJson(), json);
     });
 

@@ -10,7 +10,6 @@ import 'package:mutation_test/src/configuration/per_test_coverage.dart';
 import 'package:mutation_test/src/core/commands.dart';
 import 'package:mutation_test/src/core/test_events.dart';
 import 'package:mutation_test/src/core/test_selection.dart';
-import 'package:mutation_test/src/reports/report_formats.dart';
 import 'package:test/test.dart';
 
 import '../full_test.dart' show file1, file1Path, file2, file2Path;
@@ -109,6 +108,8 @@ void main() {
 
     test('replaces configured test roots and appends the targets', () {
       final mock = MockSystemInteractions()..useRealFileSystem = false;
+      mock.rvDirectories.add('test/domain');
+      mock.rvDirectoryContents['test/domain'] = ['test/domain/x_test.dart'];
       final config = Configuration(mock, false);
       final cmd = Command('dart test test/domain', 'dart', [
         'test',
@@ -129,33 +130,58 @@ void main() {
   });
 
   group('per-test coverage wiring', () {
-    test('W1: the runner receives the ordered targets of the mutated line',
-        () async {
-      final harness = _Harness();
-      for (var line = 1; line <= 40; line++) {
-        harness.index.record(file1Path, line, 'test/slow_test.dart', 500.0);
-        harness.index.record(file1Path, line, 'test/fast_test.dart', 20.0);
-        harness.index.record(file2Path, line, 'test/slow_test.dart', 500.0);
-        harness.index.record(file2Path, line, 'test/fast_test.dart', 20.0);
-      }
-      final run = harness.build();
-      await run.runMutationTest();
-      expect(harness.runner.targetsCalls.length, greaterThan(1));
-      for (final targets in harness.runner.targetsCalls.skip(1)) {
-        expect(targets, ['test/fast_test.dart', 'test/slow_test.dart']);
-      }
-    });
+    test(
+      'W1: the runner receives the ordered targets of the mutated line',
+      () async {
+        final harness = _Harness();
+        for (var line = 1; line <= 40; line++) {
+          harness.index.record(file1Path, line, 'test/slow_test.dart', 500.0);
+          harness.index.record(file1Path, line, 'test/fast_test.dart', 20.0);
+          harness.index.record(file2Path, line, 'test/slow_test.dart', 500.0);
+          harness.index.record(file2Path, line, 'test/fast_test.dart', 20.0);
+        }
+        final run = harness.build();
+        await run.runMutationTest();
+        expect(harness.runner.targetsCalls.length, greaterThan(1));
+        for (final targets in harness.runner.targetsCalls.skip(1)) {
+          expect(targets, ['test/fast_test.dart', 'test/slow_test.dart']);
+        }
+      },
+    );
 
-    test('W2: a line without per-test data runs the file-level suite',
-        () async {
+    test(
+      'W2: a line without per-test data runs the file-level suite',
+      () async {
+        final harness = _Harness();
+        harness.index.record(file1Path, 1, 'test/only_line_one_test.dart', 5.0);
+        final run = harness.build();
+        harness.runner.rvReport = TestReport(TestResult.Undetected);
+        harness.runner.scripted = [];
+        await run.runMutationTest();
+        expect(harness.runner.targetsCalls.length, greaterThan(1));
+        for (final targets in harness.runner.targetsCalls) {
+          expect(targets, isNull);
+        }
+      },
+    );
+
+    test('W4: a recorded kill becomes the first target of the next mutant on '
+        'that line', () async {
       final harness = _Harness();
-      harness.index.record(file1Path, 1, 'test/only_line_one_test.dart', 5.0);
       final run = harness.build();
       await run.runMutationTest();
-      expect(harness.runner.targetsCalls.length, greaterThan(1));
-      for (final targets in harness.runner.targetsCalls.skip(1)) {
-        expect(targets, isNull);
-      }
+      final perMutant = harness.runner.targetsCalls.skip(1).toList();
+      expect(perMutant.first, isNull, reason: 'nothing is known upfront');
+      expect(
+        perMutant,
+        anyElement(equals(['test/fast_test.dart'])),
+        reason: 'later mutants on a killed line start with the killer',
+      );
+      expect(
+        perMutant.where((t) => t == null).length,
+        greaterThan(1),
+        reason: 'lines without a recorded kill still run the file-level suite',
+      );
     });
 
     test('W3: kills are recorded by test file and written back', () async {
@@ -165,9 +191,10 @@ void main() {
       }
       final run = harness.build(writeTo: 'per-test-out.json');
       await run.runMutationTest();
-      final written = harness.system.fileTexts[
-          harness.system.filePaths.indexOf('per-test-out.json')];
-      final json = jsonDecode(written!) as Map<String, dynamic>;
+      final written = harness
+          .system
+          .fileTexts[harness.system.filePaths.indexOf('per-test-out.json')];
+      final json = jsonDecode(written) as Map<String, dynamic>;
       final restored = PerTestCoverageIndex.fromJson(json);
       final killers = <String>{};
       for (final line in restored.linesOf(file1Path)) {
