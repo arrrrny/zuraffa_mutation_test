@@ -54,6 +54,10 @@ String _xmlInputs() {
     <!-- expected-return: this value is compared to the return value of the command. Must be an integer -->
     <!-- working-directory: Where the program is executed. Defaults to . -->
     <!-- timeout: Timeout in seconds. Must be an integer. If not present, the commands will run until they are finished. -->
+    <!-- select-tests: static Dart test selection for this command. "imports" runs only the -->
+    <!--   test files that transitively import the mutated file. Defaults to --select-tests. -->
+    <!--   The token {tests} is replaced by the selected test files. -->
+    <!-- <command group="test" select-tests="imports">dart test --concurrency=2 {tests}</command> -->
     <!-- fail-fast: true/false. Stops the command on the first failing test. Adds --fail-fast to dart/flutter test commands. -->
     <!-- reporter: The reporter of the test command, e.g. json. The json events of dart/flutter test commands are parsed while they run. -->
     <command group="compile" expected-return="0" working-directory=".">make -j8</command>

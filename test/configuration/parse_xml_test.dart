@@ -4,6 +4,7 @@
 
 import 'package:mutation_test/src/configuration/builtin_rules.dart';
 import 'package:mutation_test/src/configuration/configuration.dart';
+import 'package:mutation_test/src/core/commands.dart';
 import 'package:test/test.dart';
 
 import '../core/mock_system_interactions.dart';
@@ -148,6 +149,20 @@ void main() {
         '  </directories>\n'
         '</mutations>\n'
         '');
+  });
+
+  test('Parse command select-tests attribute', () {
+    final configuration = Configuration(mock, true);
+    configuration.parseXMLString(_commandWithSelectTests);
+    expect(configuration.commands.length, 1);
+    expect(configuration.commands[0].selectTests, TestSelection.imports);
+  });
+
+  test('Input error - unknown select-tests value', () {
+    final configuration = Configuration(mock, true);
+    expect(() {
+      configuration.parseXMLString(_commandWithUnknownSelectTests);
+    }, throwsException);
   });
 
   test('invalid inputs - no version', () {
@@ -328,6 +343,24 @@ String _excludeFiles = '''
     <file>some/file/to/exclude</file>
     <file>test/configuration/parse_xml_test.dart</file>
   </exclude>
+</mutations>
+''';
+
+String _commandWithSelectTests = '''
+<?xml version="1.0" encoding="UTF-8"?>
+<mutations version="1.2">
+  <commands>
+    <command group="test" select-tests="imports">dart test {tests}</command>
+  </commands>
+</mutations>
+''';
+
+String _commandWithUnknownSelectTests = '''
+<?xml version="1.0" encoding="UTF-8"?>
+<mutations version="1.2">
+  <commands>
+    <command select-tests="everything">dart test</command>
+  </commands>
 </mutations>
 ''';
 

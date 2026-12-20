@@ -353,7 +353,8 @@ class _TimedRunner extends TestRunner {
       {bool outputOnFailure = false,
       Map<String, String>? environment,
       bool Function(Command)? include,
-      bool allowEarlyKill = true}) async {
+      bool allowEarlyKill = true,
+      String? targetFile}) async {
     probe.enter();
     try {
       runCallCount += 1;
@@ -406,7 +407,8 @@ class _BlockingRunner extends TestRunner {
       {bool outputOnFailure = false,
       Map<String, String>? environment,
       bool Function(Command)? include,
-      bool allowEarlyKill = true}) async {
+      bool allowEarlyKill = true,
+      String? targetFile}) async {
     if (system.lastWrittenText == null) {
       // The pre-flight check on unmodified sources.
       return TestReport(TestResult.Undetected);
@@ -456,7 +458,8 @@ class _ThrowingRunner extends TestRunner {
       {bool outputOnFailure = false,
       Map<String, String>? environment,
       bool Function(Command)? include,
-      bool allowEarlyKill = true}) async {
+      bool allowEarlyKill = true,
+      String? targetFile}) async {
     if (system.lastWrittenText == null) {
       return TestReport(TestResult.Undetected);
     }
