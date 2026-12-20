@@ -15,7 +15,7 @@ Full local mutation currently starts through both `bin/mutation_test.dart` and t
 
 ## Compatibility and risks
 
-- This is a behavioral breaking change for unattended local full runs even though existing constructor and CLI forms still compile. It must ship in a new major version, not as an unannounced patch to 2.0.0.
+- This is a behavioral breaking change for unattended local full runs even though existing constructor and CLI forms still compile. The original plan required a new major version, not an unannounced patch to 2.0.0; the operator explicitly overrode that recommendation and released it as 2.0.1 (#44), with the breaking behavior and migration called out in CHANGELOG and README.
 - Git path normalization must handle absolute and relative configuration paths consistently. A filename alone never grants scope.
 - The guard belongs at `Process.start`, not only in CLI parsing, because library and shared-gate callers can reach the runner directly.
 - Tests use tiny fixture processes only. No repository-wide local mutation sweep is needed for this feature.
