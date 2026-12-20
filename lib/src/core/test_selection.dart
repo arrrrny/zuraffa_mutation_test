@@ -48,7 +48,16 @@ class TestSelectionEngine {
     if (effectiveSelection(command) != TestSelection.imports) {
       return command;
     }
-    final tests = impactedTests(command, targetFile);
+    if (!_isTestCommand(command)) {
+      return command;
+    }
+    final roots = _testArguments(command).roots;
+    final tests = impactedTests(command, targetFile)
+        .where((file) =>
+            roots.any((root) => file == root || p.isWithin(root, file)) ||
+            configuration.alwaysRunTests
+                .any((matcher) => matcher.matches(file)))
+        .toList();
     if (tests.isEmpty) {
       if (configuration.untestedPolicy == UntestedPolicy.skip) {
         system.writeLine(
@@ -57,6 +66,14 @@ class TestSelectionEngine {
       }
       system.writeLine(
           'select-tests: no test imports "$targetFile" - running the full test suite (untested-policy=full-suite)');
+      if (command.hasTestsPlaceholder) {
+        if (roots.isNotEmpty) {
+          return _rewrite(command, roots);
+        }
+        return command.copyWithArguments(command.arguments
+            .where((argument) => !argument.contains(Command.testsPlaceholder))
+            .toList());
+      }
       return command;
     }
     return _rewrite(command, tests);
@@ -72,8 +89,20 @@ class TestSelectionEngine {
       if (effectiveSelection(command) != TestSelection.imports) {
         continue;
       }
+      if (!_isTestCommand(command)) {
+        continue;
+      }
       for (final root in _testArguments(command).roots) {
         graph.addTestRoot(root);
+      }
+    }
+    // Always-run patterns may point outside every command root, so their
+    // fixed directory prefix is registered as a root too - otherwise those
+    // tests are never discovered and the pattern silently does nothing.
+    for (final matcher in configuration.alwaysRunTests) {
+      final directory = matcher.directoryBeforeFirstWildcard;
+      if (directory != '.' && system.directoryExists(directory)) {
+        graph.addTestRoot(directory);
       }
     }
     graph.build();
@@ -132,6 +161,15 @@ class TestSelectionEngine {
     final name = p.basename(program);
     return name == 'dart' || name == 'flutter';
   }
+
+  /// Whether [command] runs tests at all.
+  ///
+  /// Compile or build commands (`make -j8`) must never be rewritten with test
+  /// files: their failure would be reported as a killed mutant.
+  bool _isTestCommand(Command command) =>
+      command.runsDartOrFlutterTests ||
+      command.hasTestsPlaceholder ||
+      _testArguments(command).rootIndexes.isNotEmpty;
 
   bool _isTestRoot(String path) {
     if (system.fileExists(path)) {
