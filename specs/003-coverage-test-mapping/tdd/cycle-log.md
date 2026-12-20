@@ -22,17 +22,12 @@ Append only. Newest last.
   `dart analyze` clean.
 - final: full suite `dart test -j 2` (recorded below), then
   `zfa tdd verify --branch`.
-
-## Part B cycles
-
-- cycle 1 (red): `dart test test/configuration/per_test_coverage_test.dart`
-  -> loading failure (PerTestCoverageIndex missing); commit `8055470`.
-- cycle 2 (green): index implemented (record/recordKill/orderedTargets/
-  toJson/fromJson/hasTargetsFor) -> 5/5 pass.
-- cycle 3 (wiring): MutationData.perTestCoverage + TestRunner.run(testTargets:)
-  + _runTest target selection and kill learning + `--per-test-coverage` CLI
-  option + README; commit `4ef772a`.
-- final: `dart test -j 2` -> 272 passed, 6 failed (all pre-existing load
-  flakes; CLI suites pass isolated 8/8).
-- audit: `zfa tdd verify --branch` -> 1/6 strict TEST_FIRST + waiver (see
-  tdd/verification-part-b.md).
+- cycle 3 (review fixes on PR #22): `MutatedLine.lineEnd` computed from the
+  last mutated character and passed by `_runTest` to `isCoveredByTests`; a
+  direct `FileCoverage.isUncovered` branch matrix added; the U2 row corrected
+  (85,86 is one 0-hit line plus one uninstrumented line, not two 0-hit lines).
+  Red evidence: the mock-harness test fails with the single-line call site and
+  passes with the range call. `dart test -j 2 test/core/mutation_test.dart
+  test/core/mutated_line_test.dart test/core/mutation_iterator_test.dart
+  test/configuration/parse_coverage_test.dart` -> 27/27 pass,
+  `dart analyze` clean.
