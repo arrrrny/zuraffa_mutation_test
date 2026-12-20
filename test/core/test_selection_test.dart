@@ -249,4 +249,99 @@ void main() {
       'test/data/y_test.dart',
     ]);
   });
+
+  group('cache scope', () {
+    MockSystemInteractions scopeMock() {
+      final mock = MockSystemInteractions()..useRealFileSystem = false;
+      mock.rvFileContents.addAll({
+        'pubspec.yaml': 'name: pkg\n',
+        'lib/a.dart': "import 'b.dart';\nint a() => 1;",
+        'lib/b.dart': "import 'c.dart';",
+        'lib/c.dart': 'int c = 0;',
+        'lib/unrelated.dart': 'int u = 0;',
+        'test/a_test.dart':
+            "import 'package:pkg/a.dart';\nimport 'helpers/fixtures.dart';",
+        'test/helpers/fixtures.dart': "import 'package:pkg/c.dart';",
+      });
+      mock.rvDirectories.addAll(['lib', 'test', 'test/helpers']);
+      mock.rvDirectoryContents.addAll({
+        'lib': ['lib/a.dart', 'lib/b.dart', 'lib/c.dart', 'lib/unrelated.dart'],
+        'test': ['test/a_test.dart', 'test/helpers/fixtures.dart'],
+        'test/helpers': ['test/helpers/fixtures.dart'],
+      });
+      return mock;
+    }
+
+    test(
+      'returns the dependency closure and the impacted tests with helpers',
+      () {
+        final mock = scopeMock();
+        final config = _config(mock);
+        final cmd = Command('dart test', 'dart', ['test']);
+        config.commands.add(cmd);
+        final engine = TestSelectionEngine(mock, config);
+        final scope = engine.cacheScopeFor(cmd, 'lib/a.dart')!;
+        expect(scope.dependencies, ['lib/b.dart', 'lib/c.dart']);
+        expect(scope.tests, ['test/a_test.dart', 'test/helpers/fixtures.dart']);
+        expect(
+          engine.cacheScopeFor(cmd, 'lib/unrelated.dart'),
+          isNull,
+          reason: 'no test imports it: nothing can be proven',
+        );
+      },
+    );
+
+    test(
+      'falls back when the selection is off or the command is not a test',
+      () {
+        final mock = scopeMock();
+        final config = _config(mock);
+        final cmd = Command('dart test', 'dart', ['test']);
+        final analyze = Command('dart analyze', 'dart', ['analyze']);
+        config.commands.addAll([cmd, analyze]);
+        final engine = TestSelectionEngine(mock, config);
+        expect(engine.cacheScopeFor(analyze, 'lib/a.dart'), isNull);
+        config.selectTests = TestSelection.none;
+        expect(engine.cacheScopeFor(cmd, 'lib/a.dart'), isNull);
+      },
+    );
+
+    test('falls back on an unresolved dependency', () {
+      final mock = scopeMock();
+      mock.rvFileContents['lib/b.dart'] = "import 'generated.dart';";
+      final config = _config(mock);
+      final cmd = Command('dart test', 'dart', ['test']);
+      config.commands.add(cmd);
+      final engine = TestSelectionEngine(mock, config);
+      expect(engine.cacheScopeFor(cmd, 'lib/a.dart'), isNull);
+    });
+
+    test('falls back when an always-run pattern matches no known test', () {
+      final mock = scopeMock();
+      final config = _config(mock);
+      config.alwaysRunTests = [PathMatcher('test/integration/**', false)];
+      final cmd = Command('dart test', 'dart', ['test']);
+      config.commands.add(cmd);
+      final engine = TestSelectionEngine(mock, config);
+      expect(engine.cacheScopeFor(cmd, 'lib/a.dart'), isNull);
+      config.alwaysRunTests = [PathMatcher('test/**/*_test.dart', false)];
+      expect(engine.cacheScopeFor(cmd, 'lib/a.dart'), isNotNull);
+    });
+
+    test(
+      'canScopeCache requires every command to be an import-selected test',
+      () {
+        final mock = scopeMock();
+        final config = _config(mock);
+        final cmd = Command('dart test', 'dart', ['test']);
+        config.commands.add(cmd);
+        expect(canScopeCache(config), isTrue);
+        config.commands.add(Command('dart analyze', 'dart', ['analyze']));
+        expect(canScopeCache(config), isFalse);
+        config.commands.removeLast();
+        config.selectTests = TestSelection.none;
+        expect(canScopeCache(config), isFalse);
+      },
+    );
+  });
 }
