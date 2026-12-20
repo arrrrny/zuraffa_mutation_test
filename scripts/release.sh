@@ -181,7 +181,10 @@ if [ "$TAG_LOCAL" = 0 ]; then
   run git tag -a "$TAG" -m "$PKG $VER" "$RELEASE_COMMIT"
   milestone tag done "$TAG at $RELEASE_COMMIT"
 else
-  milestone tag done "$TAG already existed at $(git rev-parse "$TAG^{commit}")"
+  TAGGED_COMMIT="$(git rev-parse "$TAG^{commit}")"
+  [ "$TAGGED_COMMIT" = "$RELEASE_COMMIT" ] \
+    || die "$TAG already points at $TAGGED_COMMIT, not the release commit $RELEASE_COMMIT"
+  milestone tag done "$TAG already existed at $RELEASE_COMMIT"
 fi
 if [ "$TAG_REMOTE" = 0 ]; then
   run git push origin "refs/tags/$TAG"

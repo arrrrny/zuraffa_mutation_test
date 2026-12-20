@@ -14,7 +14,12 @@ scripts/release.sh production    # release gate, then publish, tag, GitHub relea
 ```
 
 The forklift publish lane runs the same script from a task clone:
-`./publish.sh arrrrny/zuraffa_mutation_test --env <environment>`.
+`./publish.sh arrrrny/zuraffa_mutation_test --env <environment>`. Inside the
+lane, run the script under the hard timeout with room for the full suite:
+
+```bash
+scripts/bounded-command.sh --timeout 7200 -- ./scripts/release.sh <environment>
+```
 
 The version is never edited by the script. A release is prepared in a PR:
 bump `version:` in `pubspec.yaml`, prepend the `## X.Y.Z` section to
