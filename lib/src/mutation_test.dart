@@ -338,8 +338,8 @@ class MutationTest {
               Error.throwWithStackTrace(restoreError, restoreStack);
             }
             // An in-flight failure wins; report the restore error beside it.
-            system.writeLine(
-                'Failed to restore ${current.path}: $restoreError');
+            system
+                .writeLine('Failed to restore ${current.path}: $restoreError');
           }
         }
         if (failure != null) {
