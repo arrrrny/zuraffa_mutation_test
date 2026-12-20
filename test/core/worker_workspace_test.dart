@@ -39,9 +39,17 @@ void main() {
           'rootUri': 'file:///opt/vendor/hosted/',
           'packageUri': 'lib/',
           'languageVersion': '3.0'
+        },
+        {
+          'name': 'shared',
+          'rootUri': '../../shared/',
+          'packageUri': 'lib/',
+          'languageVersion': '3.0'
         }
       ]
     }));
+    File(p.join(project.path, '.dart_tool', 'cache.txt'))
+        .writeAsStringSync('c');
   });
 
   tearDown(() {
@@ -99,6 +107,24 @@ void main() {
     expect(p.equals(resolved, p.normalize(root)), true);
     final hosted = packages.firstWhere((e) => e['name'] == 'hosted') as Map;
     expect(hosted['rootUri'], 'file:///opt/vendor/hosted/');
+    // A relative package path that escapes the project must point at the real
+    // package, not at a path that only exists inside the sandbox base.
+    final shared = packages.firstWhere((e) => e['name'] == 'shared') as Map;
+    final sharedUri = shared['rootUri'] as String;
+    expect(sharedUri.startsWith('file://'), true, reason: sharedUri);
+    expect(p.normalize(p.fromUri(Uri.parse(sharedUri))),
+        p.normalize(p.join(project.path, '..', 'shared')));
+
+    // The test cache below .dart_tool is materialized per worker: writes must
+    // not travel through a link into the primary tree.
+    final cache = File(p.join(root, '.dart_tool', 'cache.txt'));
+    expect(FileSystemEntity.typeSync(cache.path, followLinks: false),
+        FileSystemEntityType.file);
+    cache.writeAsStringSync('changed');
+    expect(
+        File(p.join(project.path, '.dart_tool', 'cache.txt'))
+            .readAsStringSync(),
+        'c');
   }
 
   test('overlay workspace isolates written files', () async {
@@ -127,6 +153,15 @@ void main() {
     expect(workspace.mapDirectory('sub'), p.join(root, 'sub'));
     expect(workspace.mapDirectory(p.join(project.path, 'sub')),
         p.join(root, 'sub'));
+    workspace.dispose();
+  });
+
+  test('rejects paths outside the project', () async {
+    final workspace = await create();
+    final outside = p.join(project.path, '..', 'other', 'x.dart');
+    expect(() => workspace.mapPath(outside), throwsArgumentError);
+    expect(() => workspace.mapDirectory(p.join(project.path, '..')),
+        throwsArgumentError);
     workspace.dispose();
   });
 }

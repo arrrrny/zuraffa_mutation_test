@@ -110,8 +110,10 @@ void main() {
     final parallel = await runFixture(4);
     expect(
         parallel.reporter.totalMutations, sequential.reporter.totalMutations);
-    expect(parallel.elapsed.inMilliseconds,
-        lessThan(sequential.elapsed.inMilliseconds * 0.7),
+    // Counting simultaneously running runners proves actual parallelism
+    // without depending on wall clock timing, which flakes on a loaded host.
+    expect(sequential.factory.probe.maxActive, 1);
+    expect(parallel.factory.probe.maxActive, greaterThan(1),
         reason:
             'sequential: ${sequential.elapsed}, parallel: ${parallel.elapsed}');
   });
@@ -297,12 +299,29 @@ class RecordingSystemInteractions extends MockSystemInteractions {
   }
 }
 
+class _ConcurrencyProbe {
+  int active = 0;
+  int maxActive = 0;
+
+  void enter() {
+    active += 1;
+    if (active > maxActive) {
+      maxActive = active;
+    }
+  }
+
+  void leave() {
+    active -= 1;
+  }
+}
+
 class _TimedFactory extends PlatformFactory {
   _TimedFactory(this.system, this.delay);
 
   final RecordingSystemInteractions system;
   final Duration delay;
   final List<_TimedRunner> runners = [];
+  final _ConcurrencyProbe probe = _ConcurrencyProbe();
 
   @override
   SystemInteractions createSystemInteractions(
@@ -312,31 +331,37 @@ class _TimedFactory extends PlatformFactory {
 
   @override
   TestRunner createTestRunner() {
-    final runner = _TimedRunner(system, delay);
+    final runner = _TimedRunner(system, delay, probe);
     runners.add(runner);
     return runner;
   }
 }
 
 class _TimedRunner extends TestRunner {
-  _TimedRunner(this.system, this.delay);
+  _TimedRunner(this.system, this.delay, this.probe);
 
   final RecordingSystemInteractions system;
   final Duration delay;
+  final _ConcurrencyProbe probe;
   int runCallCount = 0;
 
   @override
   Future<TestReport> run(Configuration config, SystemInteractions sys,
       {bool outputOnFailure = false, bool allowEarlyKill = true}) async {
-    runCallCount += 1;
-    final mutated = system.lastWrittenText ?? '';
-    final verdict = mutated.contains('bbb')
-        ? TestReport(TestResult.Detected)
-        : TestReport(TestResult.Undetected);
-    // Finish out of order so the aggregation order is actually tested.
-    await Future<void>.delayed(
-        delay + Duration(milliseconds: 5 * (mutated.length % 3)));
-    return verdict;
+    probe.enter();
+    try {
+      runCallCount += 1;
+      final mutated = system.lastWrittenText ?? '';
+      final verdict = mutated.contains('bbb')
+          ? TestReport(TestResult.Detected)
+          : TestReport(TestResult.Undetected);
+      // Finish out of order so the aggregation order is actually tested.
+      await Future<void>.delayed(
+          delay + Duration(milliseconds: 5 * (mutated.length % 3)));
+      return verdict;
+    } finally {
+      probe.leave();
+    }
   }
 }
 

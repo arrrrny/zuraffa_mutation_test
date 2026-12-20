@@ -434,6 +434,7 @@ class MutationTest {
         try {
           final outcome = await _evaluate(data, tasks[taskIndex].mutated,
               targetPath: target, runner: runner);
+          tasks[taskIndex].releaseText();
           outcomes[taskIndex] = outcome;
           if (outcome.ranTest) {
             // This block has no await, so exactly one worker updates the
@@ -562,7 +563,15 @@ void _applyOutcome(
 class _MutantTask {
   _MutantTask(this.mutated);
 
-  final MutatedCode mutated;
+  MutatedCode mutated;
+
+  /// Drops the full text of the mutated file once it was written to a
+  /// worker's sandbox: the ordered aggregation only needs [MutatedCode.line],
+  /// so peak memory stays bounded by the in-flight mutants instead of
+  /// growing with every mutant of the file.
+  void releaseText() {
+    mutated = MutatedCode('', mutated.line);
+  }
 }
 
 /// The result of running the tests for one mutant.

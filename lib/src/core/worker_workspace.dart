@@ -13,7 +13,11 @@ import 'package:path/path.dart' as p;
 /// ([projectRoot]) is never modified by a parallel run. The workspace is
 /// either a copy-on-write clone of the project (when the platform and the file
 /// system support it) or a portable symlink overlay: directories are linked,
-/// and only the files a worker writes to are materialized as real copies.
+/// and only the files a worker writes to - the mutation targets and the
+/// contents of `.dart_tool` - are materialized as real copies. Anything a test
+/// command writes outside of those (for example a coverage output configured
+/// somewhere else, or generated sources) still travels through the links into
+/// the primary tree, so such outputs must be configured per worker.
 class WorkerWorkspace {
   WorkerWorkspace._(this.root, this.projectRoot);
 
@@ -56,7 +60,10 @@ class WorkerWorkspace {
           p.normalize(p.isAbsolute(file) ? file : p.join(project, file)),
         p.join(project, '.dart_tool', _packageConfigPath),
       };
-      _createOverlay(project, root, targets, base);
+      // The test command writes its caches below `.dart_tool`; materialize the
+      // whole directory per worker instead of sharing one linked directory.
+      _createOverlay(project, root, targets, base,
+          materialized: {p.join(project, '.dart_tool')});
     }
     _rewritePackageConfig(root, project);
     return WorkerWorkspace._(root, project);
@@ -64,7 +71,9 @@ class WorkerWorkspace {
 
   /// Maps a file [path] of the primary project into this workspace.
   ///
-  /// Paths outside the project are returned unchanged.
+  /// Paths outside the project are rejected: the overlay only mirrors
+  /// [projectRoot], so a mutation of an outside file would run in the primary
+  /// working tree instead of this workspace.
   String mapPath(String path) {
     final absolute =
         p.normalize(p.isAbsolute(path) ? path : p.join(projectRoot, path));
@@ -74,7 +83,8 @@ class WorkerWorkspace {
     if (p.isWithin(projectRoot, absolute)) {
       return p.join(root, p.relative(absolute, from: projectRoot));
     }
-    return path;
+    throw ArgumentError.value(path, 'path',
+        'must be inside the project ($projectRoot) when running in a sandbox');
   }
 
   /// Maps the working directory of a test command into this workspace.
@@ -113,25 +123,29 @@ class WorkerWorkspace {
   }
 
   static void _createOverlay(
-      String source, String destination, Set<String> targets, String skip) {
+      String source, String destination, Set<String> targets, String skip,
+      {Set<String> materialized = const {}}) {
     for (final entity in Directory(source).listSync(followLinks: false)) {
       final path = p.normalize(entity.path);
       if (p.equals(path, skip) || p.isWithin(skip, path)) {
         continue;
       }
       final target = p.join(destination, p.basename(path));
+      final materialize = materialized.any((directory) =>
+          p.equals(path, directory) || p.isWithin(directory, path));
       if (entity is Link) {
         _linkOrCopy(path, target,
             isDirectory: FileSystemEntity.isDirectorySync(path));
       } else if (entity is Directory) {
-        if (targets.any((file) => p.isWithin(path, file))) {
+        if (targets.any((file) => p.isWithin(path, file)) || materialize) {
           Directory(target).createSync(recursive: true);
-          _createOverlay(path, target, targets, skip);
+          _createOverlay(path, target, targets, skip,
+              materialized: materialized);
         } else {
           _linkOrCopy(path, target, isDirectory: true);
         }
       } else if (entity is File) {
-        if (targets.contains(path)) {
+        if (targets.contains(path) || materialize) {
           entity.copySync(target);
         } else {
           _linkOrCopy(path, target, isDirectory: false);
@@ -189,6 +203,9 @@ class WorkerWorkspace {
       return;
     }
     final toolDirectory = p.join(root, '.dart_tool');
+    // Relative rootUris are relative to the directory the package config was
+    // written in: the primary `.dart_tool`, never the workspace copy.
+    final primaryToolDirectory = p.join(projectRoot, '.dart_tool');
     var changed = false;
     for (final entry in packages) {
       if (entry is! Map) {
@@ -198,21 +215,39 @@ class WorkerWorkspace {
       if (rootUri is! String) {
         continue;
       }
-      final resolved = _resolveRootUri(toolDirectory, rootUri);
+      final resolved = _resolveRootUri(primaryToolDirectory, rootUri);
       if (resolved == null) {
         continue;
       }
+      final String rewritten;
       if (p.equals(resolved, projectRoot) ||
           p.isWithin(projectRoot, resolved)) {
         final mapped = p.join(root, p.relative(resolved, from: projectRoot));
-        final relative = p.relative(mapped, from: toolDirectory);
-        entry['rootUri'] = rootUri.endsWith('/') ? '$relative/' : relative;
-        changed = true;
+        rewritten = p.relative(mapped, from: toolDirectory);
+      } else if (_isRelative(rootUri)) {
+        // A relative package path that escapes the project (for example a
+        // path dependency `../shared`): the overlay does not mirror it, so
+        // point at the real package instead of a path that resolves inside
+        // the sandbox base.
+        rewritten = p.toUri(resolved).toString();
+      } else {
+        continue;
       }
+      entry['rootUri'] = rootUri.endsWith('/') && !rewritten.endsWith('/')
+          ? '$rewritten/'
+          : rewritten;
+      changed = true;
     }
     if (changed) {
       configFile.writeAsStringSync(jsonEncode(decoded));
     }
+  }
+
+  /// Whether [rootUri] is a relative reference: no scheme and no absolute
+  /// path.
+  static bool _isRelative(String rootUri) {
+    final uri = Uri.tryParse(rootUri);
+    return (uri == null || !uri.hasScheme) && !p.isAbsolute(rootUri);
   }
 
   static String? _resolveRootUri(String toolDirectory, String rootUri) {
