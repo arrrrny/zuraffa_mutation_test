@@ -79,6 +79,7 @@ class AbortingTestRunner extends MockTestRunner {
     bool Function(Command)? include,
     bool allowEarlyKill = true,
     String? targetFile,
+    List<String>? testTargets,
   }) async {
     final report = await super.run(
       config,

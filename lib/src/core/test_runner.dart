@@ -62,6 +62,10 @@ class TestRunner {
   ///
   /// When [targetFile] is given and test selection is active, each command
   /// runs only the tests that can observe a mutation in that file.
+  ///
+  /// When [testTargets] is given, every test command runs exactly those
+  /// test files, in the given order (adaptive per-test selection); the
+  /// file-level selection is then not applied.
   /// The method will report aggregate of the result in and some other data.
   /// If [outputOnFailure] is true, the complete command output will be printed in case of failure.
   /// [environment] is passed to every started process. It is merged with the
@@ -80,13 +84,19 @@ class TestRunner {
     bool Function(Command)? include,
     bool allowEarlyKill = true,
     String? targetFile,
+    List<String>? testTargets,
   }) async {
     for (final cmd in config.commands) {
       if (include != null && !include(cmd)) {
         continue;
       }
       var effective = cmd;
-      if (targetFile != null) {
+      if (testTargets != null && testTargets.isNotEmpty) {
+        effective = _selectionEngine(
+          config,
+          system,
+        ).commandForTests(cmd, testTargets);
+      } else if (targetFile != null) {
         final selected = _selectionEngine(
           config,
           system,
@@ -156,6 +166,7 @@ class TestRunner {
     final monitor = monitorJson ? TestEventMonitor(retry: retry) : null;
     var earlyKilled = false;
     String? killingTest;
+    String? killingTestFile;
 
     final awaitableStdout = process.stdout
         .transform(Utf8Decoder(allowMalformed: true))
@@ -164,6 +175,7 @@ class TestRunner {
           if (monitor != null && !earlyKilled && monitor.feedChunk(chunk)) {
             earlyKilled = true;
             killingTest = monitor.killingTest;
+            killingTestFile = monitor.killingTestFile;
             final testName = killingTest == null
                 ? ''
                 : ' of test "$killingTest"';
@@ -199,6 +211,7 @@ class TestRunner {
     if (monitor != null && !earlyKilled && monitor.finish()) {
       earlyKilled = true;
       killingTest = monitor.killingTest;
+      killingTestFile = monitor.killingTestFile;
     }
     _started = false;
 
@@ -219,6 +232,7 @@ class TestRunner {
         TestResult.Detected,
         command: cmd,
         killingTest: killingTest,
+        killingTestFile: killingTestFile,
       );
     }
     if (timeout) {

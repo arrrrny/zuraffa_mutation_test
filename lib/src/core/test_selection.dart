@@ -41,6 +41,16 @@ class TestSelectionEngine {
     );
   }
 
+  /// The command to run exactly [tests], in the given order.
+  ///
+  /// The `{tests}` placeholder is expanded, configured test roots are
+  /// replaced and the paths are made relative to the command's working
+  /// directory. Unlike [commandFor], the order is preserved: adaptive
+  /// per-test selection relies on it.
+  Command commandForTests(Command command, List<String> tests) {
+    return _rewrite(command, tests, sort: false);
+  }
+
   /// The command to run for a mutation in [targetFile].
   ///
   /// Returns null if the mutation cannot be observed by any test and the
@@ -194,13 +204,14 @@ class TestSelectionEngine {
         .any((file) => file.endsWith('_test.dart'));
   }
 
-  Command _rewrite(Command command, List<String> tests) {
+  Command _rewrite(Command command, List<String> tests, {bool sort = true}) {
     final workingDirectory = command.directory ?? '.';
-    final relative =
-        tests
-            .map((test) => _normalize(p.relative(test, from: workingDirectory)))
-            .toList()
-          ..sort();
+    final relative = tests
+        .map((test) => _normalize(p.relative(test, from: workingDirectory)))
+        .toList();
+    if (sort) {
+      relative.sort();
+    }
     final rootIndexes = _testArguments(command).rootIndexes;
     final arguments = <String>[];
     var usedPlaceholder = false;

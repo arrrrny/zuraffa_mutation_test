@@ -25,15 +25,22 @@ class TestEventMonitor {
 
   final StringBuffer _pending = StringBuffer();
   final Map<int, String> _testNames = {};
+  final Map<int, int> _testSuites = {};
+  final Map<int, String> _suitePaths = {};
 
   bool _failed = false;
   String? _killingTest;
+  String? _killingTestFile;
 
   /// True once an event proved that the suite has a failure or load error.
   bool get failed => _failed;
 
   /// The name (or id) of the test that proved the failure, if available.
   String? get killingTest => _killingTest;
+
+  /// The path of the test file (suite) that proved the failure, relative to
+  /// the working directory of the test process, if the events carried it.
+  String? get killingTestFile => _killingTestFile;
 
   /// Feeds one raw stdout [chunk].
   ///
@@ -87,6 +94,16 @@ class TestEventMonitor {
       return;
     }
     switch (decoded['type']) {
+      case 'suite':
+        final suite = decoded['suite'];
+        if (suite is Map) {
+          final id = _asInt(suite['id']);
+          final path = suite['path'];
+          if (id != null && path is String) {
+            _suitePaths[id] = path;
+          }
+        }
+        break;
       case 'testStart':
         final test = decoded['test'];
         if (test is Map) {
@@ -94,6 +111,10 @@ class TestEventMonitor {
           final name = test['name'];
           if (id != null && name is String) {
             _testNames[id] = name;
+          }
+          final suiteId = test['suiteID'];
+          if (id != null && suiteId is int) {
+            _testSuites[id] = suiteId;
           }
         }
         break;
@@ -123,6 +144,7 @@ class TestEventMonitor {
     _failed = true;
     if (testId != null) {
       _killingTest ??= _testNames[testId] ?? 'test $testId';
+      _killingTestFile ??= _suitePaths[_testSuites[testId]];
     }
   }
 
