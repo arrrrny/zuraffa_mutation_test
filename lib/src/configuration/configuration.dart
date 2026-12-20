@@ -9,9 +9,10 @@ import 'package:mutation_test/src/configuration/path_matcher.dart';
 
 /// A structure holding the information about the mutation input.
 class TargetFile {
-  String path;
-  List<Range> whitelist;
-  TargetFile(this.path, this.whitelist);
+  final String path;
+  final List<Range> whitelist;
+  TargetFile(this.path, List<Range> whitelist)
+      : whitelist = List.unmodifiable(whitelist);
 }
 
 /// Reads the xml configuration file
@@ -29,6 +30,10 @@ class Configuration {
 
   /// The commands to execute to detect mutations
   List<Command> commands;
+
+  /// Enables test level early termination for all commands that do not
+  /// override it. Set from the command line.
+  bool failFastTests = false;
 
   /// Lists the excluded sections in files
   List<Range> exclusions;
@@ -123,7 +128,7 @@ class Configuration {
   }
 
   void _addInferredCommand(String text, String program, List<String> args) {
-    var cmd = Command(text, program, args);
+    final cmd = Command(text, program, args);
     cmd.expectedReturnValue = 0;
     cmd.group = 'test';
     cmd.timeout = Duration(seconds: 60);
@@ -144,13 +149,13 @@ class Configuration {
   }
 
   void _processTopLevel(xml.XmlElement root) {
-    var str = root.getAttribute('version');
+    final str = root.getAttribute('version');
     topLevelFound = true;
     if (str == null) {
       throw MutationError(
           'No version attribute found in xml element <mutations>!');
     }
-    double version = double.parse(str);
+    final double version = double.parse(str);
     if (version != 1.0 && version != 1.1 && version != 1.2) {
       throw MutationError(
           'Configuration file version not supported! version="$str" is not one of [1.0, 1.1, 1.2]');
@@ -201,7 +206,7 @@ class Configuration {
 
   void _addFile(xml.XmlElement element) {
     final path = element.innerText.trim();
-    var whitelist = <Range>[];
+    final whitelist = <Range>[];
     _processXMLNode(element, 'lines', (el) {
       whitelist.add(_parseLineRange(el));
     });
@@ -236,11 +241,11 @@ class Configuration {
     if (!system.directoryExists(path)) {
       throw MutationError('Input directory "$path" not found!');
     }
-    var recurseStr = element.getAttribute('recursive');
-    var recurse = recurseStr != null && recurseStr == 'true';
-    List<RegExp> patterns = [];
+    final recurseStr = element.getAttribute('recursive');
+    final recurse = recurseStr != null && recurseStr == 'true';
+    final List<RegExp> patterns = [];
     _processXMLNode(element, 'matching', (el) {
-      var pat = el.getAttribute('pattern');
+      final pat = el.getAttribute('pattern');
       if (pat == null) {
         throw MutationError(
             '<matching> tokens must have a pattern as attribute!');
@@ -257,15 +262,15 @@ class Configuration {
       throw MutationError(
           'There must be only one <threshold> element in the inputs!');
     }
-    var failure = element.getAttribute('failure');
+    final failure = element.getAttribute('failure');
     if (failure == null) {
       throw MutationError('<threshold> needs attribute "failure"');
     }
     ratings.failure = double.parse(failure);
 
     _processXMLNode(element, 'rating', (el) {
-      var lowerBound = el.getAttribute('over');
-      var name = el.getAttribute('name');
+      final lowerBound = el.getAttribute('over');
+      final name = el.getAttribute('name');
       if (lowerBound == null || name == null) {
         throw MutationError(
             '<rating> needs attributes "over" and "name" - got $lowerBound, $name');
@@ -298,8 +303,8 @@ class Configuration {
   }
 
   LineRange _parseLineRange(xml.XmlElement element) {
-    var begin = element.getAttribute('begin');
-    var end = element.getAttribute('end');
+    final begin = element.getAttribute('begin');
+    final end = element.getAttribute('end');
     if (begin == null || end == null) {
       throw MutationError('Every <lines> needs a begin and end attribute!');
     }
@@ -311,12 +316,12 @@ class Configuration {
   }
 
   RegExp _parseRegEx(xml.XmlElement element) {
-    var pattern = element.getAttribute('pattern');
+    final pattern = element.getAttribute('pattern');
     if (pattern == null) {
       throw MutationError('Every <regex> needs a pattern!');
     }
-    var tmp = element.getAttribute('dotAll');
-    var dotMatchesNewlines = tmp != null && tmp == 'true';
+    final tmp = element.getAttribute('dotAll');
+    final dotMatchesNewlines = tmp != null && tmp == 'true';
     return RegExp(pattern, multiLine: true, dotAll: dotMatchesNewlines);
   }
 
@@ -350,20 +355,49 @@ class Configuration {
     if (timeout != null) {
       cmd.timeout = Duration(seconds: int.parse(timeout));
     }
+    final failFast = element.getAttribute('fail-fast');
+    if (failFast != null) {
+      if (failFast == 'true') {
+        cmd.failFast = true;
+      } else if (failFast == 'false') {
+        cmd.failFast = false;
+      } else {
+        throw MutationError(
+            'The fail-fast attribute of a <command> must be "true" or "false", got "$failFast"!');
+      }
+    }
+    final reporter = element.getAttribute('reporter');
+    if (reporter != null) {
+      final trimmed = reporter.trim();
+      if (trimmed.isEmpty) {
+        throw MutationError(
+            'The reporter attribute of a <command> must not be empty!');
+      }
+      cmd.reporter = trimmed;
+    }
+    final retry = element.getAttribute('retry');
+    if (retry != null) {
+      final parsed = int.tryParse(retry);
+      if (parsed == null || parsed < 0) {
+        throw MutationError(
+            'The retry attribute of a <command> must be a non negative integer, got "$retry"!');
+      }
+      cmd.retry = parsed;
+    }
     cmd.directory = element.getAttribute('working-directory');
     commands.add(cmd);
   }
 
   /// Adds a literal text replacement rule from [element]
   void _addLiteralRule(xml.XmlElement element) {
-    var str = element.getAttribute('text');
+    final str = element.getAttribute('text');
     if (str == null) {
       throw MutationError('Each <literal> must have a text attribute!');
     }
-    var mutation =
+    final mutation =
         Mutation(mutations.length, str, id: element.getAttribute('id'));
     for (var child in element.findAllElements('mutation')) {
-      var replacement = child.getAttribute('text');
+      final replacement = child.getAttribute('text');
       if (replacement == null) {
         throw MutationError('Each <mutation> must have a text attribute!');
       }
@@ -378,10 +412,10 @@ class Configuration {
 
   /// Adds a regular expression text replacement rule from [element]
   void _addRegexRule(xml.XmlElement element) {
-    var mutation = Mutation(mutations.length, _parseRegEx(element),
+    final mutation = Mutation(mutations.length, _parseRegEx(element),
         id: element.getAttribute('id'));
     for (var child in element.findAllElements('mutation')) {
-      var replacement = child.getAttribute('text');
+      final replacement = child.getAttribute('text');
       if (replacement == null) {
         throw MutationError('Each <mutation> must have a text attribute!');
       }

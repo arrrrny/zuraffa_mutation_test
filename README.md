@@ -56,6 +56,12 @@ dart run mutation_test example/config.xml
 # report is generated as xunit file (-f xunit).
 dart run mutation_test -f xunit -o output --rules mutation-rules.xml inputset1.xml \
     source1.cpp source2.cpp
+# Split one mutation run into four parallel CI jobs and merge the four
+# generated json reports afterwards (shard 1/4 runs the first quarter
+# of the ordered mutant plan, and so on):
+dart run mutation_test --shard 1/4 -f json example/config.xml
+# Produce a byte-identical json report for identical inputs:
+dart run mutation_test --shard 2/4 -f json --deterministic example/config.xml
 ```
 The first command in the section above would produce the following [report](https://domohuhn.github.io/mutation-test/doc/output/mutation-test-report.html).
 Check also the [examples folder](https://github.com/domohuhn/mutation-test/tree/main/example), as it contains the inputs to produce this report.
@@ -99,7 +105,18 @@ dart run mutation_test --exclude-strings
   - Sections of files can be whitelisted on a per file basis
   - Only mutants whose statements are covered will be executed
   - You can add global exclusion rules for e.g. comments, loop conditions via regular expressions
-  - Different report formats are supported: html, xunit/junit, markdown (deprecated) and XML (deprecated)
+  - Different report formats are supported: html, xunit/junit, json, markdown (deprecated) and XML (deprecated)
+
+## Exit codes
+The CLI uses a three-value exit contract, safe for CI scripting:
+
+| Code | Meaning |
+| ---- | ------- |
+| `0`  | All mutations were detected (or the quality threshold was met). |
+| `1`  | The quality gate failed: at least one mutation survived or the rating is below the threshold. |
+| `2`  | Usage, configuration or processing error (bad arguments, unreadable input, invalid XML). |
+
+Diagnostics for errors go to `stderr`; reports and progress go to `stdout`.
 
 ## A brief description of the program
 mutation_test is a program that mutates your source code and verifies that the test commands
@@ -339,13 +356,15 @@ Here is a table of all XML elements that are parsed by this program:
 | file        | lines                           |             | Contains the path the to file as text. If there are lines children present, only the given lines are mutated. |
 | lines       |                                 | begin, end  | Specifies an interval of lines \[begin,end\] in the source file. |
 | matching    |                                 | pattern     | Specifies the pattern for the file names in the directory.
-| command     |                                 | name, group, expected-return, timeout      | Contains the command to execute as text. All attributes are optional. |
+| command     |                                 | name, group, expected-return, timeout, fail-fast, reporter, retry      | Contains the command to execute as text. All attributes are optional. |
 | token       |                                 | begin, end  | A range in the source file delimited by the begin and end tokens. |
 | literal     | mutation                        | id, text    | Matches the string in attribute text and replaces it with its children. |
 | regex       | mutation                        | id, pattern, dotAll | A pattern for a regular expression. The expression is always multiline and processes the complete file. You can use "." to match newlines if the optional attribute dotAll is set to true. |
 | mutation    |                                 | text        | A replacement for a match. If this element is a child of a regex node, then capture groups can be used in the text via $i. |
 | threshold   | rating                          | failure     | Configures the limit for a failed analysis and the quality ratings |
 | rating      |                                 | over, name  | A quality rating. Attribute over is the lowest percentage for this rating.  |
+
+When `--fail-fast-tests` is enabled, commands that run `dart test` or `flutter test` are started with `--fail-fast` and the `json` reporter, and the process tree is killed as soon as a test failure is streamed. The `command` attributes `fail-fast`, `reporter` and `retry` fine tune this per command. Set `retry` to the retry count of your test runner (for example the `retry` option in dart_test.yaml): a retried test reports a failure for every attempt, but its final result only after the last attempt, so early termination must not act on attempt failures while retries are possible.
 
 ## Command line arguments
 
@@ -366,9 +385,14 @@ The program accepts the following command line arguments:
 | -q             | --quiet                   | Disable output                                                                                            |
 | -d             | --dry                     | Dry run - loads the configuration and counts the possible mutations in all files, but runs no tests       |
 | -o             | --output=<directory>      | Sets the output directory (defaults to ".")                                                               |
-| -f             | --format                  | Sets the report file format \[html (default), junit, xunit, md, xml, all, none\]. md and xml are deprecated. |
+| -f             | --format                  | Sets the report file format \[html (default), junit, xunit, json, md, xml, all, none\]. md and xml are deprecated. |
 | -r             | --rules=<path to XML file>| Overrides the builtin rule set with the rules in the given XML Document                                    |
 |                | --exclude-strings         | Adds experimental string exclusion                                                                         |
+|                | --shard=<index/total>     | Runs only the slice of the mutant plan for shard \<index\> of \<total\> (e.g. "2/8"), so one mutation run can be split across CI jobs. |
+|                | --deterministic           | Renders machine-readable reports with normalized volatile fields (timestamps, hostname, elapsed times) for byte-identical output. |
+|                | --fail-fast-tests        | Stops a test command as soon as a test fails (adds --fail-fast and reads the json events of dart/flutter test commands) |
+| -B             | --bail                    | Stops the mutation test run after the first surviving mutant (same as --max-survivors 1)                  |
+|                | --max-survivors=<N>       | Stops the mutation test run after N surviving mutants                                                    |
 
 The rest are excepted to be paths to input XML configuration files.
 

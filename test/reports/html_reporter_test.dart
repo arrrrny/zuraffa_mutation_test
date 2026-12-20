@@ -2,6 +2,9 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
+import 'package:mutation_test/src/core/mutated_line.dart';
+import 'package:mutation_test/src/core/mutation.dart';
+import 'package:mutation_test/src/reports/file_mutation_results.dart';
 import 'package:mutation_test/src/reports/report_data.dart';
 import 'package:mutation_test/src/version.dart';
 import 'package:mutation_test/src/reports/html_report.dart';
@@ -11,10 +14,19 @@ import 'create_test_data.dart';
 import '../core/mock_system_interactions.dart';
 
 void main() {
+  test('Mutation list shows the killing test', () {
+    final file = FileMutationResults('path.dart', 'var x = 0;\n');
+    file.detectedMutations.add(
+        MutatedLine(1, 0, 5, 'var x = 0;', 'var x = -0;', Mutation(0, '0'))
+          ..killingTest = 'my test');
+    final result = createMutationList(1, file);
+    expect(result.contains('Killed by: my test'), true);
+  });
+
   test('Create top level html file', () {
-    var reporter = ReportData(true, MockSystemInteractions());
+    final reporter = ReportData(true, MockSystemInteractions());
     reporter.addInputFile('test.xml');
-    var result = createTopLevelHtmlFile(reporter);
+    final result = createTopLevelHtmlFile(reporter);
     // exclude report creation time
     final end1 = emptyTopLevel.indexOf('Date:') + 49;
     final start2 = end1 + 26;
@@ -24,7 +36,7 @@ void main() {
 
   test('Create html source report', () {
     final reporter = createTestData();
-    var result = createSourceHtmlFile(
+    final result = createSourceHtmlFile(
         reporter, reporter.testedFiles.values.first, 'test.html');
     // exclude report creation time
     final end1 = htmlSourceFileReport.indexOf('Date:') + 49;
@@ -36,7 +48,7 @@ void main() {
   test('Create html source report with coverage', () {
     final reporter = createTestData();
     final coverage = createCodeCoverage();
-    var result = createSourceHtmlFile(
+    final result = createSourceHtmlFile(
         reporter, reporter.testedFiles.values.first, 'test.html', coverage);
     // exclude report creation time
     final end1 = htmlSourceFileReport.indexOf('Date:') + 49;

@@ -26,7 +26,7 @@ class ReportData {
   /// for a single rule. This method uses the parsed [index]
   /// for filtering.
   Map<String, FileMutationResults> filterResultsByRuleIndex(int index) {
-    Map<String, FileMutationResults> rv = {};
+    final Map<String, FileMutationResults> rv = {};
     testedFiles.forEach((file, results) {
       final tmp = FileMutationResults(results.path, results.contents);
       results.detectedMutations
@@ -59,6 +59,15 @@ class ReportData {
   /// all files that were added as rules
   List<String> inputFiles = [];
   Ratings quality = Ratings();
+
+  /// Stops the run after this many surviving mutants were recorded.
+  int? maxSurvivors;
+
+  /// The number of surviving mutants recorded so far.
+  int survivorCount = 0;
+
+  /// Whether the run was stopped because [maxSurvivors] was reached.
+  bool bailTriggered = false;
 
   final Stopwatch _timer = Stopwatch();
 
@@ -107,6 +116,7 @@ class ReportData {
           _groupStatistics.update(test.command!.group, (v) => v + 1,
               ifAbsent: () => 1);
         }
+        mutation.killingTest = test.killingTest;
         _totalFound += 1;
         addDetectedMutation(file, mutation);
         break;

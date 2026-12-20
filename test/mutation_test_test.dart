@@ -28,7 +28,7 @@ class _ThrowingRunner extends MockTestRunner {
 
   @override
   Future<TestReport> run(Configuration config, SystemInteractions system,
-      {bool outputOnFailure = false}) async {
+      {bool outputOnFailure = false, bool allowEarlyKill = true}) async {
     calls++;
     if (calls == 1) {
       return TestReport(TestResult.Undetected);
@@ -48,7 +48,7 @@ class _AwaitTrackingRunner extends MockTestRunner {
 
   @override
   Future<TestReport> run(Configuration config, SystemInteractions system,
-      {bool outputOnFailure = false}) async {
+      {bool outputOnFailure = false, bool allowEarlyKill = true}) async {
     runCallCount++;
     if (runCallCount == 1) {
       return TestReport(TestResult.Undetected);

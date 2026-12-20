@@ -3,6 +3,8 @@
 // See LICENSE for the full text of the license
 
 import 'package:mutation_test/mutation_test.dart';
+import 'package:mutation_test/src/core/errors.dart';
+import 'package:mutation_test/src/core/shard.dart';
 import 'package:args/args.dart';
 import 'dart:io';
 
@@ -21,6 +23,12 @@ void main(List<String> arguments) async {
   final format = 'format';
   final quiet = 'quiet';
   final excludeStrings = 'exclude-strings';
+  final failFastTests = 'fail-fast-tests';
+  final bail = 'bail';
+  final maxSurvivors = 'max-survivors';
+
+  final shardFlag = 'shard';
+  final deterministic = 'deterministic';
 
   final parser = ArgParser()
     ..addFlag(help,
@@ -75,11 +83,34 @@ void main(List<String> arguments) async {
             '(experimental) exclude strings without interpolation from the test',
         negatable: false,
         defaultsTo: false)
+    ..addFlag(failFastTests,
+        help:
+            'Stop a test command as soon as a test fails. Adds --fail-fast and streams the json events of dart/flutter test commands',
+        negatable: true,
+        defaultsTo: false)
+    ..addFlag(bail,
+        abbr: 'B',
+        help:
+            'Stop the mutation test run after the first surviving mutant (same as --max-survivors 1)',
+        negatable: false,
+        defaultsTo: false)
+    ..addOption(maxSurvivors,
+        help: 'Stop the mutation test run after N surviving mutants',
+        valueHelp: 'N')
     ..addOption(format,
         abbr: 'f',
         help: 'Sets the report file format',
-        allowed: ['html', 'md', 'xml', 'junit', 'xunit', 'all', 'none'],
+        allowed: ['html', 'md', 'xml', 'junit', 'xunit', 'json', 'all', 'none'],
         defaultsTo: 'html')
+    ..addOption(shardFlag,
+        help:
+            'Runs only the slice of the mutant plan for shard <index> of <total> (e.g. "2/8") so a mutation run can be split across CI jobs',
+        valueHelp: 'index/total')
+    ..addFlag(deterministic,
+        help:
+            'Renders machine-readable reports with normalized volatile fields (timestamps, hostname, elapsed times) for byte-identical output',
+        negatable: false,
+        defaultsTo: false)
     ..addMultiOption(rules,
         abbr: 'r',
         help: 'Load the rules from the given XML Document',
@@ -114,7 +145,7 @@ void main(List<String> arguments) async {
     exit(0);
   }
 
-  var reportFormatStr = argResults[format];
+  final reportFormatStr = argResults[format] as String;
   var fmt = ReportFormat.NONE;
   if (reportFormatStr == 'html') {
     fmt = ReportFormat.HTML;
@@ -126,45 +157,69 @@ void main(List<String> arguments) async {
     fmt = ReportFormat.JUNIT;
   } else if (reportFormatStr == 'xunit') {
     fmt = ReportFormat.XUNIT;
+  } else if (reportFormatStr == 'json') {
+    fmt = ReportFormat.JSON;
   } else if (reportFormatStr == 'none') {
     fmt = ReportFormat.NONE;
   } else if (reportFormatStr == 'all') {
     fmt = ReportFormat.ALL;
   } else {
-    print('Unsupported output format: $reportFormatStr');
-    printUsage(parser);
+    stderr.writeln('Unsupported output format: $reportFormatStr');
+    printUsage(parser, 2);
   }
 
-  var ruleDocuments = argResults[rules];
-  var isVerbose = argResults[verbose];
-  var isQuiet = argResults[quiet];
+  final ruleDocuments = argResults[rules] as List<String>;
+  var isVerbose = argResults[verbose] as bool;
+  final isQuiet = argResults[quiet] as bool;
 
   if (isQuiet) {
     isVerbose = false;
   }
 
-  var addBuiltin = (ruleDocuments.isNotEmpty &&
+  Shard? shardSelection;
+  try {
+    shardSelection = Shard.parse(argResults[shardFlag] as String?);
+  } on MutationError catch (e) {
+    handleCommandLineError(parser, e.toString());
+  }
+
+  final addBuiltin = (ruleDocuments.isNotEmpty &&
           argResults.wasParsed(builtin) &&
-          argResults[builtin]) ||
-      (ruleDocuments.isEmpty && argResults[builtin]);
+          (argResults[builtin] as bool)) ||
+      (ruleDocuments.isEmpty && (argResults[builtin] as bool));
+  int? survivorLimit;
+  final maxSurvivorsValue = argResults[maxSurvivors] as String?;
+  if (maxSurvivorsValue != null) {
+    survivorLimit = int.tryParse(maxSurvivorsValue);
+    if (survivorLimit == null || survivorLimit <= 0) {
+      handleCommandLineError(
+          parser, '--$maxSurvivors must be a positive integer');
+    }
+  } else if (argResults[bail] as bool) {
+    survivorLimit = 1;
+  }
   var foundAll = true;
   try {
-    var mutations = MutationTest(
-        argResults.rest, argResults[output], isVerbose, argResults[dry], fmt,
+    final mutations = MutationTest(argResults.rest,
+        argResults[output] as String, isVerbose, argResults[dry] as bool, fmt,
         ruleFiles: ruleDocuments,
         builtinRules: addBuiltin,
         quiet: isQuiet,
-        coverage: argResults[coverage],
-        excludeStrings: argResults[excludeStrings]);
+        coverage: argResults[coverage] as String?,
+        excludeStrings: argResults[excludeStrings] as bool,
+        shard: shardSelection,
+        deterministic: argResults[deterministic] as bool,
+        failFastTests: argResults[failFastTests] as bool,
+        maxSurvivors: survivorLimit);
 
     registerAbortHandlers(mutations);
 
     foundAll = await mutations.runMutationTest();
-  } catch (e) {
-    handleProcessingError(e.toString());
+  } catch (e, stackTrace) {
+    handleProcessingError('$e\n$stackTrace');
   }
   if (!foundAll) {
-    exit(-1);
+    exit(1);
   }
   exit(0);
 }
@@ -187,19 +242,20 @@ void registerAbortHandlers(MutationTest mutations) {
   }
 }
 
-void handleCommandLineError(dynamic parser, [String errorMessage = '']) {
+void handleCommandLineError(ArgParser parser, [String errorMessage = '']) {
   if (errorMessage != '') {
-    print('Error while parsing command line arguments:\n  $errorMessage');
+    stderr.writeln(
+        'Error while parsing command line arguments:\n  $errorMessage');
   }
   printUsage(parser, 2);
 }
 
 void handleProcessingError([String errorMessage = '']) {
-  print('Error while processing:\n  $errorMessage');
-  exit(1);
+  stderr.writeln('Error while processing:\n  $errorMessage');
+  exit(2);
 }
 
-void printHelp(dynamic parser) {
+void printHelp(ArgParser parser) {
   print('''
 Usage : mutation-test <options> <input xml or source files...>  
 A program that mutates your source code and verifies that the test commands
@@ -250,11 +306,11 @@ Options:''');
   print(parser.usage);
 }
 
-void printUsage(dynamic parser, [int exitCode = 0]) {
-  print('''
+void printUsage(ArgParser parser, [int exitCode = 0]) {
+  stderr.writeln('''
 Usage : mutation-test <options> <input xml or source files...>  
 Options:''');
-  print(parser.usage);
+  stderr.writeln(parser.usage);
   exit(exitCode);
 }
 

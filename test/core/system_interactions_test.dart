@@ -8,7 +8,7 @@ import 'dart:io';
 
 void main() {
   test('Create and read a file', () {
-    var writer = SystemInteractions(true, true);
+    final writer = SystemInteractions(true, true);
     const path = 'build/moo/out.html';
     const data = 'Somedata';
     writer.createPathsAndWriteFile(path, data);
@@ -18,7 +18,7 @@ void main() {
 
   test('print to terminal - normal', () {
     // more or less a manual test to check if output is visible and no exception is thrown ...
-    var writer = SystemInteractions(false, false);
+    final writer = SystemInteractions(false, false);
     writer.write('write normal -');
     writer.writeLine('writeLine');
     writer.verboseWriteLine('verboseWriteLine');
@@ -26,7 +26,7 @@ void main() {
 
   test('print to terminal - quiet', () {
     // more or less a manual test to check if output is visible and no exception is thrown ...
-    var writer = SystemInteractions(true, true);
+    final writer = SystemInteractions(true, true);
     writer.write('write normal -');
     writer.writeLine('writeLine');
     writer.verboseWriteLine('verboseWriteLine');
@@ -34,7 +34,7 @@ void main() {
 
   test('print to terminal - verbose', () {
     // more or less a manual test to check if output is visible and no exception is thrown ...
-    var writer = SystemInteractions(true, false);
+    final writer = SystemInteractions(true, false);
     writer.write('write normal -');
     writer.writeLine('writeLine');
     writer.verboseWriteLine('verboseWriteLine');
@@ -45,31 +45,31 @@ void main() {
   const dir2 = 'example/doesnotexist';
 
   test('directory exists', () {
-    var sys = SystemInteractions(true, false);
+    final sys = SystemInteractions(true, false);
     expect(sys.directoryExists(dir1), true);
     expect(sys.directoryExists(dir2), false);
   });
 
   test('file exists', () {
-    var sys = SystemInteractions(true, false);
+    final sys = SystemInteractions(true, false);
     expect(sys.fileExists('$dir1/source4.dart'), true);
     expect(sys.fileExists('$dir2/source4.dart'), false);
   });
 
   test('list directory', () {
-    var sys = SystemInteractions(true, false);
+    final sys = SystemInteractions(true, false);
     final list = sys.listDirectoryContents(dir, false, []);
     expect(list.length, 12);
   });
 
   test('list directory with pattern', () {
-    var sys = SystemInteractions(true, false);
+    final sys = SystemInteractions(true, false);
     final list = sys.listDirectoryContents(dir, false, [RegExp(r'.*\.dart$')]);
     expect(list.length, 3);
   });
 
   test('list directory recursive with pattern', () {
-    var sys = SystemInteractions(true, false);
+    final sys = SystemInteractions(true, false);
     final list = sys.listDirectoryContents(dir, true, [RegExp(r'.*\.dart$')]);
     expect(list.length, 4);
   });
@@ -87,8 +87,8 @@ void main() {
         dir.deleteSync(recursive: true);
       });
       final script = 'trap "" TERM; sleep 600 & echo \$! > gc.pid; wait';
-      final process = await Process.start('sh', ['-c', script],
-          workingDirectory: dir.path);
+      final process =
+          await Process.start('sh', ['-c', script], workingDirectory: dir.path);
       // Give the script time to write the grandchild pid file.
       await _waitFor(() => _readPidFile('${dir.path}/gc.pid') != null,
           timeout: const Duration(seconds: 5));
@@ -117,6 +117,35 @@ void main() {
       final gone = await _waitFor(() => !_isAlive(process.pid));
       expect(gone, isTrue);
     }, skip: _posixOnly, timeout: const Timeout(Duration(seconds: 60)));
+  });
+
+  group('listDirectoryContents deduplication', () {
+    late Directory dedupeDir;
+    setUp(() {
+      dedupeDir = Directory.systemTemp.createTempSync('zmt-dedupe-');
+    });
+    tearDown(() => dedupeDir.deleteSync(recursive: true));
+
+    test('a file matching multiple patterns is added only once', () {
+      File('${dedupeDir.path}/a.dart').writeAsStringSync('x');
+      final sys = SystemInteractions(true, true);
+      final list = sys.listDirectoryContents(dedupeDir.path, false, [
+        RegExp(r'\.dart$'),
+        RegExp(r'a\.dart$'),
+      ]);
+      expect(list.where((f) => f.endsWith('a.dart')).length, 1);
+    });
+
+    test('results are sorted deterministically', () {
+      File('${dedupeDir.path}/c.dart').writeAsStringSync('x');
+      File('${dedupeDir.path}/a.dart').writeAsStringSync('x');
+      File('${dedupeDir.path}/b.dart').writeAsStringSync('x');
+      final sys = SystemInteractions(true, true);
+      final list = sys
+          .listDirectoryContents(dedupeDir.path, false, [RegExp(r'\.dart$')]);
+      final names = list.map((f) => f.split('/').last).toList();
+      expect(names, ['a.dart', 'b.dart', 'c.dart']);
+    });
   });
 }
 
