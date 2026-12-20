@@ -43,6 +43,10 @@ class MutationData {
   /// mutant runs the file-level suite).
   final PerTestCoverageIndex? perTestCoverage;
 
+  /// The root directory of the project. Paths stored in the per-test
+  /// coverage index are relative to it.
+  final String projectRoot;
+
   /// Constructor for the mutation data.
   /// The object is given to the test runner to run tests on the given [filename].
   MutationData(
@@ -55,5 +59,6 @@ class MutationData {
     this.coverageData, {
     this.session,
     this.perTestCoverage,
+    required this.projectRoot,
   });
 }

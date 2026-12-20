@@ -46,6 +46,9 @@ class PerTestCoverageIndex {
   /// The lines that have recorded targets for [file].
   Iterable<int> linesOf(String file) => _files[file]?.keys ?? const [];
 
+  /// True when nothing has been recorded yet.
+  bool get isEmpty => _files.isEmpty;
+
   /// True if there is per-test data recorded for [file] at [line].
   bool hasTargetsFor(String file, int line) {
     return _files[file]?[line]?.isNotEmpty ?? false;
@@ -65,17 +68,27 @@ class PerTestCoverageIndex {
     _targetsFor(file, line, testPath).durationMs = durationMs;
   }
 
-  /// Records a kill by [testPath] for mutants on [file] at [line] and
-  /// updates its rolling average duration. An empty [testPath] is ignored.
-  void recordKill(String file, int line, String testPath, double durationMs) {
+  /// Records a kill by [testPath] for mutants on [file] at [line]. When
+  /// [durationMs] - the killing test's own duration - is given, it is
+  /// averaged into the target's duration; an unknown duration leaves it
+  /// unchanged so the ranking is never driven by a foreign measurement.
+  /// An empty [testPath] is ignored.
+  void recordKill(
+    String file,
+    int line,
+    String testPath, [
+    double? durationMs,
+  ]) {
     if (testPath.isEmpty) {
       return;
     }
     final target = _targetsFor(file, line, testPath);
     target.kills += 1;
-    target.durationMs = target.durationMs > 0
-        ? (target.durationMs + durationMs) / 2
-        : durationMs;
+    if (durationMs != null) {
+      target.durationMs = target.durationMs > 0
+          ? (target.durationMs + durationMs) / 2
+          : durationMs;
+    }
   }
 
   TestTarget _targetsFor(String file, int line, String testPath) {

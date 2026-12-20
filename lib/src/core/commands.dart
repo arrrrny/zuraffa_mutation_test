@@ -179,6 +179,7 @@ class TestReport {
     this.command,
     this.killingTest,
     this.killingTestFile,
+    this.killingTestDurationMs,
   });
   final TestResult result;
   final Command? command;
@@ -190,4 +191,9 @@ class TestReport {
   /// The file of the killing test as the test runner reported it (relative
   /// to the working directory of [command]), when known.
   final String? killingTestFile;
+
+  /// The duration of the killing test itself, from its test event, when
+  /// known. Unlike the duration of the whole mutant run it is not inflated by
+  /// the other tests that ran before the killer.
+  final int? killingTestDurationMs;
 }

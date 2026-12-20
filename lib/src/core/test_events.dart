@@ -31,6 +31,7 @@ class TestEventMonitor {
   bool _failed = false;
   String? _killingTest;
   String? _killingTestFile;
+  int? _killingTestDurationMs;
 
   /// True once an event proved that the suite has a failure or load error.
   bool get failed => _failed;
@@ -41,6 +42,10 @@ class TestEventMonitor {
   /// The path of the test file (suite) that proved the failure, relative to
   /// the working directory of the test process, if the events carried it.
   String? get killingTestFile => _killingTestFile;
+
+  /// The duration of the killing test itself, from its `testDone` event, if
+  /// the failure was proved by one.
+  int? get killingTestDurationMs => _killingTestDurationMs;
 
   /// Feeds one raw stdout [chunk].
   ///
@@ -121,7 +126,7 @@ class TestEventMonitor {
       case 'testDone':
         final result = decoded['result'];
         if (result == 'failure' || result == 'error') {
-          _recordFailure(_asInt(decoded['testID']));
+          _recordFailure(_asInt(decoded['testID']), _asInt(decoded['time']));
         }
         break;
       case 'error':
@@ -140,8 +145,9 @@ class TestEventMonitor {
     }
   }
 
-  void _recordFailure(int? testId) {
+  void _recordFailure(int? testId, [int? durationMs]) {
     _failed = true;
+    _killingTestDurationMs ??= durationMs;
     if (testId != null) {
       _killingTest ??= _testNames[testId] ?? 'test $testId';
       _killingTestFile ??= _suitePaths[_testSuites[testId]];

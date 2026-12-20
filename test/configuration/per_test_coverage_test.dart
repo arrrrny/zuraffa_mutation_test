@@ -40,6 +40,15 @@ void main() {
       ]);
     });
 
+    test('a kill without a known duration keeps the target duration', () {
+      final index = PerTestCoverageIndex();
+      index.record('lib/a.dart', 5, 'test/a_test.dart', 100.0);
+      index.recordKill('lib/a.dart', 5, 'test/a_test.dart');
+      final target = index.targetsFor('lib/a.dart', 5).single;
+      expect(target.kills, 1);
+      expect(target.durationMs, 100.0);
+    });
+
     test('load/save round trip preserves the index', () {
       final index = PerTestCoverageIndex();
       index.record('lib/a.dart', 5, 'test/a_test.dart', 120.0);

@@ -10,6 +10,7 @@ import 'package:mutation_test/src/configuration/per_test_coverage.dart';
 import 'package:mutation_test/src/core/commands.dart';
 import 'package:mutation_test/src/core/test_events.dart';
 import 'package:mutation_test/src/core/test_selection.dart';
+import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../full_test.dart' show file1, file1Path, file2, file2Path;
@@ -35,6 +36,20 @@ void main() {
       );
       expect(monitor.killingTest, 'kills the mutant');
       expect(monitor.killingTestFile, 'test/fast_test.dart');
+    });
+
+    test('captures the failing test\'s own duration', () {
+      final monitor = TestEventMonitor();
+      monitor.feedChunk(
+        '{"type":"suite","suite":{"id":0,"path":"test/a_test.dart"}}\n',
+      );
+      monitor.feedChunk(
+        '{"type":"testStart","test":{"id":1,"name":"slow","suiteID":0}}\n',
+      );
+      monitor.feedChunk(
+        '{"type":"testDone","testID":1,"result":"failure","time":42}\n',
+      );
+      expect(monitor.killingTestDurationMs, 42);
     });
 
     test('a failure without a suite reports no file', () {
@@ -104,6 +119,17 @@ void main() {
         'test/z_slow_test.dart',
         'test/a_fast_test.dart',
       ]);
+    });
+
+    test('leaves a non-test command untouched', () {
+      final mock = MockSystemInteractions()..useRealFileSystem = false;
+      final config = Configuration(mock, false);
+      final cmd = Command('make -j8', 'make', ['-j8']);
+      config.commands.add(cmd);
+      final engine = TestSelectionEngine(mock, config);
+      final result = engine.commandForTests(cmd, ['test/a_test.dart']);
+      expect(identical(result, cmd), isTrue);
+      expect(result.arguments, ['-j8']);
     });
 
     test('replaces configured test roots and appends the targets', () {
@@ -207,6 +233,55 @@ void main() {
       }
       expect(killers, {'test/fast_test.dart'});
     });
+
+    test('W5: --write-per-test-coverage alone still records kills', () async {
+      final harness = _Harness();
+      final run = harness.build(writeTo: 'per-test-out.json', load: false);
+      await run.runMutationTest();
+      final written = harness
+          .system
+          .fileTexts[harness.system.filePaths.indexOf('per-test-out.json')];
+      final json = jsonDecode(written) as Map<String, dynamic>;
+      expect(json, isNotEmpty);
+    });
+
+    test('W6: an existing index is never replaced with an empty one', () async {
+      final harness = _Harness();
+      final run = harness.build(writeTo: 'per-test.json', load: false);
+      harness.runner
+        ..rvReport = TestReport(TestResult.Undetected)
+        ..scripted = [];
+      await run.runMutationTest();
+      expect(harness.system.filePaths, isNot(contains('per-test.json')));
+    });
+
+    test('W7: an absolute suite path is stored relative to the project '
+        'root', () async {
+      final harness = _Harness();
+      final run = harness.build(writeTo: 'per-test-out.json');
+      harness.runner
+        ..rvReport = TestReport(
+          TestResult.Detected,
+          killingTest: 'kills the mutant',
+          killingTestFile: p.absolute('test/fast_test.dart'),
+          killingTestDurationMs: 12,
+        )
+        ..scripted = [TestReport(TestResult.Undetected)];
+      await run.runMutationTest();
+      final written = harness
+          .system
+          .fileTexts[harness.system.filePaths.indexOf('per-test-out.json')];
+      final restored = PerTestCoverageIndex.fromJson(
+        jsonDecode(written) as Map<String, dynamic>,
+      );
+      final targets = restored
+          .linesOf(file1Path)
+          .expand((line) => restored.targetsFor(file1Path, line))
+          .toList();
+      expect(targets.map((t) => t.path).toSet(), {'test/fast_test.dart'});
+      expect(targets.every((t) => !p.isAbsolute(t.path)), isTrue);
+      expect(targets.every((t) => t.durationMs == 12.0), isTrue);
+    });
   });
 }
 
@@ -215,7 +290,7 @@ class _Harness {
   late final MockSystemInteractions system;
   late final MockTestRunner runner;
 
-  MutationTest build({String? writeTo}) {
+  MutationTest build({String? writeTo, bool load = true}) {
     final factory = MockPlatformFactory();
     system =
         factory.createSystemInteractions(quiet: true) as MockSystemInteractions;
@@ -235,7 +310,7 @@ class _Harness {
       builtinRules: true,
       quiet: true,
       platform: factory,
-      perTestCoverage: 'per-test.json',
+      perTestCoverage: load ? 'per-test.json' : null,
       writePerTestCoverage: writeTo,
     );
     runner = factory.createTestRunner() as MockTestRunner;

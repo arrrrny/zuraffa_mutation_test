@@ -167,6 +167,7 @@ class TestRunner {
     var earlyKilled = false;
     String? killingTest;
     String? killingTestFile;
+    int? killingTestDurationMs;
 
     final awaitableStdout = process.stdout
         .transform(Utf8Decoder(allowMalformed: true))
@@ -176,6 +177,7 @@ class TestRunner {
             earlyKilled = true;
             killingTest = monitor.killingTest;
             killingTestFile = monitor.killingTestFile;
+            killingTestDurationMs = monitor.killingTestDurationMs;
             final testName = killingTest == null
                 ? ''
                 : ' of test "$killingTest"';
@@ -212,6 +214,7 @@ class TestRunner {
       earlyKilled = true;
       killingTest = monitor.killingTest;
       killingTestFile = monitor.killingTestFile;
+      killingTestDurationMs = monitor.killingTestDurationMs;
     }
     _started = false;
 
@@ -233,6 +236,7 @@ class TestRunner {
         command: cmd,
         killingTest: killingTest,
         killingTestFile: killingTestFile,
+        killingTestDurationMs: killingTestDurationMs,
       );
     }
     if (timeout) {

@@ -48,6 +48,9 @@ class TestSelectionEngine {
   /// directory. Unlike [commandFor], the order is preserved: adaptive
   /// per-test selection relies on it.
   Command commandForTests(Command command, List<String> tests) {
+    if (!_isTestCommand(command)) {
+      return command;
+    }
     return _rewrite(command, tests, sort: false);
   }
 

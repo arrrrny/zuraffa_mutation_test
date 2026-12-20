@@ -236,6 +236,10 @@ class MutationTest {
           jsonDecode(system.readFile(perTestCoverage)) as Map,
         ),
       );
+    } else if (writePerTestCoverage != null) {
+      // Collecting without loading a previous index: start empty so that
+      // kills are recorded instead of silently dropped.
+      this.perTestCoverage = PerTestCoverageIndex();
     }
   }
 
@@ -361,11 +365,16 @@ class MutationTest {
         planTotal,
       );
       if (writePerTestCoverage != null) {
-        system.writeFile(
-          writePerTestCoverage!,
-          const JsonEncoder.withIndent('  ')
-              .convert(perTestCoverage?.toJson() ?? <String, dynamic>{}),
-        );
+        final index = perTestCoverage;
+        // Never replace an existing index with `{}`: an empty collection is
+        // only worth writing when there is nothing to lose at that path.
+        if (index != null &&
+            (!index.isEmpty || !system.fileExists(writePerTestCoverage!))) {
+          system.writeFile(
+            writePerTestCoverage!,
+            const JsonEncoder.withIndent('  ').convert(index.toJson()),
+          );
+        }
       }
       return foundAll && !_bailTriggered;
     } finally {
@@ -632,6 +641,7 @@ class MutationTest {
       coverageData,
       session: session,
       perTestCoverage: perTestCoverage,
+      projectRoot: projectRoot,
     );
   }
 
@@ -1368,8 +1378,8 @@ Future<_MutantOutcome> _evaluate(
     perTest.recordKill(
       data.filename.path,
       mutated.line.line,
-      _rootRelativeTestPath(test.command, killingTestFile),
-      timer.elapsedMicroseconds / 1000.0,
+      _rootRelativeTestPath(test.command, killingTestFile, data.projectRoot),
+      test.killingTestDurationMs?.toDouble(),
     );
   }
   return _MutantOutcome(
@@ -1380,14 +1390,18 @@ Future<_MutantOutcome> _evaluate(
 }
 
 /// Makes a test path reported by the test runner - relative to the working
-/// directory of [command] - relative to the project root, the frame the
-/// per-test coverage index stores its targets in.
-String _rootRelativeTestPath(Command? command, String reportedPath) {
+/// directory of [command], or absolute - relative to [projectRoot], the frame
+/// the per-test coverage index stores its targets in.
+String _rootRelativeTestPath(
+  Command? command,
+  String reportedPath,
+  String projectRoot,
+) {
+  if (p.isAbsolute(reportedPath)) {
+    return p.normalize(p.relative(reportedPath, from: projectRoot));
+  }
   final directory = command?.directory;
-  if (directory == null ||
-      directory.isEmpty ||
-      directory == '.' ||
-      p.isAbsolute(reportedPath)) {
+  if (directory == null || directory.isEmpty || directory == '.') {
     return reportedPath;
   }
   return p.normalize(p.join(directory, reportedPath));
