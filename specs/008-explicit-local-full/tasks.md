@@ -8,5 +8,5 @@
 - [x] B4 Preserve help, version, dry census, hosted full, and hosted sharded behavior.
 - [x] D1 Update README, PUBLISH migration text, and CHANGELOG with CLI/API examples and version impact.
 - [x] V1 Run focused policy, existing CLI/process, analyze, and format gates; record outputs.
-- [ ] V2 Run one deliberate full unit suite and `zfa tdd verify --branch`; record results without a local full mutation sweep.
+- [x] V2 Run one deliberate full unit suite and `zfa tdd verify --branch`; record results without a local full mutation sweep.
 - [ ] V3 Commit, push, open the PR with 1:1 acceptance evidence, and settle the pool implementation task.
