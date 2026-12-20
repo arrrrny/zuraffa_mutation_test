@@ -119,6 +119,30 @@ uncovered instead. Tests with indirect coupling (e.g. integration tests) can be
 forced in with `--always-run-tests 'test/integration/**'`. Use `-v` (or a dry
 run) to see the resolved impacted test count per source file.
 
+### Per-test coverage and adaptive killer ordering
+
+Import-graph selection still runs every test file that imports a widely used
+kernel file. A per-test coverage index narrows this to the test files that
+execute the mutated line and orders them adaptively: past killers first,
+then the fastest. Combined with `--fail-fast-tests`, a mutant whose killer is
+a 0.3 s unit test no longer waits for slow suites.
+
+```bash
+# First run: nothing is known yet, but every kill is recorded by test file.
+dart run mutation_test --fail-fast-tests --write-per-test-coverage per-test.json
+# Later runs: start every mutant with its known fastest killer.
+dart run mutation_test --fail-fast-tests --per-test-coverage per-test.json \
+    --write-per-test-coverage per-test.json
+```
+
+The index is a JSON map `{"lib/file.dart": {"12": [{"path": "test/a_test.dart",
+"durationMs": 240.5, "kills": 3}, ...]}}` with test paths relative to the
+project root, so it can also be produced by other tooling. Lines without
+recorded tests run the file-level suite (`--select-tests=imports` or the
+full suite), so a missing entry never skips a mutant and a kill still always
+requires a failing test. The order is deterministic for identical input
+(kills, then duration, then path).
+
 There is also an experimental option to exclude strings without interpolation as mutation candidates:
 
 ```bash

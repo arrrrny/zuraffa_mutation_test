@@ -460,6 +460,7 @@ class _TimedRunner extends TestRunner {
     bool Function(Command)? include,
     bool allowEarlyKill = true,
     String? targetFile,
+    List<String>? testTargets,
   }) async {
     probe.enter();
     try {
@@ -520,6 +521,7 @@ class _BlockingRunner extends TestRunner {
     bool Function(Command)? include,
     bool allowEarlyKill = true,
     String? targetFile,
+    List<String>? testTargets,
   }) async {
     if (system.lastWrittenText == null) {
       // The pre-flight check on unmodified sources.
@@ -576,6 +578,7 @@ class _ThrowingRunner extends TestRunner {
     bool Function(Command)? include,
     bool allowEarlyKill = true,
     String? targetFile,
+    List<String>? testTargets,
   }) async {
     if (system.lastWrittenText == null) {
       return TestReport(TestResult.Undetected);

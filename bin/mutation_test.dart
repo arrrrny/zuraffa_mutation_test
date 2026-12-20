@@ -21,6 +21,8 @@ void main(List<String> arguments) async {
   final dry = 'dry';
   final output = 'output';
   final coverage = 'coverage';
+  final perTestCoverage = 'per-test-coverage';
+  final writePerTestCoverage = 'write-per-test-coverage';
   final format = 'format';
   final engine = 'engine';
   final quiet = 'quiet';
@@ -114,6 +116,16 @@ void main(List<String> arguments) async {
       abbr: 'c',
       help: 'Provides the coverage information of your test suites to speed up the mutation test run',
       valueHelp: 'path to lcov.info',
+    )
+    ..addOption(
+      perTestCoverage,
+      help: 'Provides the per-test coverage index (JSON) so every mutant runs only the test files executing its line, ordered by past kills and duration. Lines without recorded tests run the file-level suite',
+      valueHelp: 'path to per-test coverage json',
+    )
+    ..addOption(
+      writePerTestCoverage,
+      help: 'Writes the updated per-test coverage index (recorded kills and durations) to the given file when the run ends',
+      valueHelp: 'path to per-test coverage json',
     )
     ..addFlag(
       excludeStrings,
@@ -350,6 +362,8 @@ void main(List<String> arguments) async {
       builtinRules: addBuiltin,
       quiet: isQuiet,
       coverage: argResults[coverage] as String?,
+      perTestCoverage: argResults[perTestCoverage] as String?,
+      writePerTestCoverage: argResults[writePerTestCoverage] as String?,
       excludeStrings: argResults[excludeStrings] as bool,
       concurrency: concurrencyValue,
       sandbox: argResults[sandbox] as bool,

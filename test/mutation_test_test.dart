@@ -37,6 +37,7 @@ class _ThrowingRunner extends MockTestRunner {
     bool Function(Command)? include,
     bool allowEarlyKill = true,
     String? targetFile,
+    List<String>? testTargets,
   }) async {
     calls++;
     if (calls == 1) {
@@ -64,6 +65,7 @@ class _AwaitTrackingRunner extends MockTestRunner {
     bool Function(Command)? include,
     bool allowEarlyKill = true,
     String? targetFile,
+    List<String>? testTargets,
   }) async {
     runCallCount++;
     if (runCallCount == 1) {
@@ -107,6 +109,7 @@ class _AsyncKillRunner extends MockTestRunner {
     bool Function(Command)? include,
     bool allowEarlyKill = true,
     String? targetFile,
+    List<String>? testTargets,
   }) async {
     runCallCount++;
     if (runCallCount == 1) {
