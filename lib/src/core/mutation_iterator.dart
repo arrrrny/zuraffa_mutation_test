@@ -44,13 +44,14 @@ class MutationIterator implements Iterator<MutatedCode> {
       _index = 0;
       while (advance) {
         if (_matches.moveNext()) {
-          if (_isPositionOk(
-            whitelist,
-            exclusions,
-            text,
-            _matches.current,
-            _mutationIndex,
-          )) {
+          if (!isDegenerateNewlineMatch(text, _matches.current) &&
+              _isPositionOk(
+                whitelist,
+                exclusions,
+                text,
+                _matches.current,
+                _mutationIndex,
+              )) {
             advance = false;
             _initialized = true;
           }
