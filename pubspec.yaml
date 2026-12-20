@@ -10,6 +10,7 @@ environment:
 
 executables:
   mutation_test:
+  zuraffa_mutation_test:
 
 dependencies:
   args: ^2.3.0
