@@ -841,8 +841,8 @@ Future<bool> _runTest(MutationData data, MutatedCode mutated) async {
 /// Runs the tests for [mutated] in [targetPath] with [runner].
 Future<_MutantOutcome> _evaluate(MutationData data, MutatedCode mutated,
     {required String targetPath, required TestRunner runner}) async {
-  if (!data.coverageData
-      .isCoveredByTests(data.filename.path, mutated.line.line)) {
+  if (!data.coverageData.isCoveredByTests(
+      data.filename.path, mutated.line.line, mutated.line.lineEnd)) {
     return _MutantOutcome(TestReport(TestResult.NotCovered), null, true);
   }
   if (data.configuration.dry) {
