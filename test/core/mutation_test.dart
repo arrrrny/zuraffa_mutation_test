@@ -305,6 +305,8 @@ void main() {
       },
     );
   });
+
+  group('zero-width regex matches (#21)', _zeroWidthTests);
 }
 
 const sourcePath = 'source.dart';
@@ -318,3 +320,41 @@ int f(int a, int b) {
   return 0;
 }
 ''';
+
+void _zeroWidthTests() {
+  test('zero-width regex match on a newline does not crash the sweep', () {
+    // `\\*` is "zero or more backslashes", so it matches zero-width at every
+    // position that is not a backslash run - including the newline at 5.
+    final mut = Mutation(1, RegExp(r'\\*'));
+    mut.replacements.add(LiteralReplacement('/'));
+    final text = 'a \\ b\nc';
+    final starts = mut.allMutations(text, [], []).map((m) => m.start).toList();
+    // Every position except the newline (5) yields a match; pre-fix this
+    // sweep threw RangeError on the newline match.
+    expect(starts, [0, 1, 2, 3, 4, 6, 7]);
+  });
+
+  test('zero-width match at a newline position is skipped', () {
+    final mut = Mutation(1, RegExp(r'a*'));
+    mut.replacements.add(LiteralReplacement('X'));
+    final text = 'ab\nab';
+    final starts = mut.allMutations(text, [], []).map((m) => m.start).toList();
+    // `a*` matches 0..1, 1..1, 2..2 (the newline), 3..4, 4..4 and 5..5.
+    // The newline match at 2 is skipped; the non-degenerate matches at
+    // 0 and 3 and every other zero-width match are kept.
+    expect(starts, [0, 1, 3, 4, 5]);
+    expect(starts, containsAll([0, 3]));
+    expect(starts, isNot(contains(2)));
+  });
+
+  test('word-boundary match at a newline position is skipped', () {
+    final mut = Mutation(2, RegExp(r'\b'));
+    mut.replacements.add(LiteralReplacement('|'));
+    final text = 'word\nsecond';
+    final starts = mut.allMutations(text, [], []).map((m) => m.start).toList();
+    // `\b` matches at 0, 4 (d|newline), 5 (newline|s) and 11 (end). The
+    // newline match at 4 is skipped; the rest are kept.
+    expect(starts, [0, 5, 11]);
+    expect(starts, isNot(contains(4)));
+  });
+}

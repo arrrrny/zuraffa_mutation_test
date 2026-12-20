@@ -42,6 +42,13 @@ class MutationIterator implements Iterator<MutatedCode> {
       _index = 0;
       while (advance) {
         if (_matches.moveNext()) {
+          if (_matches.current.start == _matches.current.end &&
+              text.length > _matches.current.start &&
+              text[_matches.current.start] == '\n') {
+            // Skip zero-width matches on a newline: no code is mutated and
+            // the line mapping cannot represent them.
+            continue;
+          }
           if (_isPositionOk(
             whitelist,
             exclusions,
