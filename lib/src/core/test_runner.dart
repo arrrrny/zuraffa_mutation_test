@@ -4,6 +4,7 @@
 import 'package:mutation_test/src/core/commands.dart';
 import 'package:mutation_test/src/configuration/configuration.dart';
 import 'package:mutation_test/src/core/system_interactions.dart';
+import 'package:mutation_test/src/core/test_selection.dart';
 import 'package:mutation_test/src/core/test_events.dart';
 import 'dart:async';
 import 'dart:io';
@@ -11,10 +12,48 @@ import 'dart:convert';
 
 /// Runs the tests for mutations and stores the results.
 class TestRunner {
+  Configuration? _selectionConfiguration;
+  TestSelectionEngine? _selection;
+
+  TestSelectionEngine _selectionEngine(
+      Configuration config, SystemInteractions system) {
+    if (_selection == null || !identical(_selectionConfiguration, config)) {
+      _selectionConfiguration = config;
+      _selection = TestSelectionEngine(system, config);
+    }
+    return _selection!;
+  }
+
+  /// Prints the number of test files the import graph selected for
+  /// [targetFile], so test selection can be audited. Verbose runs print it
+  /// for every file, dry runs always print it.
+  void reportSelection(
+      Configuration config, SystemInteractions system, String targetFile,
+      {bool dry = false}) {
+    for (final command in config.commands) {
+      final engine = _selectionEngine(config, system);
+      if (engine.effectiveSelection(command) != TestSelection.imports) {
+        continue;
+      }
+      final count = engine.impactedTests(command, targetFile).length;
+      final line = 'select-tests: $targetFile -> $count impacted test file(s)';
+      if (dry) {
+        system.writeLine(line);
+      } else {
+        system.verboseWriteLine(line);
+      }
+      return;
+    }
+  }
+
   /// Runs all test commands from [config] in document order.
   ///
+  /// When [targetFile] is given and test selection is active, each command
+  /// runs only the tests that can observe a mutation in that file.
   /// The method will report aggregate of the result in and some other data.
   /// If [outputOnFailure] is true, the complete command output will be printed in case of failure.
+  /// [environment] is passed to every started process. It is merged with the
+  /// environment of this process. Only the commands matching [include] are run.
   ///
   /// If [allowEarlyKill] is true (the default), commands configured for early
   /// termination are killed as soon as a test failure is streamed on stdout
@@ -22,17 +61,34 @@ class TestRunner {
   /// check of the unmodified sources disables it, so a failing baseline always
   /// produces the complete output.
   Future<TestReport> run(Configuration config, SystemInteractions system,
-      {bool outputOnFailure = false, bool allowEarlyKill = true}) async {
+      {bool outputOnFailure = false,
+      Map<String, String>? environment,
+      bool Function(Command)? include,
+      bool allowEarlyKill = true,
+      String? targetFile}) async {
     for (final cmd in config.commands) {
+      if (include != null && !include(cmd)) {
+        continue;
+      }
+      var effective = cmd;
+      if (targetFile != null) {
+        final selected =
+            _selectionEngine(config, system).commandFor(cmd, targetFile);
+        if (selected == null) {
+          return TestReport(TestResult.NotCovered, command: cmd);
+        }
+        effective = selected;
+      }
       final monitorJson =
-          allowEarlyKill && cmd.resolvesJsonMonitor(config.failFastTests);
+          allowEarlyKill && effective.resolvesJsonMonitor(config.failFastTests);
       final arguments = allowEarlyKill
-          ? cmd.resolvedArguments(config.failFastTests)
-          : cmd.arguments;
-      final report = await _start(cmd, system, arguments,
+          ? effective.resolvedArguments(config.failFastTests)
+          : effective.arguments;
+      final report = await _start(effective, system, arguments,
           monitorJson: monitorJson,
-          retry: cmd.resolvesRetry,
-          outputOnFailure: outputOnFailure);
+          retry: effective.resolvesRetry,
+          outputOnFailure: outputOnFailure,
+          environment: environment);
       if (report.result != TestResult.Undetected) {
         return report;
       }
@@ -48,17 +104,20 @@ class TestRunner {
   /// protocol events and the whole process tree is killed on the first test
   /// failure or load error. [retry] is the number of retries the test runner
   /// performs for a failed test; while retries are possible only final
-  /// failures are acted on.
+  /// failures are acted on. [environment] is passed to the started process.
   Future<TestReport> _start(
       Command cmd, SystemInteractions system, List<String> arguments,
       {bool monitorJson = false,
       int retry = 0,
-      bool outputOnFailure = false}) async {
+      bool outputOnFailure = false,
+      Map<String, String>? environment}) async {
     var timeout = false;
     final stopwatch = Stopwatch();
     stopwatch.start();
     final process = await Process.start(cmd.command, arguments,
-        workingDirectory: cmd.directory, runInShell: Platform.isWindows);
+        workingDirectory: cmd.directory,
+        environment: environment,
+        runInShell: Platform.isWindows);
     _pid = process.pid;
     _started = true;
     var stdout = '';

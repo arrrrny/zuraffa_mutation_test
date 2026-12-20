@@ -102,7 +102,7 @@ MutationTest createIncrementalTest({
   final system = factory.system!;
   system.useRealFileSystem = false;
   system.rvDirectories = {'lib', 'test'};
-  system.rvFilesByPath = {
+  system.rvDirectoryContents = {
     'lib': [file1Path, file2Path, ...extraLibraryFiles],
     'test': [testFilePath],
   };

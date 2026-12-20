@@ -24,7 +24,7 @@ MockSystemInteractions createSystem() {
   final system = MockSystemInteractions();
   system.useRealFileSystem = false;
   system.rvDirectories = {'lib', 'test'};
-  system.rvFilesByPath = {
+  system.rvDirectoryContents = {
     'lib': ['lib/a.dart', 'lib/b.dart'],
     'test': ['test/a_test.dart'],
   };

@@ -41,7 +41,7 @@ class MockSystemInteractions extends SystemInteractions {
     argverboseLine.clear();
     rvFileContents.clear();
     rvFiles = [];
-    rvFilesByPath.clear();
+    rvDirectoryContents.clear();
     rvDirectories.clear();
     reads = 0;
     writes = 0;
@@ -52,6 +52,10 @@ class MockSystemInteractions extends SystemInteractions {
   bool useRealFileSystem = true;
   int reads = 0;
   int writes = 0;
+
+  /// file contents written by writeFile, in order
+  List<String> filePaths = [];
+  List<String> fileTexts = [];
 
   @override
   String readFile(String path) {
@@ -71,6 +75,8 @@ class MockSystemInteractions extends SystemInteractions {
     ++writes;
     argPaths.add(path);
     argTexts.add(text);
+    filePaths.add(path);
+    fileTexts.add(text);
     if (useRealFileSystem) {
       super.writeFile(path, text);
     }
@@ -79,8 +85,9 @@ class MockSystemInteractions extends SystemInteractions {
   /// the list of files returned from listDirectoryContents if useRealFileSystem is false
   List<String> rvFiles = [];
 
-  /// Per directory overrides for [listDirectoryContents]. Falls back to [rvFiles].
-  Map<String, List<String>> rvFilesByPath = {};
+  /// the files per directory returned from listDirectoryContents if
+  /// useRealFileSystem is false. Falls back to [rvFiles].
+  Map<String, List<String>> rvDirectoryContents = {};
 
   /// The directories that exist if [useRealFileSystem] is false.
   /// When empty, the real file system decides (the historic behavior).
@@ -93,7 +100,7 @@ class MockSystemInteractions extends SystemInteractions {
     if (useRealFileSystem) {
       return super.listDirectoryContents(path, recurse, patterns);
     }
-    return rvFilesByPath[path] ?? rvFiles;
+    return rvDirectoryContents[path] ?? rvFiles;
   }
 
   @override
