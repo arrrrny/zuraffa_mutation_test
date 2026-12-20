@@ -2,8 +2,6 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
-import 'dart:io';
-
 import 'package:mutation_test/src/core/file_mutation_index.dart';
 import 'package:mutation_test/src/core/mutated_line.dart';
 import 'package:mutation_test/src/core/mutation.dart';
