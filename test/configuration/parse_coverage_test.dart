@@ -99,6 +99,28 @@ void main() {
     });
   });
 
+  group('FileCoverage.isUncovered', () {
+    FileCoverage fileCoverage(Map<int, int> hits) {
+      final rv = FileCoverage('lib/src/example.dart');
+      rv.coverage.addAll(hits);
+      return rv;
+    }
+
+    test('only a range whose instrumented lines are all 0-hit is uncovered',
+        () {
+      // every instrumented line uncovered -> uncovered
+      expect(fileCoverage({10: 0, 11: 0}).isUncovered(10, 11), true);
+      // one covered line in the range -> covered
+      expect(fileCoverage({10: 0, 11: 3}).isUncovered(10, 11), false);
+      // every instrumented line covered -> covered
+      expect(fileCoverage({10: 3, 11: 3}).isUncovered(10, 11), false);
+      // no instrumented line -> fail closed, covered
+      expect(fileCoverage({}).isUncovered(10, 11), false);
+      // single line range
+      expect(fileCoverage({10: 0}).isUncovered(10, 10), true);
+    });
+  });
+
   group('Cpp coverage', () {
     final contents = reader.readFile('test/configuration/lcov.info');
 

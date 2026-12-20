@@ -359,8 +359,8 @@ class MutationTest {
 /// Undetected Mutations are added to the TestRunner in [data].
 /// Returns true if the mutation was not found by the tests.
 Future<bool> _runTest(MutationData data, MutatedCode mutated) async {
-  if (!data.coverageData
-      .isCoveredByTests(data.filename.path, mutated.line.line)) {
+  if (!data.coverageData.isCoveredByTests(
+      data.filename.path, mutated.line.line, mutated.line.lineEnd)) {
     data.results.addTestReport(
         data.filename.path, mutated.line, TestReport(TestResult.NotCovered));
     return true;

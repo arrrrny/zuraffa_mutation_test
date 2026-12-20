@@ -22,3 +22,12 @@ Append only. Newest last.
   `dart analyze` clean.
 - final: full suite `dart test -j 2` (recorded below), then
   `zfa tdd verify --branch`.
+- cycle 3 (review fixes on PR #22): `MutatedLine.lineEnd` computed from the
+  last mutated character and passed by `_runTest` to `isCoveredByTests`; a
+  direct `FileCoverage.isUncovered` branch matrix added; the U2 row corrected
+  (85,86 is one 0-hit line plus one uninstrumented line, not two 0-hit lines).
+  Red evidence: the mock-harness test fails with the single-line call site and
+  passes with the range call. `dart test -j 2 test/core/mutation_test.dart
+  test/core/mutated_line_test.dart test/core/mutation_iterator_test.dart
+  test/configuration/parse_coverage_test.dart` -> 27/27 pass,
+  `dart analyze` clean.
