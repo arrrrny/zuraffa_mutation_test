@@ -24,6 +24,9 @@ void main(List<String> arguments) async {
   final selectTests = 'select-tests';
   final untestedPolicy = 'untested-policy';
   final alwaysRunTests = 'always-run-tests';
+  final failFastTests = 'fail-fast-tests';
+  final bail = 'bail';
+  final maxSurvivors = 'max-survivors';
 
   final parser = ArgParser()
     ..addFlag(help,
@@ -78,6 +81,20 @@ void main(List<String> arguments) async {
             '(experimental) exclude strings without interpolation from the test',
         negatable: false,
         defaultsTo: false)
+    ..addFlag(failFastTests,
+        help:
+            'Stop a test command as soon as a test fails. Adds --fail-fast and streams the json events of dart/flutter test commands',
+        negatable: true,
+        defaultsTo: false)
+    ..addFlag(bail,
+        abbr: 'B',
+        help:
+            'Stop the mutation test run after the first surviving mutant (same as --max-survivors 1)',
+        negatable: false,
+        defaultsTo: false)
+    ..addOption(maxSurvivors,
+        help: 'Stop the mutation test run after N surviving mutants',
+        valueHelp: 'N')
     ..addOption(format,
         abbr: 'f',
         help: 'Sets the report file format',
@@ -170,6 +187,17 @@ void main(List<String> arguments) async {
       ? UntestedPolicy.skip
       : UntestedPolicy.fullSuite;
   final alwaysRun = argResults[alwaysRunTests] as List<String>;
+  int? survivorLimit;
+  final maxSurvivorsValue = argResults[maxSurvivors] as String?;
+  if (maxSurvivorsValue != null) {
+    survivorLimit = int.tryParse(maxSurvivorsValue);
+    if (survivorLimit == null || survivorLimit <= 0) {
+      handleCommandLineError(
+          parser, '--$maxSurvivors must be a positive integer');
+    }
+  } else if (argResults[bail] as bool) {
+    survivorLimit = 1;
+  }
   var foundAll = true;
   try {
     final mutations = MutationTest(argResults.rest,
@@ -181,7 +209,9 @@ void main(List<String> arguments) async {
         excludeStrings: argResults[excludeStrings] as bool,
         selectTests: selection,
         untestedPolicy: policy,
-        alwaysRunTests: alwaysRun);
+        alwaysRunTests: alwaysRun,
+        failFastTests: argResults[failFastTests] as bool,
+        maxSurvivors: survivorLimit);
 
     ProcessSignal.sigint.watch().listen((signal) {
       print('\nReceived system interrupt!');

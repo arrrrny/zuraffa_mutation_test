@@ -2,6 +2,9 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
+import 'package:mutation_test/src/core/commands.dart';
+import 'package:mutation_test/src/core/mutated_line.dart';
+import 'package:mutation_test/src/core/mutation.dart';
 import 'package:mutation_test/src/reports/report_data.dart';
 import 'package:mutation_test/src/version.dart';
 import 'package:mutation_test/src/reports/xunit_report.dart';
@@ -12,6 +15,21 @@ import '../core/mock_system_interactions.dart';
 
 void main() {
   group('Xunit', () {
+    test('Create xunit report with a killing test', () {
+      final reporter = ReportData(true, MockSystemInteractions());
+      reporter.addInputFile('test.xml');
+      reporter.startFileTest('path.dart', 'var x = 0;\n');
+      reporter.addTestReport(
+        'path.dart',
+        MutatedLine(1, 0, 5, 'var x = 0;', 'var x = -0;', Mutation(0, '0')),
+        TestReport(TestResult.Detected, killingTest: 'my test'),
+      );
+      final result = createXUnitReport(reporter, false);
+      expect(
+          result.contains('<system-out>Killed by test: my test</system-out>'),
+          true);
+    });
+
     test('Create Empty Xunit report', () {
       final reporter = ReportData(true, MockSystemInteractions());
       reporter.addInputFile('test.xml');

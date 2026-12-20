@@ -58,6 +58,8 @@ String _xmlInputs() {
     <!--   test files that transitively import the mutated file. Defaults to --select-tests. -->
     <!--   The token {tests} is replaced by the selected test files. -->
     <!-- <command group="test" select-tests="imports">dart test --concurrency=2 {tests}</command> -->
+    <!-- fail-fast: true/false. Stops the command on the first failing test. Adds --fail-fast to dart/flutter test commands. -->
+    <!-- reporter: The reporter of the test command, e.g. json. The json events of dart/flutter test commands are parsed while they run. -->
     <command group="compile" expected-return="0" working-directory=".">make -j8</command>
     <command group="test" expected-return="0" working-directory="." timeout="10">ctest -j8</command>
   </commands>

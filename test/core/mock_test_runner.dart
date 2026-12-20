@@ -20,7 +20,9 @@ class MockTestRunner extends TestRunner {
 
   @override
   Future<TestReport> run(Configuration config, SystemInteractions system,
-      {bool outputOnFailure = false, String? targetFile}) async {
+      {bool outputOnFailure = false,
+      bool allowEarlyKill = true,
+      String? targetFile}) async {
     runCallCount++;
     return rvReport;
   }
