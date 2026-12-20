@@ -21,7 +21,8 @@ int conditions(int a, int b) {
 }
 ''';
 const bailConfigPath = 'input.xml';
-const bailConfig = '''<?xml version="1.0" encoding="UTF-8"?>
+const bailConfig =
+    '''<?xml version="1.0" encoding="UTF-8"?>
 <mutations version="1.0">
   <files>
     <file>$bailSourcePath</file>
@@ -31,16 +32,24 @@ const bailConfig = '''<?xml version="1.0" encoding="UTF-8"?>
   </commands>
 </mutations>''';
 
-MutationTest _createMutationTest(
-    {int? maxSurvivors, TestReport? report, bool schemata = false}) {
+MutationTest _createMutationTest({
+  int? maxSurvivors,
+  TestReport? report,
+  bool schemata = false,
+}) {
   final mutations = MutationTest(
-      [bailConfigPath], 'out', false, false, ReportFormat.NONE,
-      ruleFiles: [],
-      builtinRules: true,
-      quiet: true,
-      platform: MockPlatformFactory(),
-      schemata: schemata,
-      maxSurvivors: maxSurvivors);
+    [bailConfigPath],
+    'out',
+    false,
+    false,
+    ReportFormat.NONE,
+    ruleFiles: [],
+    builtinRules: true,
+    quiet: true,
+    platform: MockPlatformFactory(),
+    schemata: schemata,
+    maxSurvivors: maxSurvivors,
+  );
   final factory = mutations.platformFactory as MockPlatformFactory;
   final system = factory.system!;
   system.useRealFileSystem = false;
@@ -66,23 +75,25 @@ void main() {
     expect(factory.system!.argTexts.last, bailSource);
   });
 
-  test('max-survivors 1 stops after the first survivor and restores the file',
-      () async {
-    final mutations = _createMutationTest(maxSurvivors: 1);
-    final factory = mutations.platformFactory as MockPlatformFactory;
-    final runner = factory.runner!;
-    final system = factory.system!;
-    final success = await mutations.runMutationTest();
-    expect(success, false);
-    expect(mutations.bailTriggered, true);
-    // the baseline check plus the first surviving mutant
-    expect(runner.runCallCount, 2);
-    expect(system.writes, 2);
-    expect(system.argTexts.last, bailSource);
-    final results = mutations.reporter.testedFiles[bailSourcePath]!;
-    expect(results.undetectedMutations.length, 1);
-    expect(mutations.reporter.totalMutations, 1);
-  });
+  test(
+    'max-survivors 1 stops after the first survivor and restores the file',
+    () async {
+      final mutations = _createMutationTest(maxSurvivors: 1);
+      final factory = mutations.platformFactory as MockPlatformFactory;
+      final runner = factory.runner!;
+      final system = factory.system!;
+      final success = await mutations.runMutationTest();
+      expect(success, false);
+      expect(mutations.bailTriggered, true);
+      // the baseline check plus the first surviving mutant
+      expect(runner.runCallCount, 2);
+      expect(system.writes, 2);
+      expect(system.argTexts.last, bailSource);
+      final results = mutations.reporter.testedFiles[bailSourcePath]!;
+      expect(results.undetectedMutations.length, 1);
+      expect(mutations.reporter.totalMutations, 1);
+    },
+  );
 
   test('max-survivors 1 stops in schemata mode too', () async {
     final mutations = _createMutationTest(maxSurvivors: 1, schemata: true);
@@ -97,9 +108,13 @@ void main() {
     expect(runner.runCallCount, 4);
     expect(system.argTexts.last, bailSource);
     expect(
-        mutations
-            .reporter.testedFiles[bailSourcePath]!.undetectedMutations.length,
-        1);
+      mutations
+          .reporter
+          .testedFiles[bailSourcePath]!
+          .undetectedMutations
+          .length,
+      1,
+    );
   });
 
   test('max-survivors 2 stops after the second survivor', () async {

@@ -18,9 +18,13 @@ class AppProgressBar {
   set mutationCount(int v) => total.maximum = v;
 
   AppProgressBar(int count, this.threshold, this.system)
-      : file = ProgressBar(count, width: 30, showTotal: false, left: 'File ['),
-        total = ProgressBar(count,
-            width: 27, left: 'Total [', widthIncludesText: false);
+    : file = ProgressBar(count, width: 30, showTotal: false, left: 'File ['),
+      total = ProgressBar(
+        count,
+        width: 27,
+        left: 'Total [',
+        widthIncludesText: false,
+      );
 
   /// Starts the progress bar for a new file.
   /// Prints the [path] of the file and the number of mutations [count] for that file.

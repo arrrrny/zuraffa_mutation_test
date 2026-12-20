@@ -88,11 +88,15 @@ void main() {
     expect(configuration.excludedPaths[0].isDirectory, false);
     expect(configuration.excludedPaths[0].isFile, true);
     expect(
-        configuration.excludedPaths[0].patternParts[0], 'some/file/to/exclude');
+      configuration.excludedPaths[0].patternParts[0],
+      'some/file/to/exclude',
+    );
     expect(configuration.excludedPaths[1].isDirectory, false);
     expect(configuration.excludedPaths[1].isFile, true);
-    expect(configuration.excludedPaths[1].patternParts[0],
-        'test/configuration/parse_xml_test.dart');
+    expect(
+      configuration.excludedPaths[1].patternParts[0],
+      'test/configuration/parse_xml_test.dart',
+    );
   });
 
   test('Parse dir exclusion', () {
@@ -108,7 +112,9 @@ void main() {
     expect(configuration.excludedPaths[1].isDirectory, true);
     expect(configuration.excludedPaths[1].isFile, false);
     expect(
-        configuration.excludedPaths[1].patternParts[0], 'test/configuration/');
+      configuration.excludedPaths[1].patternParts[0],
+      'test/configuration/',
+    );
     expect(configuration.excludedPaths[1].patternParts[1], '*');
     expect(configuration.excludedPaths[1].patternParts[2], '.dart');
   });
@@ -163,8 +169,11 @@ void main() {
   });
 
   test('Read from file', () {
-    final configuration =
-        Configuration.fromFile('./example/should_timeout.xml', mock, true);
+    final configuration = Configuration.fromFile(
+      './example/should_timeout.xml',
+      mock,
+      true,
+    );
     expect(configuration.exclusions.length, 0);
     expect(configuration.mutations.length, 0);
     expect(configuration.files.length, 1);
@@ -175,30 +184,37 @@ void main() {
   });
 
   test('Read from file - wildcard1', () {
-    final configuration =
-        Configuration.fromFile('./example/config5.xml', mock, true);
+    final configuration = Configuration.fromFile(
+      './example/config5.xml',
+      mock,
+      true,
+    );
     expect(configuration.files.length, 3);
   });
 
   test('Read from file - wildcard2', () {
-    final configuration =
-        Configuration.fromFile('./example/config4.xml', mock, true);
+    final configuration = Configuration.fromFile(
+      './example/config4.xml',
+      mock,
+      true,
+    );
     expect(configuration.files.length, 4);
   });
 
   test('Dart default rules', () {
     final xml = dartDefaultConfiguration();
     expect(
-        xml,
-        '<?xml version="1.0" encoding="UTF-8"?>\n'
-        '<mutations version="1.2">\n'
-        '  <directories>\n'
-        '    <directory recursive="true">lib\n'
-        '      <matching pattern="\\.dart\$"/>\n'
-        '    </directory>\n'
-        '  </directories>\n'
-        '</mutations>\n'
-        '');
+      xml,
+      '<?xml version="1.0" encoding="UTF-8"?>\n'
+      '<mutations version="1.2">\n'
+      '  <directories>\n'
+      '    <directory recursive="true">lib\n'
+      '      <matching pattern="\\.dart\$"/>\n'
+      '    </directory>\n'
+      '  </directories>\n'
+      '</mutations>\n'
+      '',
+    );
   });
 
   test('Parse command select-tests attribute', () {

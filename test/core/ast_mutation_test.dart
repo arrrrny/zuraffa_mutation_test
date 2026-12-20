@@ -20,8 +20,9 @@ List<String> _mutated(List<Mutation> rules, String source) {
 
 /// Every mutation text of the rule with [ruleId].
 List<String> _mutatedBy(String ruleId, String source) {
-  final rules =
-      createAstMutations().where((rule) => rule.id == ruleId).toList();
+  final rules = createAstMutations()
+      .where((rule) => rule.id == ruleId)
+      .toList();
   expect(rules, hasLength(1), reason: 'rule $ruleId must be registered once');
   return _mutated(rules, source);
 }
@@ -32,9 +33,13 @@ Mutation _rule(String ruleId) =>
 /// Asserts that [source] is syntactically valid Dart.
 void _expectParses(String source) {
   final result = parseString(content: source, throwIfDiagnostics: false);
-  expect(result.errors, isEmpty,
-      reason: 'mutated source must parse:\n$source\n'
-          'errors: ${result.errors.map((e) => '${e.offset}: ${e.message}')}');
+  expect(
+    result.errors,
+    isEmpty,
+    reason:
+        'mutated source must parse:\n$source\n'
+        'errors: ${result.errors.map((e) => '${e.offset}: ${e.message}')}',
+  );
 }
 
 void main() {
@@ -201,11 +206,17 @@ int compute(int a, int b) {
       const source = 'int f(int a, int b) {\n  return a + b;\n}\n';
       final rule = _rule('builtin.ast.arith.add');
       expect(
-          rule.allMutations(source, [], [TokenRange('return', ';')]), isEmpty);
-      expect(rule.allMutations(source, [], [RegexRange(RegExp(r'a \+ b'))]),
-          isEmpty);
-      expect(rule.allMutations(source, [], [RegexRange(RegExp(r'a - b'))]),
-          hasLength(1));
+        rule.allMutations(source, [], [TokenRange('return', ';')]),
+        isEmpty,
+      );
+      expect(
+        rule.allMutations(source, [], [RegexRange(RegExp(r'a \+ b'))]),
+        isEmpty,
+      );
+      expect(
+        rule.allMutations(source, [], [RegexRange(RegExp(r'a - b'))]),
+        hasLength(1),
+      );
     });
   });
 
@@ -214,23 +225,25 @@ int compute(int a, int b) {
       final ids = astRuleDefinitions.map((rule) => rule.id).toList();
       expect(ids.toSet().length, ids.length);
       expect(
-          ids,
-          containsAll([
-            'builtin.ast.arith.add',
-            'builtin.ast.op.eq',
-            'builtin.ast.logical.and',
-            'builtin.ast.op.add_assign',
-            'builtin.ast.bool.literal',
-            'builtin.ast.if.condition',
-            'builtin.ast.list.clear',
-            'builtin.ast.function.removeVoidCall',
-            'builtin.ast.function.arg2',
-          ]));
+        ids,
+        containsAll([
+          'builtin.ast.arith.add',
+          'builtin.ast.op.eq',
+          'builtin.ast.logical.and',
+          'builtin.ast.op.add_assign',
+          'builtin.ast.bool.literal',
+          'builtin.ast.if.condition',
+          'builtin.ast.list.clear',
+          'builtin.ast.function.removeVoidCall',
+          'builtin.ast.function.arg2',
+        ]),
+      );
     });
 
     test('rules can be individually disabled', () {
-      final filtered =
-          createAstMutations(disabledRules: {'builtin.ast.arith.add'});
+      final filtered = createAstMutations(
+        disabledRules: {'builtin.ast.arith.add'},
+      );
       final ids = filtered.map((rule) => rule.id);
       expect(ids, isNot(contains('builtin.ast.arith.add')));
       expect(ids, contains('builtin.ast.arith.sub'));
@@ -240,16 +253,25 @@ int compute(int a, int b) {
   group('AST engine fails closed', () {
     test('invalid dart is rejected with diagnostics', () {
       expect(
-          () => validateDartSource('lib/broken.dart', 'int f( {\n'),
-          throwsA(isA<MutationError>().having((error) => error.cause, 'cause',
-              allOf(contains('lib/broken.dart'), contains('Expected')))));
+        () => validateDartSource('lib/broken.dart', 'int f( {\n'),
+        throwsA(
+          isA<MutationError>().having(
+            (error) => error.cause,
+            'cause',
+            allOf(contains('lib/broken.dart'), contains('Expected')),
+          ),
+        ),
+      );
     });
 
     test('patterns refuse to run on invalid dart', () {
       expect(
-          () => _rule('builtin.ast.arith.add')
-              .allMutations('int f( {', [], []).toList(),
-          throwsA(isA<MutationError>()));
+        () =>
+            _rule('builtin.ast.arith.add')
+                .allMutations('int f( {', [], [])
+                .toList(),
+        throwsA(isA<MutationError>()),
+      );
     });
   });
 }

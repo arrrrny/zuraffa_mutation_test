@@ -99,9 +99,10 @@ class MutationTest {
 
   CacheEnvironment _environmentFor(Configuration configuration) {
     return _cacheEnvironment ??= createCacheEnvironment(
-        system: system,
-        configuration: configuration,
-        coveragePath: coveragePath);
+      system: system,
+      configuration: configuration,
+      coveragePath: coveragePath,
+    );
   }
 
   /// Abstraction for the system.
@@ -165,37 +166,43 @@ class MutationTest {
   /// rendered with normalized volatile fields (timestamps, hostname, elapsed
   /// times) for byte-identical output.
   MutationTest(
-      this.inputs, this.outputPath, this.verbose, this.dry, this.format,
-      {this.ruleFiles,
-      this.builtinRules = true,
-      this.quiet = false,
-      PlatformFactory? platform,
-      String? coverage,
-      this.excludeStrings = false,
-      this.concurrency = 1,
-      this.sandbox = false,
-      String? projectRoot,
-      this.sandboxBasePath,
-      this.useCopyOnWrite = true,
-      this.selectTests = TestSelection.none,
-      this.untestedPolicy = UntestedPolicy.fullSuite,
-      this.alwaysRunTests = const [],
-      this.schemata = false,
-      this.shard,
-      this.deterministic = false,
-      this.engine = MutationEngine.regex,
-      this.failFastTests = false,
-      this.maxSurvivors,
-      this.cacheDirectory,
-      this.cacheReadOnly = false,
-      this.resumeFile})
-      : projectRoot = projectRoot ?? Directory.current.path {
+    this.inputs,
+    this.outputPath,
+    this.verbose,
+    this.dry,
+    this.format, {
+    this.ruleFiles,
+    this.builtinRules = true,
+    this.quiet = false,
+    PlatformFactory? platform,
+    String? coverage,
+    this.excludeStrings = false,
+    this.concurrency = 1,
+    this.sandbox = false,
+    String? projectRoot,
+    this.sandboxBasePath,
+    this.useCopyOnWrite = true,
+    this.selectTests = TestSelection.none,
+    this.untestedPolicy = UntestedPolicy.fullSuite,
+    this.alwaysRunTests = const [],
+    this.schemata = false,
+    this.shard,
+    this.deterministic = false,
+    this.engine = MutationEngine.regex,
+    this.failFastTests = false,
+    this.maxSurvivors,
+    this.cacheDirectory,
+    this.cacheReadOnly = false,
+    this.resumeFile,
+  }) : projectRoot = projectRoot ?? Directory.current.path {
     if (concurrency < 1) {
       throw ArgumentError.value(concurrency, 'concurrency', 'must be >= 1');
     }
     platformFactory = platform ?? PlatformFactory();
     system = platformFactory.createSystemInteractions(
-        verbose: verbose, quiet: quiet);
+      verbose: verbose,
+      quiet: quiet,
+    );
     reporter = ReportData(builtinRules, system);
     bar = AppProgressBar(0, 0.8, system);
     if (coverage != null) {
@@ -225,15 +232,24 @@ class MutationTest {
             foundAll = false;
             break;
           }
-          final result = await _runMutationTest(file, dry, planTotal,
-              ruleFiles: ruleFiles, addBuiltin: builtinRules);
+          final result = await _runMutationTest(
+            file,
+            dry,
+            planTotal,
+            ruleFiles: ruleFiles,
+            addBuiltin: builtinRules,
+          );
           foundAll = result && foundAll;
         }
       } else {
-        foundAll = await _runMutationTest('', dry, planTotal,
-            ruleFiles: ruleFiles,
-            addBuiltin: builtinRules,
-            useDefaultConfig: true);
+        foundAll = await _runMutationTest(
+          '',
+          dry,
+          planTotal,
+          ruleFiles: ruleFiles,
+          addBuiltin: builtinRules,
+          useDefaultConfig: true,
+        );
       }
       if (_cache != null || _journal != null) {
         reporter.cacheEnabled = _cache != null;
@@ -242,8 +258,15 @@ class MutationTest {
         reporter.cacheMisses = _cache?.misses ?? 0;
         reporter.resumeSkips = _journal?.skipped ?? 0;
       }
-      createReport(reporter, outputPath, format, coverageData, shard,
-          deterministic, planTotal);
+      createReport(
+        reporter,
+        outputPath,
+        format,
+        coverageData,
+        shard,
+        deterministic,
+        planTotal,
+      );
       return foundAll && !_bailTriggered;
     } finally {
       _journal?.close();
@@ -276,14 +299,23 @@ class MutationTest {
   /// You can perform a [dry] run that wil not run any tests or perform any modifications,
   /// but will list all found mutations per file.
   /// Returns true if all modifications were detected by the test commands.
-  Future<bool> _runMutationTest(String inputFile, bool dry, int planTotal,
-      {List<String>? ruleFiles,
-      bool addBuiltin = true,
-      bool useDefaultConfig = false}) async {
-    final data = _createMutationData(inputFile, outputPath, dry, format,
-        ruleFiles: ruleFiles,
-        addBuiltin: addBuiltin,
-        useDefaultConfig: useDefaultConfig);
+  Future<bool> _runMutationTest(
+    String inputFile,
+    bool dry,
+    int planTotal, {
+    List<String>? ruleFiles,
+    bool addBuiltin = true,
+    bool useDefaultConfig = false,
+  }) async {
+    final data = _createMutationData(
+      inputFile,
+      outputPath,
+      dry,
+      format,
+      ruleFiles: ruleFiles,
+      addBuiltin: addBuiltin,
+      useDefaultConfig: useDefaultConfig,
+    );
 
     await checkTests(data.configuration, data.test);
 
@@ -302,8 +334,11 @@ class MutationTest {
         var shardCount = count;
         var shardOffset = 0;
         if (shard != null) {
-          final (start, end) =
-              shard!.sliceBoundsAt(count, _globalMutantIndex, planTotal);
+          final (start, end) = shard!.sliceBoundsAt(
+            count,
+            _globalMutantIndex,
+            planTotal,
+          );
           shardCount = end - start;
           shardOffset = start;
           _globalMutantIndex += count;
@@ -314,17 +349,22 @@ class MutationTest {
         }
 
         data.test.reportSelection(
-            data.configuration, data.results.system, current.path,
-            dry: dry);
+          data.configuration,
+          data.results.system,
+          current.path,
+          dry: dry,
+        );
         var failed = 0;
         Object? failure;
         StackTrace? failureStack;
         try {
-          failed = await _doMutationTests(data,
-              pool: pooled,
-              schemata: schemata,
-              skip: shardOffset,
-              limit: shardCount);
+          failed = await _doMutationTests(
+            data,
+            pool: pooled,
+            schemata: schemata,
+            skip: shardOffset,
+            limit: shardCount,
+          );
         } catch (error, stackTrace) {
           failure = error;
           failureStack = stackTrace;
@@ -343,8 +383,9 @@ class MutationTest {
               Error.throwWithStackTrace(restoreError, restoreStack);
             }
             // An in-flight failure wins; report the restore error beside it.
-            system
-                .writeLine('Failed to restore ${current.path}: $restoreError');
+            system.writeLine(
+              'Failed to restore ${current.path}: $restoreError',
+            );
           }
         }
         if (failure != null) {
@@ -371,7 +412,8 @@ class MutationTest {
 
   _WorkerPool _createWorkerPool(MutationData data) {
     final ownsBase = sandboxBasePath == null;
-    final base = sandboxBasePath ??
+    final base =
+        sandboxBasePath ??
         Directory.systemTemp.createTempSync('mutation_test_').path;
     return _WorkerPool(
       projectRoot: projectRoot,
@@ -412,16 +454,25 @@ class MutationTest {
   int get total => bar.total.maximum;
 
   MutationData _createMutationDataFromMembers(
-      String file, bool useDefaultConfig) {
-    return _createMutationData(file, outputPath, dry, format,
-        ruleFiles: ruleFiles,
-        addBuiltin: builtinRules,
-        useDefaultConfig: useDefaultConfig,
-        withSession: false);
+    String file,
+    bool useDefaultConfig,
+  ) {
+    return _createMutationData(
+      file,
+      outputPath,
+      dry,
+      format,
+      ruleFiles: ruleFiles,
+      addBuiltin: builtinRules,
+      useDefaultConfig: useDefaultConfig,
+      withSession: false,
+    );
   }
 
   Future<int> _readFileAndCountMutations(
-      TargetFile current, MutationData data) async {
+    TargetFile current,
+    MutationData data,
+  ) async {
     final source = system.readFile(current.path);
     data.filename = current;
     data.contents = source;
@@ -429,11 +480,15 @@ class MutationTest {
   }
 
   MutationData _createMutationData(
-      String inputFile, String outputPath, bool dry, ReportFormat format,
-      {List<String>? ruleFiles,
-      bool addBuiltin = true,
-      bool useDefaultConfig = false,
-      bool withSession = true}) {
+    String inputFile,
+    String outputPath,
+    bool dry,
+    ReportFormat format, {
+    List<String>? ruleFiles,
+    bool addBuiltin = true,
+    bool useDefaultConfig = false,
+    bool withSession = true,
+  }) {
     final configuration = Configuration(system, dry);
     configuration.engine = engine;
     final tests = platformFactory.createTestRunner();
@@ -448,14 +503,16 @@ class MutationTest {
     if (!useDefaultConfig) {
       if (inputFile.endsWith('.xml')) {
         system.verboseWriteLine(
-            'Loading additional XML configuration : "$inputFile"');
+          'Loading additional XML configuration : "$inputFile"',
+        );
         configuration.addRulesFromFile(inputFile);
       } else {
         configuration.files.add(TargetFile(inputFile, []));
       }
     } else {
       system.verboseWriteLine(
-          'No input files found - assuming default dart configuration!');
+        'No input files found - assuming default dart configuration!',
+      );
       configuration.parseXMLString(dartDefaultConfiguration());
     }
     if (excludeStrings) {
@@ -473,8 +530,9 @@ class MutationTest {
     }
     configuration.selectTests = selectTests;
     configuration.untestedPolicy = untestedPolicy;
-    configuration.alwaysRunTests =
-        alwaysRunTests.map((pattern) => PathMatcher(pattern, false)).toList();
+    configuration.alwaysRunTests = alwaysRunTests
+        .map((pattern) => PathMatcher(pattern, false))
+        .toList();
     configuration.inferCommandsIfEmpty();
     configuration.failFastTests = failFastTests;
     configuration.validate();
@@ -484,28 +542,42 @@ class MutationTest {
     MutantSession? session;
     if (withSession && (_cache != null || _journal != null)) {
       session = MutantSession(
-          cache: _cache,
-          journal: _journal,
-          resumed: _resumedEntries,
-          environment: _environmentFor(configuration));
+        cache: _cache,
+        journal: _journal,
+        resumed: _resumedEntries,
+        environment: _environmentFor(configuration),
+      );
     }
-    return MutationData(configuration, tests, TargetFile('', []), '', reporter,
-        bar, coverageData,
-        session: session);
+    return MutationData(
+      configuration,
+      tests,
+      TargetFile('', []),
+      '',
+      reporter,
+      bar,
+      coverageData,
+      session: session,
+    );
   }
 
   /// Checks if the tests in [cfg] can be run by the test runner [executor] on the unmodified sources.
   Future<void> checkTests(Configuration cfg, TestRunner executor) async {
     system.verboseWriteLine(
-        'Checking if the test commands work with unmodified sources ...');
+      'Checking if the test commands work with unmodified sources ...',
+    );
     if (cfg.dry) {
       return;
     }
-    final test = await executor.run(cfg, system,
-        outputOnFailure: true, allowEarlyKill: false);
+    final test = await executor.run(
+      cfg,
+      system,
+      outputOnFailure: true,
+      allowEarlyKill: false,
+    );
     if (test.result != TestResult.Undetected) {
       throw MutationError(
-          'Running the test commands failed with unmodified code! Aborting.');
+        'Running the test commands failed with unmodified code! Aborting.',
+      );
     }
   }
 
@@ -515,7 +587,8 @@ class MutationTest {
   /// the text based rules. Every run path (classic, parallel, schemata) must
   /// select its rules here, so the planned and executed mutants always agree.
   List<Mutation> _activeMutations(MutationData data) {
-    final useAst = data.configuration.engine == MutationEngine.ast &&
+    final useAst =
+        data.configuration.engine == MutationEngine.ast &&
         data.filename.path.endsWith('.dart');
     if (useAst) {
       validateDartSource(data.filename.path, data.contents);
@@ -526,12 +599,16 @@ class MutationTest {
 
   /// Counts the mutations possible mutations in [data].
   Future<int> _countMutations(MutationData data) async {
-    system
-        .verboseWriteLine('Counting mutations in file "${data.filename.path}"');
-    return _doMutationTests(data, allowParallel: false,
-        functor: (MutationData data, MutatedCode mutated) async {
-      return true;
-    });
+    system.verboseWriteLine(
+      'Counting mutations in file "${data.filename.path}"',
+    );
+    return _doMutationTests(
+      data,
+      allowParallel: false,
+      functor: (MutationData data, MutatedCode mutated) async {
+        return true;
+      },
+    );
   }
 
   /// Performs the mutation tests in [data].
@@ -544,14 +621,16 @@ class MutationTest {
   ///
   /// [skip] and [limit] select the slice of this file's mutations to run
   /// (shard support); the default runs all.
-  Future<int> _doMutationTests(MutationData data,
-      {Future<bool> Function(MutationData data, MutatedCode mutated) functor =
-          _runTest,
-      bool allowParallel = true,
-      _WorkerPool? pool,
-      bool schemata = false,
-      int skip = 0,
-      int? limit}) async {
+  Future<int> _doMutationTests(
+    MutationData data, {
+    Future<bool> Function(MutationData data, MutatedCode mutated) functor =
+        _runTest,
+    bool allowParallel = true,
+    _WorkerPool? pool,
+    bool schemata = false,
+    int skip = 0,
+    int? limit,
+  }) async {
     if (allowParallel && pool != null) {
       return _runParallel(data, pool, skip: skip, limit: limit);
     }
@@ -559,9 +638,12 @@ class MutationTest {
       final mutants = _collectMutants(data);
       final end = limit == null ? mutants.length : skip + limit;
       return _doSchemataTests(
-          data,
-          mutants.sublist(
-              skip.clamp(0, mutants.length), end.clamp(0, mutants.length)));
+        data,
+        mutants.sublist(
+          skip.clamp(0, mutants.length),
+          end.clamp(0, mutants.length),
+        ),
+      );
     }
     var failed = 0;
     var seen = 0;
@@ -569,8 +651,11 @@ class MutationTest {
     for (final mutation in _activeMutations(data)) {
       data.results.system.verboseWriteLine('Pattern: ${mutation.pattern}');
       try {
-        for (final m in mutation.allMutations(data.contents,
-            data.filename.whitelist, data.configuration.exclusions)) {
+        for (final m in mutation.allMutations(
+          data.contents,
+          data.filename.whitelist,
+          data.configuration.exclusions,
+        )) {
           if (end != null && seen >= end) {
             return failed;
           }
@@ -602,16 +687,22 @@ class MutationTest {
   ///
   /// [skip] and [limit] select the slice of this file's mutations to run
   /// (shard support); the default materializes all.
-  List<_MutantTask> _materializeMutations(MutationData data,
-      {int skip = 0, int? limit}) {
+  List<_MutantTask> _materializeMutations(
+    MutationData data, {
+    int skip = 0,
+    int? limit,
+  }) {
     final tasks = <_MutantTask>[];
     var seen = 0;
     final end = limit == null ? null : skip + limit;
     for (final mutation in _activeMutations(data)) {
       data.results.system.verboseWriteLine('Pattern: ${mutation.pattern}');
       try {
-        for (final mutated in mutation.allMutations(data.contents,
-            data.filename.whitelist, data.configuration.exclusions)) {
+        for (final mutated in mutation.allMutations(
+          data.contents,
+          data.filename.whitelist,
+          data.configuration.exclusions,
+        )) {
           if (end != null && seen >= end) {
             return tasks;
           }
@@ -635,8 +726,12 @@ class MutationTest {
   /// The test results are applied to the report in canonical order after all
   /// workers finished, so the generated reports do not depend on the order in
   /// which the workers complete.
-  Future<int> _runParallel(MutationData data, _WorkerPool pool,
-      {int skip = 0, int? limit}) async {
+  Future<int> _runParallel(
+    MutationData data,
+    _WorkerPool pool, {
+    int skip = 0,
+    int? limit,
+  }) async {
     final tasks = _materializeMutations(data, skip: skip, limit: limit);
     if (tasks.isEmpty) {
       return 0;
@@ -660,8 +755,12 @@ class MutationTest {
         }
         next += 1;
         try {
-          final outcome = await _evaluate(data, tasks[taskIndex].mutated,
-              targetPath: target, runner: runner);
+          final outcome = await _evaluate(
+            data,
+            tasks[taskIndex].mutated,
+            targetPath: target,
+            runner: runner,
+          );
           tasks[taskIndex].releaseText();
           outcomes[taskIndex] = outcome;
           if (outcome.ranTest) {
@@ -707,8 +806,11 @@ class MutationTest {
     for (final mutation in _activeMutations(data)) {
       data.results.system.verboseWriteLine('Pattern: ${mutation.pattern}');
       try {
-        for (final m in mutation.allMutations(data.contents,
-            data.filename.whitelist, data.configuration.exclusions)) {
+        for (final m in mutation.allMutations(
+          data.contents,
+          data.filename.whitelist,
+          data.configuration.exclusions,
+        )) {
           data.results.system.verboseWriteLine('${m.line}');
           mutants.add(m);
         }
@@ -719,7 +821,8 @@ class MutationTest {
           errorText += '(id: "${mutation.id}") ';
         }
         throw MutationError(
-            '$errorText"${mutation.pattern}"\n\n $e \n\n Rerun with -v to see a more detailed report.');
+          '$errorText"${mutation.pattern}"\n\n $e \n\n Rerun with -v to see a more detailed report.',
+        );
       }
     }
     return mutants;
@@ -733,13 +836,16 @@ class MutationTest {
   /// a runtime switch is run through the classic path, so the verdicts are the
   /// same as in classic mode.
   Future<int> _doSchemataTests(
-      MutationData data, List<MutatedCode> mutants) async {
+    MutationData data,
+    List<MutatedCode> mutants,
+  ) async {
     final path = data.filename.path;
     final source = data.contents;
     var failed = 0;
     if (!path.endsWith('.dart')) {
       system.writeLine(
-          '[schemata] "$path" is not a Dart file - falling back to classic mode.');
+        '[schemata] "$path" is not a Dart file - falling back to classic mode.',
+      );
       for (final m in mutants) {
         if (!_continue) {
           return failed;
@@ -759,25 +865,32 @@ class MutationTest {
     for (var i = 0; i < mutants.length; i++) {
       final m = mutants[i];
       if (!data.coverageData.isCoveredByTests(path, m.line.line)) {
-        data.results
-            .addTestReport(path, m.line, TestReport(TestResult.NotCovered));
+        data.results.addTestReport(
+          path,
+          m.line,
+          TestReport(TestResult.NotCovered),
+        );
         failed += 1;
         continue;
       }
       byId['m$i'] = m;
       schemaMutants.add(
-          SchemaMutant.fromMutatedCode('m$i', m.start, m.end, m.text, source));
+        SchemaMutant.fromMutatedCode('m$i', m.start, m.end, m.text, source),
+      );
     }
 
     final plan = SchemaEngine.plan(source, schemaMutants);
     final classic = <MutatedCode>[];
     for (final fallback in plan.fallbacks) {
       system.verboseWriteLine(
-          '[schemata] classic fallback for ${fallback.mutant.id}: ${fallback.reason}');
+        '[schemata] classic fallback for ${fallback.mutant.id}: ${fallback.reason}',
+      );
       classic.add(byId[fallback.mutant.id]!);
     }
-    system.verboseWriteLine('[schemata] ${plan.guardedCount} mutants in '
-        '${plan.batches.length} schema batches, ${classic.length} classic fallbacks');
+    system.verboseWriteLine(
+      '[schemata] ${plan.guardedCount} mutants in '
+      '${plan.batches.length} schema batches, ${classic.length} classic fallbacks',
+    );
 
     for (final batch in plan.batches) {
       if (!_continue) {
@@ -818,7 +931,8 @@ class MutationTest {
     _bailTriggered = true;
     _continue = false;
     data.results.system.writeLine(
-        'Bail limit reached: ${data.results.maxSurvivors} surviving mutant(s). Stopping the mutation test run.');
+      'Bail limit reached: ${data.results.maxSurvivors} surviving mutant(s). Stopping the mutation test run.',
+    );
     return true;
   }
 
@@ -827,29 +941,39 @@ class MutationTest {
   /// Returns the number of undetected mutants, or null if the instrumented
   /// source did not compile or did not pass the tests with no active mutant.
   /// In that case the caller isolates the batch.
-  Future<int?> _runSchemaBatch(MutationData data, String source,
-      List<SchemaGuard> batch, Map<String, MutatedCode> byId) async {
+  Future<int?> _runSchemaBatch(
+    MutationData data,
+    String source,
+    List<SchemaGuard> batch,
+    Map<String, MutatedCode> byId,
+  ) async {
     final path = data.filename.path;
     final instrumented = SchemaEngine.render(source, batch);
     data.results.system.writeFile(path, instrumented);
     try {
       final compile = await data.test.run(
-          data.configuration, data.results.system,
-          include: (cmd) => cmd.group == 'compile',
-          environment: {activeMutantEnvironmentVariable: ''});
+        data.configuration,
+        data.results.system,
+        include: (cmd) => cmd.group == 'compile',
+        environment: {activeMutantEnvironmentVariable: ''},
+      );
       if (compile.result != TestResult.Undetected) {
         system.verboseWriteLine(
-            '[schemata] compilation failed for a batch of ${batch.length} mutants - isolating');
+          '[schemata] compilation failed for a batch of ${batch.length} mutants - isolating',
+        );
         return null;
       }
       final baseline = await data.test.run(
-          data.configuration, data.results.system,
-          outputOnFailure: true,
-          include: (cmd) => cmd.group != 'compile',
-          environment: {activeMutantEnvironmentVariable: ''});
+        data.configuration,
+        data.results.system,
+        outputOnFailure: true,
+        include: (cmd) => cmd.group != 'compile',
+        environment: {activeMutantEnvironmentVariable: ''},
+      );
       if (baseline.result != TestResult.Undetected) {
         system.verboseWriteLine(
-            '[schemata] baseline failed for a batch of ${batch.length} mutants - isolating');
+          '[schemata] baseline failed for a batch of ${batch.length} mutants - isolating',
+        );
         return null;
       }
       var failed = 0;
@@ -859,9 +983,11 @@ class MutationTest {
         }
         final timer = Stopwatch()..start();
         final report = await data.test.run(
-            data.configuration, data.results.system,
-            include: (cmd) => cmd.group != 'compile',
-            environment: {activeMutantEnvironmentVariable: guard.mutant.id});
+          data.configuration,
+          data.results.system,
+          include: (cmd) => cmd.group != 'compile',
+          environment: {activeMutantEnvironmentVariable: guard.mutant.id},
+        );
         timer.stop();
         final mutated = byId[guard.mutant.id]!;
         mutated.line.elapsed = timer.elapsed;
@@ -888,11 +1014,12 @@ class MutationTest {
   /// the same instrumented file. Mutants that keep failing alone are appended
   /// to [classic].
   Future<int> _isolateSchemaBatch(
-      MutationData data,
-      String source,
-      List<SchemaGuard> batch,
-      Map<String, MutatedCode> byId,
-      List<MutatedCode> classic) async {
+    MutationData data,
+    String source,
+    List<SchemaGuard> batch,
+    Map<String, MutatedCode> byId,
+    List<MutatedCode> classic,
+  ) async {
     if (batch.length == 1) {
       classic.add(byId[batch.first.mutant.id]!);
       return 0;
@@ -945,14 +1072,18 @@ class MutationTest {
 
 /// Creates the error reported when a mutation rule cannot be applied.
 MutationError _mutationProcessingError(
-    String path, Mutation mutation, Object error) {
+  String path,
+  Mutation mutation,
+  Object error,
+) {
   var errorText =
       'There was an error while processing file "$path" with pattern ';
   if (mutation.id != null) {
     errorText += '(id: "${mutation.id}") ';
   }
   return MutationError(
-      '$errorText"${mutation.pattern}"\n\n $error \n\n Rerun with -v to see a more detailed report.');
+    '$errorText"${mutation.pattern}"\n\n $error \n\n Rerun with -v to see a more detailed report.',
+  );
 }
 
 /// Writes the [mutated] code to disk and runs the tests.
@@ -962,37 +1093,52 @@ Future<bool> _runTest(MutationData data, MutatedCode mutated) async {
   final session = data.configuration.dry ? null : data.session;
   if (session != null) {
     final replay = session.lookup(
-        file: data.filename.path,
-        sourceHash: data.contentsHash,
-        mutant: mutated);
+      file: data.filename.path,
+      sourceHash: data.contentsHash,
+      mutant: mutated,
+    );
     if (replay != null) {
       return _replayVerdict(data, mutated, replay, session);
     }
   }
-  final outcome = await _evaluate(data, mutated,
-      targetPath: data.filename.path, runner: data.test);
+  final outcome = await _evaluate(
+    data,
+    mutated,
+    targetPath: data.filename.path,
+    runner: data.test,
+  );
   _applyOutcome(data, mutated, outcome);
   if (outcome.ranTest) {
     data.bar.increment();
     data.bar.render();
   }
   session?.record(
-      file: data.filename.path,
-      sourceHash: data.contentsHash,
-      mutant: mutated,
-      verdict: MutantVerdict(outcome.report.result,
-          killingTest: outcome.report.killingTest,
-          elapsedMs: outcome.elapsed?.inMilliseconds ?? 0,
-          command: outcome.report.command?.original,
-          group: outcome.report.command?.group ?? ''));
+    file: data.filename.path,
+    sourceHash: data.contentsHash,
+    mutant: mutated,
+    verdict: MutantVerdict(
+      outcome.report.result,
+      killingTest: outcome.report.killingTest,
+      elapsedMs: outcome.elapsed?.inMilliseconds ?? 0,
+      command: outcome.report.command?.original,
+      group: outcome.report.command?.group ?? '',
+    ),
+  );
   return outcome.failed;
 }
 
 /// Runs the tests for [mutated] in [targetPath] with [runner].
-Future<_MutantOutcome> _evaluate(MutationData data, MutatedCode mutated,
-    {required String targetPath, required TestRunner runner}) async {
+Future<_MutantOutcome> _evaluate(
+  MutationData data,
+  MutatedCode mutated, {
+  required String targetPath,
+  required TestRunner runner,
+}) async {
   if (!data.coverageData.isCoveredByTests(
-      data.filename.path, mutated.line.line, mutated.line.lineEnd)) {
+    data.filename.path,
+    mutated.line.line,
+    mutated.line.lineEnd,
+  )) {
     return _MutantOutcome(TestReport(TestResult.NotCovered), null, true);
   }
   if (data.configuration.dry) {
@@ -1000,31 +1146,43 @@ Future<_MutantOutcome> _evaluate(MutationData data, MutatedCode mutated,
   }
   final timer = Stopwatch()..start();
   data.results.system.writeFile(targetPath, mutated.text);
-  final test = await runner.run(data.configuration, data.results.system,
-      targetFile: data.filename.path);
+  final test = await runner.run(
+    data.configuration,
+    data.results.system,
+    targetFile: data.filename.path,
+  );
   timer.stop();
   return _MutantOutcome(
-      test, timer.elapsed, test.result == TestResult.Undetected);
+    test,
+    timer.elapsed,
+    test.result == TestResult.Undetected,
+  );
 }
 
 /// Replays a stored verdict without running the tests.
-bool _replayVerdict(MutationData data, MutatedCode mutated, MutantReplay replay,
-    MutantSession session) {
+bool _replayVerdict(
+  MutationData data,
+  MutatedCode mutated,
+  MutantReplay replay,
+  MutantSession session,
+) {
   final verdict = replay.verdict;
   final report = verdict.toTestReport(data.configuration);
   if (!replay.fromResume) {
     // A cache hit is a completed mutant too: keep the checkpoint complete.
     session.record(
-        file: data.filename.path,
-        sourceHash: data.contentsHash,
-        mutant: mutated,
-        verdict: verdict);
+      file: data.filename.path,
+      sourceHash: data.contentsHash,
+      mutant: mutated,
+      verdict: verdict,
+    );
   }
   final outcome = _MutantOutcome(
-      report,
-      Duration(milliseconds: verdict.elapsedMs),
-      verdict.result == TestResult.NotCovered ||
-          verdict.result == TestResult.Undetected);
+    report,
+    Duration(milliseconds: verdict.elapsedMs),
+    verdict.result == TestResult.NotCovered ||
+        verdict.result == TestResult.Undetected,
+  );
   _applyOutcome(data, mutated, outcome);
   if (verdict.result != TestResult.NotCovered) {
     data.bar.increment();
@@ -1035,15 +1193,19 @@ bool _replayVerdict(MutationData data, MutatedCode mutated, MutantReplay replay,
 
 /// Records the [outcome] of [mutated] in the report of [data].
 void _applyOutcome(
-    MutationData data, MutatedCode mutated, _MutantOutcome outcome) {
+  MutationData data,
+  MutatedCode mutated,
+  _MutantOutcome outcome,
+) {
   final report = outcome.report;
   if (outcome.elapsed != null) {
     mutated.line.elapsed = outcome.elapsed!;
   }
   data.results.addTestReport(data.filename.path, mutated.line, report);
   if (report.killingTest != null) {
-    data.results.system
-        .verboseWriteLine('Killed by test: ${report.killingTest}');
+    data.results.system.verboseWriteLine(
+      'Killed by test: ${report.killingTest}',
+    );
   }
   if (report.result == TestResult.Undetected &&
       data.results.maxSurvivors != null) {

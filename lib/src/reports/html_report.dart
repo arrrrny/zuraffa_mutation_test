@@ -18,18 +18,30 @@ import 'package:mutation_test/src/reports/string_helpers.dart';
 /// [system] is used to make the file system interactions testable.
 /// If the [coverage] is provided, then the report will show the instrumented and
 /// executed lines in the report.
-void writeHTMLReport(String outPath, ReportData data, SystemInteractions system,
-    [ProjectLineCoverage? coverage]) {
+void writeHTMLReport(
+  String outPath,
+  ReportData data,
+  SystemInteractions system, [
+  ProjectLineCoverage? coverage,
+]) {
   final indexContent = createTopLevelHtmlFile(data);
   final indexName = createReportFileName(defaultReportName(), outPath, 'html');
   system.createPathsAndWriteFile(indexName, indexContent);
   data.testedFiles.forEach((key, value) {
-    final contents =
-        createSourceHtmlFile(data, value, basename(indexName), coverage);
-    final name = createReportFileName(key, outPath, 'html',
-        appendReport: false,
-        removeInputExt: false,
-        removePathsFromInput: false);
+    final contents = createSourceHtmlFile(
+      data,
+      value,
+      basename(indexName),
+      coverage,
+    );
+    final name = createReportFileName(
+      key,
+      outPath,
+      'html',
+      appendReport: false,
+      removeInputExt: false,
+      removePathsFromInput: false,
+    );
     system.createPathsAndWriteFile(name, contents);
   });
 }
@@ -38,14 +50,17 @@ void writeHTMLReport(String outPath, ReportData data, SystemInteractions system,
 /// [reporter] holds the results of the test run that will be formatted to html
 /// documents.
 String createTopLevelHtmlFile(ReportData reporter) {
-  final rv = StringBuffer(createHtmlFileHeader(
+  final rv = StringBuffer(
+    createHtmlFileHeader(
       reporter,
       'top level',
       reporter.totalMutations,
       reporter.foundMutations,
       reporter.totalBlocked,
       true,
-      ''));
+      '',
+    ),
+  );
   rv.write('''
 <center>
 <table width ="80%" cellspacing="1" border="0">
@@ -54,8 +69,14 @@ String createTopLevelHtmlFile(ReportData reporter) {
      <tr><td class="ItemHead" width="60%">Path</td><td class="ItemHead" width="30%" colspan="3">Detection rate</td><td class="ItemHead" width="10%">Blocked</td></tr>
 ''');
   reporter.testedFiles.forEach((key, value) {
-    rv.write(createFileReportLine(
-        key, value.mutationCount, value.detectedCount, value.blockedCount));
+    rv.write(
+      createFileReportLine(
+        key,
+        value.mutationCount,
+        value.detectedCount,
+        value.blockedCount,
+      ),
+    );
   });
 
   rv.write('''
@@ -79,9 +100,13 @@ String removeNewline(String s) {
 }
 
 String _createMutationReportList(
-    int line, List<MutatedLine> mutations, String title) {
+  int line,
+  List<MutatedLine> mutations,
+  String title,
+) {
   final rv = StringBuffer(
-      '<b>$title</b>\n<table class="mutationTable" width="100%">\n');
+    '<b>$title</b>\n<table class="mutationTable" width="100%">\n',
+  );
   int i = 1;
   for (final mut in mutations) {
     if (line == mut.line) {
@@ -89,16 +114,20 @@ String _createMutationReportList(
 
       rv.write('<tr><td class="mutationLabel" width="5%">$i :</td>');
 
-      rv.write('<td class="mutationText" width="87%">'
-          '${mut.formatMutatedCodeToHTML()}</td>');
+      rv.write(
+        '<td class="mutationText" width="87%">'
+        '${mut.formatMutatedCodeToHTML()}</td>',
+      );
 
       rv.write('<td class="match">${mut.mutation.pattern}');
       if (mut.mutation.id != null) {
         rv.write('<span class="tooltip">Id: ${mut.mutation.id}</span>');
       }
       if (mut.killingTest != null) {
-        rv.write('<span class="tooltip">Killed by: '
-            '${escapeCharsForHtml(mut.killingTest!)}</span>');
+        rv.write(
+          '<span class="tooltip">Killed by: '
+          '${escapeCharsForHtml(mut.killingTest!)}</span>',
+        );
       }
       rv.write('</td></tr>');
 
@@ -112,32 +141,56 @@ String _createMutationReportList(
 String createMutationList(int line, FileMutationResults file) {
   final rv = StringBuffer('');
   if (file.lineHasUndetectedMutation(line)) {
-    rv.write(_createMutationReportList(
-        line, file.undetectedMutations, 'Undetected mutations:'));
+    rv.write(
+      _createMutationReportList(
+        line,
+        file.undetectedMutations,
+        'Undetected mutations:',
+      ),
+    );
   }
   if (file.lineHasDetectedMutation(line)) {
-    rv.write(_createMutationReportList(
-        line, file.detectedMutations, 'Detected mutations:'));
+    rv.write(
+      _createMutationReportList(
+        line,
+        file.detectedMutations,
+        'Detected mutations:',
+      ),
+    );
   }
   if (file.lineHasTimeoutMutation(line)) {
-    rv.write(_createMutationReportList(
-        line, file.timeoutMutations, 'Mutations that caused a time out:'));
+    rv.write(
+      _createMutationReportList(
+        line,
+        file.timeoutMutations,
+        'Mutations that caused a time out:',
+      ),
+    );
   }
   if (file.lineHasMutationNotCovered(line)) {
-    rv.write(_createMutationReportList(
-        line, file.notCoveredByTests, 'Mutations not covered by tests:'));
+    rv.write(
+      _createMutationReportList(
+        line,
+        file.notCoveredByTests,
+        'Mutations not covered by tests:',
+      ),
+    );
   }
   return rv.toString();
 }
 
-String _getLineNumberFragment(int i, FileMutationResults file,
-    [ProjectLineCoverage? coverage]) {
+String _getLineNumberFragment(
+  int i,
+  FileMutationResults file, [
+  ProjectLineCoverage? coverage,
+]) {
   var innerStart = '';
   var innerEnd = '';
   if (coverage != null && coverage.lineIsInstrumented(file.path, i)) {
     final covered = coverage.lineIsCovered(file.path, i);
-    innerStart =
-        covered ? '<span class="covered">' : '<span class="instrumented">';
+    innerStart = covered
+        ? '<span class="covered">'
+        : '<span class="instrumented">';
     innerEnd = '</span>';
   }
   return '<span class="lineNumber">$innerStart${i.toString().padLeft(8)} $innerEnd</span>';
@@ -149,18 +202,25 @@ String _getLineNumberFragment(int i, FileMutationResults file,
 /// [file] holds the data of the current file.
 /// [topLevelFileName] is used to create a link back to the top level file.
 String createSourceHtmlFile(
-    ReportData reporter, FileMutationResults file, String topLevelFileName,
-    [ProjectLineCoverage? coverage]) {
-  final rv = StringBuffer(createHtmlFileHeader(
+  ReportData reporter,
+  FileMutationResults file,
+  String topLevelFileName, [
+  ProjectLineCoverage? coverage,
+]) {
+  final rv = StringBuffer(
+    createHtmlFileHeader(
       reporter,
       file.path,
       file.mutationCount,
       file.detectedCount,
       file.blockedCount,
       false,
-      topLevelFileName));
+      topLevelFileName,
+    ),
+  );
   rv.write(
-      '<pre class="fileHeader">          Source code</pre>\n<pre class="fileContents">\n');
+    '<pre class="fileHeader">          Source code</pre>\n<pre class="fileContents">\n',
+  );
   var i = 1;
   for (final src in file.contents.split('\n')) {
     final line = escapeCharsForHtml(removeNewline(src));
@@ -168,10 +228,11 @@ String createSourceHtmlFile(
     if (file.lineHasMutation(i)) {
       final colorClass = file.lineHasProblem(i) ? 'problem' : 'hit';
       rv.write(
-          '''<a name="$i"><button class="collapsible $colorClass"><pre class="fileContents">$number$line</pre></button>
+        '''<a name="$i"><button class="collapsible $colorClass"><pre class="fileContents">$number$line</pre></button>
 <div class="content">
 ${createMutationList(i, file)}
-</div></a>''');
+</div></a>''',
+      );
     } else {
       rv.write('<a name="$i">$number$line</a>\n');
     }
@@ -227,8 +288,15 @@ String selectBarColor(double pct) {
   }
 }
 
-String createHtmlFileHeader(ReportData reporter, String current, int total,
-    int detected, int blocked, bool isTopLevel, String topLevelFileName) {
+String createHtmlFileHeader(
+  ReportData reporter,
+  String current,
+  int total,
+  int detected,
+  int blocked,
+  bool isTopLevel,
+  String topLevelFileName,
+) {
   final detectedFraction = total > 0 ? 100.0 * detected / total : 100.0;
   final blockedFraction = total > 0 ? 100.0 * blocked / total : 0.0;
   var locationText = current;
@@ -310,7 +378,11 @@ String createHtmlFileHeader(ReportData reporter, String current, int total,
 }
 
 String createFileReportLine(
-    String path, int mutations, int detected, int blocked) {
+  String path,
+  int mutations,
+  int detected,
+  int blocked,
+) {
   final percentage = mutations > 0 ? 100.0 * detected / mutations : 100.0;
   final timeoutPercentage = mutations > 0 ? 100.0 * blocked / mutations : 0.0;
   return '''

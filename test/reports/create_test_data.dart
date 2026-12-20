@@ -7,6 +7,7 @@ import 'package:mutation_test/src/core/mutated_line.dart';
 import 'package:mutation_test/src/reports/report_data.dart';
 import 'package:mutation_test/src/core/mutation.dart';
 import 'package:mutation_test/src/core/commands.dart';
+
 import '../core/mock_system_interactions.dart';
 
 ReportData createTestData() {
@@ -25,8 +26,14 @@ ReportData createTestData() {
   );
   reporter.addTestReport(
     'path.dart',
-    MutatedLine(1, 0, 5, 'var x = 0;', 'var x = c;',
-        Mutation(0, '[0-9]+', id: 'testId')),
+    MutatedLine(
+      1,
+      0,
+      5,
+      'var x = 0;',
+      'var x = c;',
+      Mutation(0, '[0-9]+', id: 'testId'),
+    ),
     TestReport(TestResult.Timeout),
   );
   return reporter;
@@ -45,14 +52,26 @@ ReportData createTestDataWithNotCovered() {
   final reporter = createTestData();
   reporter.addTestReport(
     'path.dart',
-    MutatedLine(1, 0, 5, 'var x = 0;', 'var x = d;',
-        Mutation(0, '[0-9]+', id: 'testId')),
+    MutatedLine(
+      1,
+      0,
+      5,
+      'var x = 0;',
+      'var x = d;',
+      Mutation(0, '[0-9]+', id: 'testId'),
+    ),
     TestReport(TestResult.NotCovered),
   );
   reporter.addTestReport(
     'path.dart',
-    MutatedLine(1, 0, 5, 'var x = 0;', 'var x = e;',
-        Mutation(0, '[0-9]+', id: 'testId')),
+    MutatedLine(
+      1,
+      0,
+      5,
+      'var x = 0;',
+      'var x = e;',
+      Mutation(0, '[0-9]+', id: 'testId'),
+    ),
     TestReport(TestResult.NotCovered),
   );
   return reporter;

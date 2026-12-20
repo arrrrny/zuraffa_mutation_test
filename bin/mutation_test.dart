@@ -6,6 +6,7 @@ import 'package:mutation_test/mutation_test.dart';
 import 'package:mutation_test/src/core/errors.dart';
 import 'package:mutation_test/src/core/shard.dart';
 import 'package:args/args.dart';
+
 import 'dart:io';
 
 void main(List<String> arguments) async {
@@ -43,143 +44,196 @@ void main(List<String> arguments) async {
   final deterministic = 'deterministic';
 
   final parser = ArgParser()
-    ..addFlag(help,
-        abbr: 'h',
-        help: 'Displays a description of the program',
-        negatable: false)
-    ..addFlag(version,
-        help: 'Prints the version', negatable: false, defaultsTo: false)
-    ..addFlag(about,
-        help:
-            'Prints information about the application and the licenses of its dependencies',
-        negatable: false,
-        defaultsTo: false)
-    ..addFlag(builtin,
-        abbr: 'b',
-        help: 'Add the builtin rule set',
-        negatable: true,
-        defaultsTo: true)
-    ..addFlag(show,
-        abbr: 's',
-        help: 'Prints a XML file to the console with every possible option',
-        negatable: false)
-    ..addFlag(generateRules,
-        abbr: 'g',
-        help: 'Prints the builtin rule set as XML string',
-        negatable: false)
-    ..addFlag(verbose,
-        abbr: 'v', help: 'Verbose output', negatable: false, defaultsTo: false)
-    ..addFlag(quiet,
-        abbr: 'q',
-        help: 'Suppress output to console. Overrides verbose.',
-        negatable: false,
-        defaultsTo: false)
-    ..addFlag(dry,
-        abbr: 'd',
-        help:
-            'Dry run - loads the configuration and counts the possible mutations in all files, but runs no tests',
-        negatable: false,
-        defaultsTo: false)
-    ..addOption(output,
-        abbr: 'o',
-        help: 'Sets the output directory',
-        valueHelp: 'directory',
-        defaultsTo: 'mutation-test-report')
-    ..addOption(coverage,
-        abbr: 'c',
-        help:
-            'Provides the coverage information of your test suites to speed up the mutation test run',
-        valueHelp: 'path to lcov.info')
-    ..addFlag(excludeStrings,
-        help:
-            '(experimental) exclude strings without interpolation from the test',
-        negatable: false,
-        defaultsTo: false)
-    ..addOption(concurrency,
-        abbr: 'j',
-        help:
-            'Number of mutations that run in parallel. Use "auto" for the number of processors on this machine.',
-        valueHelp: 'N or auto',
-        defaultsTo: '1')
-    ..addFlag(sandbox,
-        help:
-            'Run every mutation in an isolated copy of the project instead of the working tree',
-        negatable: false,
-        defaultsTo: false)
-    ..addFlag(schemata,
-        help:
-            '(experimental) inject all mutants of a file at once and switch them at runtime by setting MUTATION_TEST_ACTIVE_ID - saves the recompilation per mutant',
-        negatable: false,
-        defaultsTo: false)
-    ..addOption(mode,
-        help: 'Sets the execution mode',
-        allowed: ['classic', 'schemata'],
-        defaultsTo: 'classic')
-    ..addFlag(failFastTests,
-        help:
-            'Stop a test command as soon as a test fails. Adds --fail-fast and streams the json events of dart/flutter test commands',
-        negatable: true,
-        defaultsTo: false)
-    ..addFlag(bail,
-        abbr: 'B',
-        help:
-            'Stop the mutation test run after the first surviving mutant (same as --max-survivors 1)',
-        negatable: false,
-        defaultsTo: false)
-    ..addOption(maxSurvivors,
-        help: 'Stop the mutation test run after N surviving mutants',
-        valueHelp: 'N')
-    ..addOption(cache,
-        help:
-            'Enables the content-addressed mutant result cache in the given directory',
-        valueHelp: 'directory')
-    ..addFlag(noCache,
-        help: 'Disables the mutant result cache',
-        negatable: false,
-        defaultsTo: false)
-    ..addFlag(cacheReadOnly,
-        help: 'Reads the mutant result cache but never writes new entries',
-        negatable: false,
-        defaultsTo: false)
-    ..addOption(resume,
-        help: 'Resumes an interrupted run from the given checkpoint journal',
-        valueHelp: 'file')
-    ..addOption(format,
-        abbr: 'f',
-        help: 'Sets the report file format',
-        allowed: ['html', 'md', 'xml', 'junit', 'xunit', 'json', 'all', 'none'],
-        defaultsTo: 'html')
-    ..addOption(engine,
-        help:
-            'Selects the mutation engine for Dart source files: regex (text replacements, default) or ast (AST aware mutations that skip comments, annotations and string literals)',
-        allowed: ['regex', 'ast'],
-        defaultsTo: 'regex')
-    ..addOption(selectTests,
-        help:
-            'Static Dart test selection. "imports" runs only the test files that transitively import the mutated file',
-        allowed: ['none', 'imports'],
-        defaultsTo: 'none')
-    ..addOption(untestedPolicy,
-        help:
-            'What to do when no test depends on a mutated file: run the full suite or skip it and report the mutation as uncovered',
-        allowed: ['full-suite', 'skip'],
-        defaultsTo: 'full-suite')
-    ..addMultiOption(alwaysRunTests,
-        help: 'Test file globs that are always run (e.g. integration tests)',
-        valueHelp: 'glob')
-    ..addOption(shardFlag,
-        help:
-            'Runs only the slice of the mutant plan for shard <index> of <total> (e.g. "2/8") so a mutation run can be split across CI jobs',
-        valueHelp: 'index/total')
-    ..addFlag(deterministic,
-        help:
-            'Renders machine-readable reports with normalized volatile fields (timestamps, hostname, elapsed times) for byte-identical output',
-        negatable: false,
-        defaultsTo: false)
-    ..addMultiOption(rules,
-        abbr: 'r',
-        help: 'Load the rules from the given XML Document',
-        valueHelp: 'path to XML file');
+    ..addFlag(
+      help,
+      abbr: 'h',
+      help: 'Displays a description of the program',
+      negatable: false,
+    )
+    ..addFlag(
+      version,
+      help: 'Prints the version',
+      negatable: false,
+      defaultsTo: false,
+    )
+    ..addFlag(
+      about,
+      help: 'Prints information about the application and the licenses of its dependencies',
+      negatable: false,
+      defaultsTo: false,
+    )
+    ..addFlag(
+      builtin,
+      abbr: 'b',
+      help: 'Add the builtin rule set',
+      negatable: true,
+      defaultsTo: true,
+    )
+    ..addFlag(
+      show,
+      abbr: 's',
+      help: 'Prints a XML file to the console with every possible option',
+      negatable: false,
+    )
+    ..addFlag(
+      generateRules,
+      abbr: 'g',
+      help: 'Prints the builtin rule set as XML string',
+      negatable: false,
+    )
+    ..addFlag(
+      verbose,
+      abbr: 'v',
+      help: 'Verbose output',
+      negatable: false,
+      defaultsTo: false,
+    )
+    ..addFlag(
+      quiet,
+      abbr: 'q',
+      help: 'Suppress output to console. Overrides verbose.',
+      negatable: false,
+      defaultsTo: false,
+    )
+    ..addFlag(
+      dry,
+      abbr: 'd',
+      help: 'Dry run - loads the configuration and counts the possible mutations in all files, but runs no tests',
+      negatable: false,
+      defaultsTo: false,
+    )
+    ..addOption(
+      output,
+      abbr: 'o',
+      help: 'Sets the output directory',
+      valueHelp: 'directory',
+      defaultsTo: 'mutation-test-report',
+    )
+    ..addOption(
+      coverage,
+      abbr: 'c',
+      help: 'Provides the coverage information of your test suites to speed up the mutation test run',
+      valueHelp: 'path to lcov.info',
+    )
+    ..addFlag(
+      excludeStrings,
+      help:
+          '(experimental) exclude strings without interpolation from the test',
+      negatable: false,
+      defaultsTo: false,
+    )
+    ..addOption(
+      concurrency,
+      abbr: 'j',
+      help: 'Number of mutations that run in parallel. Use "auto" for the number of processors on this machine.',
+      valueHelp: 'N or auto',
+      defaultsTo: '1',
+    )
+    ..addFlag(
+      sandbox,
+      help: 'Run every mutation in an isolated copy of the project instead of the working tree',
+      negatable: false,
+      defaultsTo: false,
+    )
+    ..addFlag(
+      schemata,
+      help: '(experimental) inject all mutants of a file at once and switch them at runtime by setting MUTATION_TEST_ACTIVE_ID - saves the recompilation per mutant',
+      negatable: false,
+      defaultsTo: false,
+    )
+    ..addOption(
+      mode,
+      help: 'Sets the execution mode',
+      allowed: ['classic', 'schemata'],
+      defaultsTo: 'classic',
+    )
+    ..addFlag(
+      failFastTests,
+      help: 'Stop a test command as soon as a test fails. Adds --fail-fast and streams the json events of dart/flutter test commands',
+      negatable: true,
+      defaultsTo: false,
+    )
+    ..addFlag(
+      bail,
+      abbr: 'B',
+      help: 'Stop the mutation test run after the first surviving mutant (same as --max-survivors 1)',
+      negatable: false,
+      defaultsTo: false,
+    )
+    ..addOption(
+      maxSurvivors,
+      help: 'Stop the mutation test run after N surviving mutants',
+      valueHelp: 'N',
+    )
+    ..addOption(
+      cache,
+      help: 'Enables the content-addressed mutant result cache in the given directory',
+      valueHelp: 'directory',
+    )
+    ..addFlag(
+      noCache,
+      help: 'Disables the mutant result cache',
+      negatable: false,
+      defaultsTo: false,
+    )
+    ..addFlag(
+      cacheReadOnly,
+      help: 'Reads the mutant result cache but never writes new entries',
+      negatable: false,
+      defaultsTo: false,
+    )
+    ..addOption(
+      resume,
+      help: 'Resumes an interrupted run from the given checkpoint journal',
+      valueHelp: 'file',
+    )
+    ..addOption(
+      format,
+      abbr: 'f',
+      help: 'Sets the report file format',
+      allowed: ['html', 'md', 'xml', 'junit', 'xunit', 'json', 'all', 'none'],
+      defaultsTo: 'html',
+    )
+    ..addOption(
+      engine,
+      help: 'Selects the mutation engine for Dart source files: regex (text replacements, default) or ast (AST aware mutations that skip comments, annotations and string literals)',
+      allowed: ['regex', 'ast'],
+      defaultsTo: 'regex',
+    )
+    ..addOption(
+      selectTests,
+      help: 'Static Dart test selection. "imports" runs only the test files that transitively import the mutated file',
+      allowed: ['none', 'imports'],
+      defaultsTo: 'none',
+    )
+    ..addOption(
+      untestedPolicy,
+      help: 'What to do when no test depends on a mutated file: run the full suite or skip it and report the mutation as uncovered',
+      allowed: ['full-suite', 'skip'],
+      defaultsTo: 'full-suite',
+    )
+    ..addMultiOption(
+      alwaysRunTests,
+      help: 'Test file globs that are always run (e.g. integration tests)',
+      valueHelp: 'glob',
+    )
+    ..addOption(
+      shardFlag,
+      help: 'Runs only the slice of the mutant plan for shard <index> of <total> (e.g. "2/8") so a mutation run can be split across CI jobs',
+      valueHelp: 'index/total',
+    )
+    ..addFlag(
+      deterministic,
+      help: 'Renders machine-readable reports with normalized volatile fields (timestamps, hostname, elapsed times) for byte-identical output',
+      negatable: false,
+      defaultsTo: false,
+    )
+    ..addMultiOption(
+      rules,
+      abbr: 'r',
+      help: 'Load the rules from the given XML Document',
+      valueHelp: 'path to XML file',
+    );
 
   late ArgResults argResults;
   try {
@@ -244,7 +298,8 @@ void main(List<String> arguments) async {
   final concurrencyValue = parseConcurrency(argResults[concurrency] as String);
   if (concurrencyValue == null) {
     print(
-        'Error while parsing command line arguments:\n  Invalid value for --concurrency: "${argResults[concurrency]}" (expected an integer >= 1 or "auto")');
+      'Error while parsing command line arguments:\n  Invalid value for --concurrency: "${argResults[concurrency]}" (expected an integer >= 1 or "auto")',
+    );
     printUsage(parser, 2);
     return;
   }
@@ -256,7 +311,8 @@ void main(List<String> arguments) async {
     handleCommandLineError(parser, e.toString());
   }
 
-  final addBuiltin = (ruleDocuments.isNotEmpty &&
+  final addBuiltin =
+      (ruleDocuments.isNotEmpty &&
           argResults.wasParsed(builtin) &&
           (argResults[builtin] as bool)) ||
       (ruleDocuments.isEmpty && (argResults[builtin] as bool));
@@ -275,37 +331,45 @@ void main(List<String> arguments) async {
     survivorLimit = int.tryParse(maxSurvivorsValue);
     if (survivorLimit == null || survivorLimit <= 0) {
       handleCommandLineError(
-          parser, '--$maxSurvivors must be a positive integer');
+        parser,
+        '--$maxSurvivors must be a positive integer',
+      );
     }
   } else if (argResults[bail] as bool) {
     survivorLimit = 1;
   }
   var foundAll = true;
   try {
-    final mutations = MutationTest(argResults.rest,
-        argResults[output] as String, isVerbose, argResults[dry] as bool, fmt,
-        ruleFiles: ruleDocuments,
-        builtinRules: addBuiltin,
-        quiet: isQuiet,
-        coverage: argResults[coverage] as String?,
-        excludeStrings: argResults[excludeStrings] as bool,
-        concurrency: concurrencyValue,
-        sandbox: argResults[sandbox] as bool,
-        selectTests: selection,
-        untestedPolicy: policy,
-        alwaysRunTests: alwaysRun,
-        schemata: useSchemata,
-        shard: shardSelection,
-        deterministic: argResults[deterministic] as bool,
-        engine: argResults[engine] == 'ast'
-            ? MutationEngine.ast
-            : MutationEngine.regex,
-        failFastTests: argResults[failFastTests] as bool,
-        maxSurvivors: survivorLimit,
-        cacheDirectory:
-            (argResults[noCache] as bool) ? null : argResults[cache] as String?,
-        cacheReadOnly: argResults[cacheReadOnly] as bool,
-        resumeFile: argResults[resume] as String?);
+    final mutations = MutationTest(
+      argResults.rest,
+      argResults[output] as String,
+      isVerbose,
+      argResults[dry] as bool,
+      fmt,
+      ruleFiles: ruleDocuments,
+      builtinRules: addBuiltin,
+      quiet: isQuiet,
+      coverage: argResults[coverage] as String?,
+      excludeStrings: argResults[excludeStrings] as bool,
+      concurrency: concurrencyValue,
+      sandbox: argResults[sandbox] as bool,
+      selectTests: selection,
+      untestedPolicy: policy,
+      alwaysRunTests: alwaysRun,
+      schemata: useSchemata,
+      shard: shardSelection,
+      deterministic: argResults[deterministic] as bool,
+      engine: argResults[engine] == 'ast'
+          ? MutationEngine.ast
+          : MutationEngine.regex,
+      failFastTests: argResults[failFastTests] as bool,
+      maxSurvivors: survivorLimit,
+      cacheDirectory: (argResults[noCache] as bool)
+          ? null
+          : argResults[cache] as String?,
+      cacheReadOnly: argResults[cacheReadOnly] as bool,
+      resumeFile: argResults[resume] as String?,
+    );
 
     registerAbortHandlers(mutations);
 
@@ -340,7 +404,8 @@ void registerAbortHandlers(MutationTest mutations) {
 void handleCommandLineError(ArgParser parser, [String errorMessage = '']) {
   if (errorMessage != '') {
     stderr.writeln(
-        'Error while parsing command line arguments:\n  $errorMessage');
+      'Error while parsing command line arguments:\n  $errorMessage',
+    );
   }
   printUsage(parser, 2);
 }

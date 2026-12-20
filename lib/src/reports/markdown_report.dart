@@ -13,7 +13,10 @@ import 'package:mutation_test/src/version.dart';
 /// documents.
 /// [system] is used to make the file system interactions testable.
 void writeMarkdownReport(
-    String outPath, ReportData data, SystemInteractions system) {
+  String outPath,
+  ReportData data,
+  SystemInteractions system,
+) {
   final text = createMarkdownReport(data);
   final name = createReportFileName(defaultReportName(), outPath, 'md');
   system.createPathsAndWriteFile(name, text);
@@ -22,7 +25,8 @@ void writeMarkdownReport(
 /// Creates the markdown report string
 String createMarkdownReport(ReportData data) {
   print(
-      'Markdown reports are deprecated and will be removed in the future. Please use html reports instead.');
+    'Markdown reports are deprecated and will be removed in the future. Please use html reports instead.',
+  );
   var text = _createMarkdownHeader(data);
   data.testedFiles.forEach((key, value) {
     text += '## Undetected mutations in file : $key\n';

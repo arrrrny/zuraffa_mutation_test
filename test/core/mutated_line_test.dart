@@ -10,10 +10,19 @@ void main() {
     test('escapes HTML special characters in source code', () {
       const line = 'if (a < b && c > d) List<int> x;';
       final mutated = MutatedLine(
-          1, 4, 6, line, line.replaceRange(4, 6, '>='), Mutation(0, ''));
+        1,
+        4,
+        6,
+        line,
+        line.replaceRange(4, 6, '>='),
+        Mutation(0, ''),
+      );
       final html = mutated.toHTML();
-      expect(html, isNot(contains('<int>')),
-          reason: 'a raw generic must never reach the HTML DOM');
+      expect(
+        html,
+        isNot(contains('<int>')),
+        reason: 'a raw generic must never reach the HTML DOM',
+      );
       expect(html, contains('&lt;int&gt;'));
       expect(html, contains('&amp;&amp;'));
     });
@@ -21,7 +30,13 @@ void main() {
     test('escapes the mutated text too', () {
       const line = 'var x = <String, int>{};';
       final mutated = MutatedLine(
-          1, 8, 24, line, line.replaceRange(8, 24, '5;'), Mutation(0, ''));
+        1,
+        8,
+        24,
+        line,
+        line.replaceRange(8, 24, '5;'),
+        Mutation(0, ''),
+      );
       final html = mutated.toHTML();
       expect(html, isNot(contains('<String')));
       expect(html, isNot(contains('<int>')));
@@ -30,10 +45,19 @@ void main() {
     test('escapes double quotes in source code', () {
       const line = 'print("hello");';
       final mutated = MutatedLine(
-          1, 0, 1, line, line.replaceRange(0, 1, 'P'), Mutation(0, ''));
+        1,
+        0,
+        1,
+        line,
+        line.replaceRange(0, 1, 'P'),
+        Mutation(0, ''),
+      );
       final html = mutated.toHTML();
-      expect(html, contains('&quot;hello&quot;'),
-          reason: 'quotes must be escaped as HTML entities');
+      expect(
+        html,
+        contains('&quot;hello&quot;'),
+        reason: 'quotes must be escaped as HTML entities',
+      );
       expect(html, isNot(contains('"hello"')));
     });
   });

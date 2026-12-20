@@ -17,8 +17,9 @@ void main() {
   test('Mutation list shows the killing test', () {
     final file = FileMutationResults('path.dart', 'var x = 0;\n');
     file.detectedMutations.add(
-        MutatedLine(1, 0, 5, 'var x = 0;', 'var x = -0;', Mutation(0, '0'))
-          ..killingTest = 'my test');
+      MutatedLine(1, 0, 5, 'var x = 0;', 'var x = -0;', Mutation(0, '0'))
+        ..killingTest = 'my test',
+    );
     final result = createMutationList(1, file);
     expect(result.contains('Killed by: my test'), true);
   });
@@ -37,7 +38,10 @@ void main() {
   test('Create html source report', () {
     final reporter = createTestData();
     final result = createSourceHtmlFile(
-        reporter, reporter.testedFiles.values.first, 'test.html');
+      reporter,
+      reporter.testedFiles.values.first,
+      'test.html',
+    );
     // exclude report creation time
     final end1 = htmlSourceFileReport.indexOf('Date:') + 49;
     final start2 = end1 + 26;
@@ -49,18 +53,27 @@ void main() {
     final reporter = createTestData();
     final coverage = createCodeCoverage();
     final result = createSourceHtmlFile(
-        reporter, reporter.testedFiles.values.first, 'test.html', coverage);
+      reporter,
+      reporter.testedFiles.values.first,
+      'test.html',
+      coverage,
+    );
     // exclude report creation time
     final end1 = htmlSourceFileReport.indexOf('Date:') + 49;
     final start2 = end1 + 26;
-    expect(result.substring(0, end1),
-        htmlSourceFileReportWithCoverage.substring(0, end1));
-    expect(result.substring(start2),
-        htmlSourceFileReportWithCoverage.substring(start2));
+    expect(
+      result.substring(0, end1),
+      htmlSourceFileReportWithCoverage.substring(0, end1),
+    );
+    expect(
+      result.substring(start2),
+      htmlSourceFileReportWithCoverage.substring(start2),
+    );
   });
 }
 
-final emptyTopLevel = '<!DOCTYPE html>\n'
+final emptyTopLevel =
+    '<!DOCTYPE html>\n'
     '<html lang="en">\n'
     '<head>\n'
     '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
@@ -137,7 +150,8 @@ final emptyTopLevel = '<!DOCTYPE html>\n'
     '</html>\n'
     '';
 
-final htmlSourceFileReport = '<!DOCTYPE html>\n'
+final htmlSourceFileReport =
+    '<!DOCTYPE html>\n'
     '<html lang="en">\n'
     '<head>\n'
     '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
@@ -237,7 +251,8 @@ final htmlSourceFileReport = '<!DOCTYPE html>\n'
     '</html>\n'
     '';
 
-final htmlSourceFileReportWithCoverage = '<!DOCTYPE html>\n'
+final htmlSourceFileReportWithCoverage =
+    '<!DOCTYPE html>\n'
     '<html lang="en">\n'
     '<head>\n'
     '<meta name="viewport" content="width=device-width, initial-scale=1">\n'

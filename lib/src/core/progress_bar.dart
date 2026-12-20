@@ -4,17 +4,19 @@
 
 /// Renders a progress bar as string.
 class ProgressBar {
-  ProgressBar(this.maximum,
-      {this.width = 30,
-      this.widthIncludesText = true,
-      this.showPercent = true,
-      this.showTotal = true,
-      this.totalSuffix = '',
-      this.left = '[',
-      this.right = ']',
-      this.bar = '=',
-      this.blank = ' ',
-      this.partial = '>'});
+  ProgressBar(
+    this.maximum, {
+    this.width = 30,
+    this.widthIncludesText = true,
+    this.showPercent = true,
+    this.showTotal = true,
+    this.totalSuffix = '',
+    this.left = '[',
+    this.right = ']',
+    this.bar = '=',
+    this.blank = ' ',
+    this.partial = '>',
+  });
   int current = 0;
   int maximum;
   int width;
@@ -64,8 +66,9 @@ class ProgressBar {
       // The terminal is too narrow to render the text and a useful bar:
       // degrade to the plain text instead of aborting the run. The closing
       // bracket belongs to the bar, so drop it with the bar.
-      final text =
-          suffix.startsWith(right) ? suffix.substring(right.length) : suffix;
+      final text = suffix.startsWith(right)
+          ? suffix.substring(right.length)
+          : suffix;
       return text.trimLeft();
     }
     var lower = (space * progress).truncate();

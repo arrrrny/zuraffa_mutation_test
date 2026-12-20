@@ -3,6 +3,7 @@
 // See LICENSE for the full text of the license
 
 import 'dart:convert';
+
 import 'package:path/path.dart';
 
 import 'package:mutation_test/src/core/errors.dart';
@@ -114,18 +115,22 @@ class ProjectLineCoverage {
       if (line.startsWith('SF:')) {
         if (recordStarted) {
           throw MutationError(
-              'Expected end of record in line $lineCounter instead of starting a new record!');
+            'Expected end of record in line $lineCounter instead of starting a new record!',
+          );
         }
         recordStarted = true;
         file = line.substring(3);
         final canonPath = canonicalize(file);
-        fileData =
-            coveredFiles.putIfAbsent(canonPath, () => FileCoverage(file));
+        fileData = coveredFiles.putIfAbsent(
+          canonPath,
+          () => FileCoverage(file),
+        );
       }
       if (line.startsWith('DA:')) {
         if (!recordStarted || fileData == null) {
           throw MutationError(
-              'Unexpected data record in line $lineCounter: no record started!');
+            'Unexpected data record in line $lineCounter: no record started!',
+          );
         }
         final array = line.substring(3).split(',');
         try {
@@ -139,7 +144,8 @@ class ProjectLineCoverage {
           }
         } catch (e) {
           throw MutationError(
-              'Wrong format for a data record in line $lineCounter. Expected: DA:<line>,<hits> - got "$line".\nFailed with error: $e');
+            'Wrong format for a data record in line $lineCounter. Expected: DA:<line>,<hits> - got "$line".\nFailed with error: $e',
+          );
         }
       }
       if (line == 'end_of_record') {

@@ -5,16 +5,22 @@
 import 'package:mutation_test/mutation_test.dart';
 import 'package:mutation_test/src/core/core.dart';
 import 'package:test/test.dart';
+
 import 'core/mock_platform_factory.dart';
 import 'core/mock_test_runner.dart';
 
 MutationTest createMutationTest(bool addInFile, bool dry) {
   final mutations = MutationTest(
-      addInFile ? [configPath] : [], 'out', true, dry, ReportFormat.NONE,
-      ruleFiles: [],
-      builtinRules: true,
-      quiet: true,
-      platform: MockPlatformFactory());
+    addInFile ? [configPath] : [],
+    'out',
+    true,
+    dry,
+    ReportFormat.NONE,
+    ruleFiles: [],
+    builtinRules: true,
+    quiet: true,
+    platform: MockPlatformFactory(),
+  );
 
   final factory = mutations.platformFactory as MockPlatformFactory;
   final system = factory.system!;
@@ -81,8 +87,10 @@ void main() async {
 
       final factory = mutations.platformFactory as MockPlatformFactory;
       expect(factory.system!.argLine.length, 1);
-      expect(factory.system!.argLine[0],
-          'Abort requested! Waiting for unfinished tasks...');
+      expect(
+        factory.system!.argLine[0],
+        'Abort requested! Waiting for unfinished tasks...',
+      );
     });
 
     test('Count all', () async {
@@ -229,7 +237,8 @@ class TestData {
 ''';
 
 const configPath = 'input.xml';
-const config = '''<?xml version="1.0" encoding="UTF-8"?>
+const config =
+    '''<?xml version="1.0" encoding="UTF-8"?>
 <mutations version="1.0">
   <files>
     <file>$file1Path</file>

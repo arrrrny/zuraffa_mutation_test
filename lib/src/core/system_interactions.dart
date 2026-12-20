@@ -3,6 +3,7 @@
 // See LICENSE for the full text of the license
 
 import 'dart:io';
+
 import 'package:mutation_test/src/reports/string_helpers.dart';
 
 /// SystemInteractions serves as abstraction of the interaction with the system. It can
@@ -68,7 +69,10 @@ class SystemInteractions {
   /// If [recurse] is set to true, then the subdirectories will also be included.
   /// Each file is added at most once and the result is sorted.
   List<String> listDirectoryContents(
-      String path, bool recurse, List<RegExp> patterns) {
+    String path,
+    bool recurse,
+    List<RegExp> patterns,
+  ) {
     final files = <String>{};
     final tree = Directory(path).listSync(recursive: recurse);
     for (var f in tree) {
@@ -110,8 +114,10 @@ class SystemInteractions {
   /// SIGKILL. Each target is identified by its start time, so a pid the os
   /// recycled for an unrelated process is never killed. On Windows the tree
   /// is killed with `taskkill /T /F`.
-  Future<void> killProcessTree(int pid,
-      {Duration grace = const Duration(seconds: 3)}) async {
+  Future<void> killProcessTree(
+    int pid, {
+    Duration grace = const Duration(seconds: 3),
+  }) async {
     if (Platform.isWindows) {
       try {
         await Process.run('taskkill', ['/PID', '$pid', '/T', '/F']);
@@ -133,7 +139,8 @@ class SystemInteractions {
     while (survivors.isNotEmpty && DateTime.now().isBefore(deadline)) {
       final remaining = deadline.difference(DateTime.now());
       await Future<void>.delayed(
-          remaining < _killPollInterval ? remaining : _killPollInterval);
+        remaining < _killPollInterval ? remaining : _killPollInterval,
+      );
       survivors = _survivors(targets, identities);
     }
     for (final survivor in survivors) {

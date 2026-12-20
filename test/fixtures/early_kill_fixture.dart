@@ -17,22 +17,26 @@ Future<void> main(List<String> args) async {
       stdout.writeln('a log line that is not json');
       stdout.writeln('{"type":"start","protocolVersion":"0.1.1"}');
       stdout.writeln(
-          '{"type":"testStart","test":{"id":1,"name":"passing test"}}');
+        '{"type":"testStart","test":{"id":1,"name":"passing test"}}',
+      );
       stdout.writeln('{"type":"testDone","testID":1,"result":"success"}');
       stdout.writeln('{"type":"done","success":true}');
       exit(0);
     case 'retry-pass':
-      stdout
-          .writeln('{"type":"testStart","test":{"id":8,"name":"flaky test"}}');
       stdout.writeln(
-          '{"type":"error","testID":8,"isFailure":true,"error":"first attempt"}');
+        '{"type":"testStart","test":{"id":8,"name":"flaky test"}}',
+      );
+      stdout.writeln(
+        '{"type":"error","testID":8,"isFailure":true,"error":"first attempt"}',
+      );
       stdout.writeln('{"type":"testDone","testID":8,"result":"success"}');
       stdout.writeln('{"type":"done","success":true}');
       exit(0);
     case 'fail':
       stdout.writeln('some log line');
       stdout.writeln(
-          '{"type":"testStart","test":{"id":7,"name":"failing test"}}');
+        '{"type":"testStart","test":{"id":7,"name":"failing test"}}',
+      );
       stdout.writeln('another log line {not json');
       stdout.writeln('{"type":"testDone","testID":7,"result":"failure"}');
       stdout.writeln('this line only appears without early termination');

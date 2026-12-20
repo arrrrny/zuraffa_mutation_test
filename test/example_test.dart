@@ -2,6 +2,7 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 import '../example/source.dart';
+
 import 'package:test/test.dart';
 
 // This file is an example for a bad test.

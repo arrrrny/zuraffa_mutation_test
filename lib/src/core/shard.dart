@@ -16,9 +16,7 @@ class Shard {
   /// The total number of shards.
   final int total;
 
-  const Shard(this.index, this.total)
-      : assert(index >= 1),
-        assert(total >= 1);
+  const Shard(this.index, this.total) : assert(index >= 1), assert(total >= 1);
 
   /// Parses a `--shard` value like `2/8`, or returns null for null input.
   ///
@@ -36,7 +34,8 @@ class Shard {
     final total = int.tryParse(parts[1]);
     if (index == null || total == null) {
       throw MutationError(
-          '--shard expects integer "<index>/<total>", got: "$spec"');
+        '--shard expects integer "<index>/<total>", got: "$spec"',
+      );
     }
     if (total < 1 || index < 1 || index > total) {
       throw MutationError('--shard requires 1 <= index <= total, got: "$spec"');

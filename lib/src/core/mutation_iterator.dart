@@ -9,7 +9,7 @@ import 'package:mutation_test/src/core/range.dart';
 /// Iterator for all mutations in a given text.
 class MutationIterator implements Iterator<MutatedCode> {
   MutationIterator(this.mutation, this.text, this.whitelist, this.exclusions)
-      : _matches = mutation.pattern.allMatches(text).iterator;
+    : _matches = mutation.pattern.allMatches(text).iterator;
 
   final Mutation mutation;
   final String text;
@@ -43,8 +43,10 @@ class MutationIterator implements Iterator<MutatedCode> {
         }
       }
     }
-    final mutatedText =
-        mutation.replacements[_index].replace(text, _matches.current);
+    final mutatedText = mutation.replacements[_index].replace(
+      text,
+      _matches.current,
+    );
 
     final line = createMutatedLine(
       _matches.current.start,
@@ -54,8 +56,12 @@ class MutationIterator implements Iterator<MutatedCode> {
       mutation,
     );
     line.replacementIndex = _index;
-    _current = MutatedCode(mutatedText, line,
-        start: _matches.current.start, end: _matches.current.end);
+    _current = MutatedCode(
+      mutatedText,
+      line,
+      start: _matches.current.start,
+      end: _matches.current.end,
+    );
 
     _index += 1;
     return true;
@@ -63,12 +69,18 @@ class MutationIterator implements Iterator<MutatedCode> {
 }
 
 /// Checks if a [position] in [text] is inside the whitelists or if it is excluded.
-bool _isPositionOk(List<Range> whitelist, List<Range> exclusions, String text,
-    Match position) {
-  final whitelisted = whitelist.isEmpty ||
+bool _isPositionOk(
+  List<Range> whitelist,
+  List<Range> exclusions,
+  String text,
+  Match position,
+) {
+  final whitelisted =
+      whitelist.isEmpty ||
       (_isInRange(whitelist, text, position.start) &&
           _isInRange(whitelist, text, position.end));
-  final blacklisted = _isInRange(exclusions, text, position.start) ||
+  final blacklisted =
+      _isInRange(exclusions, text, position.start) ||
       _isInRange(exclusions, text, position.end);
   return whitelisted && !blacklisted;
 }

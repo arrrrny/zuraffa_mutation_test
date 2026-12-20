@@ -29,12 +29,15 @@ class _ThrowingRunner extends MockTestRunner {
   int calls = 0;
 
   @override
-  Future<TestReport> run(Configuration config, SystemInteractions system,
-      {bool outputOnFailure = false,
-      Map<String, String>? environment,
-      bool Function(Command)? include,
-      bool allowEarlyKill = true,
-      String? targetFile}) async {
+  Future<TestReport> run(
+    Configuration config,
+    SystemInteractions system, {
+    bool outputOnFailure = false,
+    Map<String, String>? environment,
+    bool Function(Command)? include,
+    bool allowEarlyKill = true,
+    String? targetFile,
+  }) async {
     calls++;
     if (calls == 1) {
       return TestReport(TestResult.Undetected);
@@ -53,12 +56,15 @@ class _AwaitTrackingRunner extends MockTestRunner {
   }
 
   @override
-  Future<TestReport> run(Configuration config, SystemInteractions system,
-      {bool outputOnFailure = false,
-      Map<String, String>? environment,
-      bool Function(Command)? include,
-      bool allowEarlyKill = true,
-      String? targetFile}) async {
+  Future<TestReport> run(
+    Configuration config,
+    SystemInteractions system, {
+    bool outputOnFailure = false,
+    Map<String, String>? environment,
+    bool Function(Command)? include,
+    bool allowEarlyKill = true,
+    String? targetFile,
+  }) async {
     runCallCount++;
     if (runCallCount == 1) {
       return TestReport(TestResult.Undetected);
@@ -93,12 +99,15 @@ class _AsyncKillRunner extends MockTestRunner {
   }
 
   @override
-  Future<TestReport> run(Configuration config, SystemInteractions system,
-      {bool outputOnFailure = false,
-      Map<String, String>? environment,
-      bool Function(Command)? include,
-      bool allowEarlyKill = true,
-      String? targetFile}) async {
+  Future<TestReport> run(
+    Configuration config,
+    SystemInteractions system, {
+    bool outputOnFailure = false,
+    Map<String, String>? environment,
+    bool Function(Command)? include,
+    bool allowEarlyKill = true,
+    String? targetFile,
+  }) async {
     runCallCount++;
     if (runCallCount == 1) {
       return TestReport(TestResult.Undetected);
@@ -124,7 +133,9 @@ class _RestoreOrderSystem extends MockSystemInteractions {
 }
 
 MockPlatformFactory _platform(
-    MockTestRunner runner, MockSystemInteractions mock) {
+  MockTestRunner runner,
+  MockSystemInteractions mock,
+) {
   final platform = MockPlatformFactory();
   platform.system = mock;
   platform.runner = runner;
@@ -133,15 +144,18 @@ MockPlatformFactory _platform(
 
 MutationTest _mutationTest(MockPlatformFactory platform) {
   return MutationTest(
-      ['config.xml'], 'build/reports', false, false, ReportFormat.NONE,
-      platform: platform);
+    ['config.xml'],
+    'build/reports',
+    false,
+    false,
+    ReportFormat.NONE,
+    platform: platform,
+  );
 }
 
 void main() {
   group('crash-safe file restoration', () {
-    test(
-        'U13: original file is restored when a mutation test run throws an exception',
-        () async {
+    test('U13: original file is restored when a mutation test run throws an exception', () async {
       final mock = MockSystemInteractions();
       mock.useRealFileSystem = false;
       mock.rvFileContents['a.dart'] = _source;
@@ -150,33 +164,47 @@ void main() {
       final mutations = _mutationTest(platform);
 
       await expectLater(
-          mutations.runMutationTest(), throwsA(isA<MutationError>()));
-      expect(mock.writes, greaterThanOrEqualTo(2),
-          reason: 'mutated text must have been written before the throw');
-      expect(mock.argTexts.last, _source,
-          reason: 'the original file content must be restored');
+        mutations.runMutationTest(),
+        throwsA(isA<MutationError>()),
+      );
+      expect(
+        mock.writes,
+        greaterThanOrEqualTo(2),
+        reason: 'mutated text must have been written before the throw',
+      );
+      expect(
+        mock.argTexts.last,
+        _source,
+        reason: 'the original file content must be restored',
+      );
     });
 
-    test('U24: a restore failure does not mask the original exception',
-        () async {
-      final mock = _RestoreFailingSystem();
-      mock.useRealFileSystem = false;
-      mock.rvFileContents['a.dart'] = _source;
-      mock.rvFileContents['config.xml'] = _config;
-      final platform = _platform(_ThrowingRunner(), mock);
-      final mutations = _mutationTest(platform);
+    test(
+      'U24: a restore failure does not mask the original exception',
+      () async {
+        final mock = _RestoreFailingSystem();
+        mock.useRealFileSystem = false;
+        mock.rvFileContents['a.dart'] = _source;
+        mock.rvFileContents['config.xml'] = _config;
+        final platform = _platform(_ThrowingRunner(), mock);
+        final mutations = _mutationTest(platform);
 
-      await expectLater(
+        await expectLater(
           mutations.runMutationTest(),
-          throwsA(isA<MutationError>().having((e) => e.toString(), 'message',
-              contains('simulated process spawn failure'))));
-    });
+          throwsA(
+            isA<MutationError>().having(
+              (e) => e.toString(),
+              'message',
+              contains('simulated process spawn failure'),
+            ),
+          ),
+        );
+      },
+    );
   });
 
   group('abort handling', () {
-    test(
-        'U14: runMutationTest awaits the in-flight kill before returning on abort',
-        () async {
+    test('U14: runMutationTest awaits the in-flight kill before returning on abort', () async {
       final mock = MockSystemInteractions();
       mock.useRealFileSystem = false;
       mock.rvFileContents['a.dart'] = _source;
@@ -187,28 +215,42 @@ void main() {
       runner.mutationTest = mutations;
 
       await mutations.runMutationTest();
-      expect(runner.killCallCount, greaterThanOrEqualTo(1),
-          reason: 'abort must kill the in-flight test process');
-      expect(runner.whenKilledAwaited, isTrue,
-          reason: 'the sweep must wait for the kill to complete');
-      expect(mock.argTexts.last, _source,
-          reason: 'the original file content must be restored on abort');
+      expect(
+        runner.killCallCount,
+        greaterThanOrEqualTo(1),
+        reason: 'abort must kill the in-flight test process',
+      );
+      expect(
+        runner.whenKilledAwaited,
+        isTrue,
+        reason: 'the sweep must wait for the kill to complete',
+      );
+      expect(
+        mock.argTexts.last,
+        _source,
+        reason: 'the original file content must be restored on abort',
+      );
     });
 
-    test('U25: abort restores the source only after the in-flight kill ends',
-        () async {
-      final runner = _AsyncKillRunner();
-      final mock = _RestoreOrderSystem(runner);
-      mock.useRealFileSystem = false;
-      mock.rvFileContents['a.dart'] = _source;
-      mock.rvFileContents['config.xml'] = _config;
-      final platform = _platform(runner, mock);
-      final mutations = _mutationTest(platform);
-      runner.mutationTest = mutations;
+    test(
+      'U25: abort restores the source only after the in-flight kill ends',
+      () async {
+        final runner = _AsyncKillRunner();
+        final mock = _RestoreOrderSystem(runner);
+        mock.useRealFileSystem = false;
+        mock.rvFileContents['a.dart'] = _source;
+        mock.rvFileContents['config.xml'] = _config;
+        final platform = _platform(runner, mock);
+        final mutations = _mutationTest(platform);
+        runner.mutationTest = mutations;
 
-      await mutations.runMutationTest();
-      expect(runner.restoredBeforeKill, isFalse,
-          reason: 'a still-running test must not observe the restored file');
-    });
+        await mutations.runMutationTest();
+        expect(
+          runner.restoredBeforeKill,
+          isFalse,
+          reason: 'a still-running test must not observe the restored file',
+        );
+      },
+    );
   });
 }

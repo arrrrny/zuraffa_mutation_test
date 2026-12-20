@@ -26,16 +26,21 @@ class Mutation {
   Mutation(this.index, this.pattern, {this.id}) {
     if (id != null && id!.contains(_backUpIdPrefix)) {
       throw MutationError(
-          'An id for a rule must not contain "$_backUpIdPrefix"! Got: $id');
+        'An id for a rule must not contain "$_backUpIdPrefix"! Got: $id',
+      );
     }
   }
 
   /// Iterates through [text] and replaces all matches of the pattern with every replacement.
   /// Only one match is mutated at a time and replaced with a single replacement.
   IterableMutation allMutations(
-      String text, List<Range> whitelist, List<Range> exclusions) {
+    String text,
+    List<Range> whitelist,
+    List<Range> exclusions,
+  ) {
     return IterableMutation(
-        MutationIterator(this, text, whitelist, exclusions));
+      MutationIterator(this, text, whitelist, exclusions),
+    );
   }
 
   String get xUnitId => id != null ? id! : '$_backUpIdPrefix-$index';

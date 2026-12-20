@@ -16,11 +16,15 @@ import 'package:mutation_test/src/reports/xunit_report.dart';
 ///
 /// [shard] carries the shard metadata of this run; [planTotal] is the number
 /// of mutants in the whole plan (the JSON report's `totalInScope`).
-void createReport(ReportData results, String outputPath, ReportFormat format,
-    [ProjectLineCoverage? coverage,
-    Shard? shard,
-    bool deterministic = false,
-    int? planTotal]) {
+void createReport(
+  ReportData results,
+  String outputPath,
+  ReportFormat format, [
+  ProjectLineCoverage? coverage,
+  Shard? shard,
+  bool deterministic = false,
+  int? planTotal,
+]) {
   writeCommandLineReport(results, results.system);
   results.sort();
   switch (format) {
@@ -36,27 +40,55 @@ void createReport(ReportData results, String outputPath, ReportFormat format,
       writeHTMLReport(outputPath, results, results.system, coverage);
       break;
     case ReportFormat.XUNIT:
-      writeXUnitReport(outputPath, results, results.system,
-          deterministic: deterministic);
+      writeXUnitReport(
+        outputPath,
+        results,
+        results.system,
+        deterministic: deterministic,
+      );
       break;
     case ReportFormat.JUNIT:
-      writeJUnitReport(outputPath, results, results.system,
-          deterministic: deterministic);
+      writeJUnitReport(
+        outputPath,
+        results,
+        results.system,
+        deterministic: deterministic,
+      );
       break;
     case ReportFormat.JSON:
-      writeJsonReport(outputPath, results, results.system,
-          shard: shard, deterministic: deterministic, planTotal: planTotal);
+      writeJsonReport(
+        outputPath,
+        results,
+        results.system,
+        shard: shard,
+        deterministic: deterministic,
+        planTotal: planTotal,
+      );
       break;
     case ReportFormat.ALL:
       writeXMLReport(outputPath, results, results.system);
       writeMarkdownReport(outputPath, results, results.system);
       writeHTMLReport(outputPath, results, results.system, coverage);
-      writeXUnitReport(outputPath, results, results.system,
-          deterministic: deterministic);
-      writeJUnitReport(outputPath, results, results.system,
-          deterministic: deterministic);
-      writeJsonReport(outputPath, results, results.system,
-          shard: shard, deterministic: deterministic, planTotal: planTotal);
+      writeXUnitReport(
+        outputPath,
+        results,
+        results.system,
+        deterministic: deterministic,
+      );
+      writeJUnitReport(
+        outputPath,
+        results,
+        results.system,
+        deterministic: deterministic,
+      );
+      writeJsonReport(
+        outputPath,
+        results,
+        results.system,
+        shard: shard,
+        deterministic: deterministic,
+        planTotal: planTotal,
+      );
       break;
   }
   results.system.writeLine('Output has been written to $outputPath');

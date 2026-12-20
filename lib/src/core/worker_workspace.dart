@@ -62,8 +62,13 @@ class WorkerWorkspace {
       };
       // The test command writes its caches below `.dart_tool`; materialize the
       // whole directory per worker instead of sharing one linked directory.
-      _createOverlay(project, root, targets, base,
-          materialized: {p.join(project, '.dart_tool')});
+      _createOverlay(
+        project,
+        root,
+        targets,
+        base,
+        materialized: {p.join(project, '.dart_tool')},
+      );
     }
     _rewritePackageConfig(root, project);
     return WorkerWorkspace._(root, project);
@@ -75,16 +80,20 @@ class WorkerWorkspace {
   /// [projectRoot], so a mutation of an outside file would run in the primary
   /// working tree instead of this workspace.
   String mapPath(String path) {
-    final absolute =
-        p.normalize(p.isAbsolute(path) ? path : p.join(projectRoot, path));
+    final absolute = p.normalize(
+      p.isAbsolute(path) ? path : p.join(projectRoot, path),
+    );
     if (p.equals(absolute, projectRoot)) {
       return root;
     }
     if (p.isWithin(projectRoot, absolute)) {
       return p.join(root, p.relative(absolute, from: projectRoot));
     }
-    throw ArgumentError.value(path, 'path',
-        'must be inside the project ($projectRoot) when running in a sandbox');
+    throw ArgumentError.value(
+      path,
+      'path',
+      'must be inside the project ($projectRoot) when running in a sandbox',
+    );
   }
 
   /// Maps the working directory of a test command into this workspace.
@@ -104,7 +113,9 @@ class WorkerWorkspace {
   }
 
   static Future<bool> _cloneWithCopyOnWrite(
-      String source, String destination) async {
+    String source,
+    String destination,
+  ) async {
     if (!Platform.isMacOS && !Platform.isLinux) {
       return false;
     }
@@ -123,24 +134,37 @@ class WorkerWorkspace {
   }
 
   static void _createOverlay(
-      String source, String destination, Set<String> targets, String skip,
-      {Set<String> materialized = const {}}) {
+    String source,
+    String destination,
+    Set<String> targets,
+    String skip, {
+    Set<String> materialized = const {},
+  }) {
     for (final entity in Directory(source).listSync(followLinks: false)) {
       final path = p.normalize(entity.path);
       if (p.equals(path, skip) || p.isWithin(skip, path)) {
         continue;
       }
       final target = p.join(destination, p.basename(path));
-      final materialize = materialized.any((directory) =>
-          p.equals(path, directory) || p.isWithin(directory, path));
+      final materialize = materialized.any(
+        (directory) => p.equals(path, directory) || p.isWithin(directory, path),
+      );
       if (entity is Link) {
-        _linkOrCopy(path, target,
-            isDirectory: FileSystemEntity.isDirectorySync(path));
+        _linkOrCopy(
+          path,
+          target,
+          isDirectory: FileSystemEntity.isDirectorySync(path),
+        );
       } else if (entity is Directory) {
         if (targets.any((file) => p.isWithin(path, file)) || materialize) {
           Directory(target).createSync(recursive: true);
-          _createOverlay(path, target, targets, skip,
-              materialized: materialized);
+          _createOverlay(
+            path,
+            target,
+            targets,
+            skip,
+            materialized: materialized,
+          );
         } else {
           _linkOrCopy(path, target, isDirectory: true);
         }
@@ -156,8 +180,11 @@ class WorkerWorkspace {
 
   /// Links [source] to [destination], or copies it when links are unavailable
   /// (e.g. on Windows without symlink privileges).
-  static void _linkOrCopy(String source, String destination,
-      {required bool isDirectory}) {
+  static void _linkOrCopy(
+    String source,
+    String destination, {
+    required bool isDirectory,
+  }) {
     try {
       Link(destination).createSync(source);
     } on FileSystemException {

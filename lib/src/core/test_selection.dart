@@ -35,8 +35,10 @@ class TestSelectionEngine {
 
   /// The sorted test files that can observe a mutation in [targetFile].
   List<String> impactedTests(Command command, String targetFile) {
-    return _graphFor()
-        .impactedTests(targetFile, alwaysRun: configuration.alwaysRunTests);
+    return _graphFor().impactedTests(
+      targetFile,
+      alwaysRun: configuration.alwaysRunTests,
+    );
   }
 
   /// The command to run for a mutation in [targetFile].
@@ -53,26 +55,33 @@ class TestSelectionEngine {
     }
     final roots = _testArguments(command).roots;
     final tests = impactedTests(command, targetFile)
-        .where((file) =>
-            roots.any((root) => file == root || p.isWithin(root, file)) ||
-            configuration.alwaysRunTests
-                .any((matcher) => matcher.matches(file)))
+        .where(
+          (file) =>
+              roots.any((root) => file == root || p.isWithin(root, file)) ||
+              configuration.alwaysRunTests.any(
+                (matcher) => matcher.matches(file),
+              ),
+        )
         .toList();
     if (tests.isEmpty) {
       if (configuration.untestedPolicy == UntestedPolicy.skip) {
         system.writeLine(
-            'select-tests: no test imports "$targetFile" - skipping the mutation (untested-policy=skip)');
+          'select-tests: no test imports "$targetFile" - skipping the mutation (untested-policy=skip)',
+        );
         return null;
       }
       system.writeLine(
-          'select-tests: no test imports "$targetFile" - running the full test suite (untested-policy=full-suite)');
+        'select-tests: no test imports "$targetFile" - running the full test suite (untested-policy=full-suite)',
+      );
       if (command.hasTestsPlaceholder) {
         if (roots.isNotEmpty) {
           return _rewrite(command, roots);
         }
-        return command.copyWithArguments(command.arguments
-            .where((argument) => !argument.contains(Command.testsPlaceholder))
-            .toList());
+        return command.copyWithArguments(
+          command.arguments
+              .where((argument) => !argument.contains(Command.testsPlaceholder))
+              .toList(),
+        );
       }
       return command;
     }
@@ -114,8 +123,10 @@ class TestSelectionEngine {
     if (!system.fileExists(pubspec)) {
       return '';
     }
-    final match = RegExp(r'^name:\s*([A-Za-z0-9_]+)', multiLine: true)
-        .firstMatch(system.readFile(pubspec));
+    final match = RegExp(
+      r'^name:\s*([A-Za-z0-9_]+)',
+      multiLine: true,
+    ).firstMatch(system.readFile(pubspec));
     return match?.group(1) ?? '';
   }
 
@@ -178,16 +189,18 @@ class TestSelectionEngine {
     if (!system.directoryExists(path)) {
       return false;
     }
-    return system.listDirectoryContents(path, true, [RegExp(r'\.dart$')]).any(
-        (file) => file.endsWith('_test.dart'));
+    return system
+        .listDirectoryContents(path, true, [RegExp(r'\.dart$')])
+        .any((file) => file.endsWith('_test.dart'));
   }
 
   Command _rewrite(Command command, List<String> tests) {
     final workingDirectory = command.directory ?? '.';
-    final relative = tests
-        .map((test) => _normalize(p.relative(test, from: workingDirectory)))
-        .toList()
-      ..sort();
+    final relative =
+        tests
+            .map((test) => _normalize(p.relative(test, from: workingDirectory)))
+            .toList()
+          ..sort();
     final rootIndexes = _testArguments(command).rootIndexes;
     final arguments = <String>[];
     var usedPlaceholder = false;
@@ -198,8 +211,9 @@ class TestSelectionEngine {
         if (argument == Command.testsPlaceholder) {
           arguments.addAll(relative);
         } else {
-          arguments.add(argument.replaceAll(
-              Command.testsPlaceholder, relative.join(' ')));
+          arguments.add(
+            argument.replaceAll(Command.testsPlaceholder, relative.join(' ')),
+          );
         }
         continue;
       }

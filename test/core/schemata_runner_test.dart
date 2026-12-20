@@ -19,7 +19,8 @@ int add(int a, int b) => a + b;
 bool same(int a, int b) => a == b;
 ''';
 
-const config = '''
+const config =
+    '''
 <mutations version="1.1">
   <files>
     <file>$sourcePath</file>
@@ -39,12 +40,17 @@ final TestReport detected = TestReport(TestResult.Detected);
 
 MutationTest createMutationTest() {
   final mutations = MutationTest(
-      [configPath], 'out', false, false, ReportFormat.NONE,
-      ruleFiles: [],
-      builtinRules: false,
-      quiet: true,
-      platform: MockPlatformFactory(),
-      schemata: true);
+    [configPath],
+    'out',
+    false,
+    false,
+    ReportFormat.NONE,
+    ruleFiles: [],
+    builtinRules: false,
+    quiet: true,
+    platform: MockPlatformFactory(),
+    schemata: true,
+  );
   final factory = mutations.platformFactory as MockPlatformFactory;
   final system = factory.system!;
   system.useRealFileSystem = false;
@@ -75,8 +81,13 @@ void main() {
 
       // checkTests + compile + baseline + one run per mutant
       expect(runner.runCallCount, 5);
-      expect(runner.environments.map(activeIdOf).toList(),
-          [null, '', '', 'm0', 'm1']);
+      expect(runner.environments.map(activeIdOf).toList(), [
+        null,
+        '',
+        '',
+        'm0',
+        'm1',
+      ]);
       expect(system.fileTexts.first, contains("_mtOn('m0')"));
       expect(system.fileTexts.first, contains("_mtOn('m1')"));
       expect(system.fileTexts.last, source);
@@ -107,9 +118,11 @@ void main() {
       expect(system.fileTexts.last, source);
       // one mutant ran through the classic path (plain mutated text, no guard)
       expect(
-          system.fileTexts
-              .any((text) => text.contains('a - b') && !text.contains('_mtOn')),
-          true);
+        system.fileTexts.any(
+          (text) => text.contains('a - b') && !text.contains('_mtOn'),
+        ),
+        true,
+      );
     });
 
     test('restores the source when the test runner throws', () async {

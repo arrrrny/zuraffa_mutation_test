@@ -4,6 +4,7 @@
 
 import 'package:mutation_test/src/core/system_interactions.dart';
 import 'package:test/test.dart';
+
 import 'dart:io';
 
 void main() {
@@ -76,64 +77,94 @@ void main() {
 
   group('killProcessTree', () {
     test(
-        'U12: terminates descendants and escalates to SIGKILL when SIGTERM is ignored',
-        () async {
-      final dir = Directory.systemTemp.createTempSync('zmt-killtree-');
-      addTearDown(() {
-        final leftover = _readPidFile('${dir.path}/gc.pid');
-        if (leftover != null && _isAlive(leftover)) {
-          Process.killPid(leftover, ProcessSignal.sigkill);
-        }
-        dir.deleteSync(recursive: true);
-      });
-      final script = 'trap "" TERM; sleep 600 & echo \$! > gc.pid; wait';
-      final process =
-          await Process.start('sh', ['-c', script], workingDirectory: dir.path);
-      // Give the script time to write the grandchild pid file.
-      await _waitFor(() => _readPidFile('${dir.path}/gc.pid') != null,
-          timeout: const Duration(seconds: 5));
-      final shellPid = process.pid;
-      final grandchildPid = _readPidFile('${dir.path}/gc.pid')!;
-      expect(_isAlive(shellPid), isTrue);
-      expect(_isAlive(grandchildPid), isTrue);
+      'U12: terminates descendants and escalates to SIGKILL when SIGTERM is ignored',
+      () async {
+        final dir = Directory.systemTemp.createTempSync('zmt-killtree-');
+        addTearDown(() {
+          final leftover = _readPidFile('${dir.path}/gc.pid');
+          if (leftover != null && _isAlive(leftover)) {
+            Process.killPid(leftover, ProcessSignal.sigkill);
+          }
+          dir.deleteSync(recursive: true);
+        });
+        final script = 'trap "" TERM; sleep 600 & echo \$! > gc.pid; wait';
+        final process = await Process.start('sh', [
+          '-c',
+          script,
+        ], workingDirectory: dir.path);
+        // Give the script time to write the grandchild pid file.
+        await _waitFor(
+          () => _readPidFile('${dir.path}/gc.pid') != null,
+          timeout: const Duration(seconds: 5),
+        );
+        final shellPid = process.pid;
+        final grandchildPid = _readPidFile('${dir.path}/gc.pid')!;
+        expect(_isAlive(shellPid), isTrue);
+        expect(_isAlive(grandchildPid), isTrue);
 
-      final system = SystemInteractions(false, true);
-      await system.killProcessTree(shellPid, grace: const Duration(seconds: 1));
+        final system = SystemInteractions(false, true);
+        await system.killProcessTree(
+          shellPid,
+          grace: const Duration(seconds: 1),
+        );
 
-      final gone = await _waitFor(
+        final gone = await _waitFor(
           () => !_isAlive(shellPid) && !_isAlive(grandchildPid),
-          timeout: const Duration(seconds: 5));
-      expect(gone, isTrue,
-          reason: 'the whole tree must die even when SIGTERM is ignored');
-    }, skip: _posixOnly, timeout: const Timeout(Duration(seconds: 60)));
+          timeout: const Duration(seconds: 5),
+        );
+        expect(
+          gone,
+          isTrue,
+          reason: 'the whole tree must die even when SIGTERM is ignored',
+        );
+      },
+      skip: _posixOnly,
+      timeout: const Timeout(Duration(seconds: 60)),
+    );
 
-    test('U12b: terminates a cooperative tree with plain SIGTERM', () async {
-      final dir = Directory.systemTemp.createTempSync('zmt-killtree-');
-      addTearDown(() => dir.deleteSync(recursive: true));
-      final process = await Process.start('sh', ['-c', 'sleep 600 & wait'],
-          workingDirectory: dir.path);
-      final system = SystemInteractions(false, true);
-      await system.killProcessTree(process.pid);
-      final gone = await _waitFor(() => !_isAlive(process.pid));
-      expect(gone, isTrue);
-    }, skip: _posixOnly, timeout: const Timeout(Duration(seconds: 60)));
+    test(
+      'U12b: terminates a cooperative tree with plain SIGTERM',
+      () async {
+        final dir = Directory.systemTemp.createTempSync('zmt-killtree-');
+        addTearDown(() => dir.deleteSync(recursive: true));
+        final process = await Process.start('sh', [
+          '-c',
+          'sleep 600 & wait',
+        ], workingDirectory: dir.path);
+        final system = SystemInteractions(false, true);
+        await system.killProcessTree(process.pid);
+        final gone = await _waitFor(() => !_isAlive(process.pid));
+        expect(gone, isTrue);
+      },
+      skip: _posixOnly,
+      timeout: const Timeout(Duration(seconds: 60)),
+    );
 
-    test('U23: a cooperative tree does not pay the full grace period',
-        () async {
-      final process = await Process.start('sh', ['-c', 'sleep 600 & wait']);
-      addTearDown(() {
-        if (_isAlive(process.pid)) {
-          Process.killPid(process.pid, ProcessSignal.sigkill);
-        }
-      });
-      final system = SystemInteractions(false, true);
-      final watch = Stopwatch()..start();
-      await system.killProcessTree(process.pid,
-          grace: const Duration(seconds: 30));
-      watch.stop();
-      expect(watch.elapsed, lessThan(const Duration(seconds: 10)),
-          reason: 'the wait must end once the tree is gone, not after grace');
-    }, skip: _posixOnly, timeout: const Timeout(Duration(seconds: 60)));
+    test(
+      'U23: a cooperative tree does not pay the full grace period',
+      () async {
+        final process = await Process.start('sh', ['-c', 'sleep 600 & wait']);
+        addTearDown(() {
+          if (_isAlive(process.pid)) {
+            Process.killPid(process.pid, ProcessSignal.sigkill);
+          }
+        });
+        final system = SystemInteractions(false, true);
+        final watch = Stopwatch()..start();
+        await system.killProcessTree(
+          process.pid,
+          grace: const Duration(seconds: 30),
+        );
+        watch.stop();
+        expect(
+          watch.elapsed,
+          lessThan(const Duration(seconds: 10)),
+          reason: 'the wait must end once the tree is gone, not after grace',
+        );
+      },
+      skip: _posixOnly,
+      timeout: const Timeout(Duration(seconds: 60)),
+    );
   });
 
   group('parseProcessIdentities', () {
@@ -174,8 +205,9 @@ void main() {
       File('${dedupeDir.path}/a.dart').writeAsStringSync('x');
       File('${dedupeDir.path}/b.dart').writeAsStringSync('x');
       final sys = SystemInteractions(true, true);
-      final list = sys
-          .listDirectoryContents(dedupeDir.path, false, [RegExp(r'\.dart$')]);
+      final list = sys.listDirectoryContents(dedupeDir.path, false, [
+        RegExp(r'\.dart$'),
+      ]);
       final names = list.map((f) => f.split('/').last).toList();
       expect(names, ['a.dart', 'b.dart', 'c.dart']);
     });
@@ -197,8 +229,10 @@ int? _readPidFile(String path) {
   return int.tryParse(file.readAsStringSync().trim());
 }
 
-Future<bool> _waitFor(bool Function() condition,
-    {Duration timeout = const Duration(seconds: 10)}) async {
+Future<bool> _waitFor(
+  bool Function() condition, {
+  Duration timeout = const Duration(seconds: 10),
+}) async {
   final watch = Stopwatch()..start();
   while (watch.elapsed < timeout) {
     if (condition()) {

@@ -50,7 +50,8 @@ class TestData {
 
 const testFilePath = 'test/source_test.dart';
 const configPath = 'input.xml';
-const config = '''<?xml version="1.0" encoding="UTF-8"?>
+const config =
+    '''<?xml version="1.0" encoding="UTF-8"?>
 <mutations version="1.0">
   <files>
     <file>$file1Path</file>
@@ -70,18 +71,24 @@ class AbortingTestRunner extends MockTestRunner {
   int mutantRuns = 0;
 
   @override
-  Future<TestReport> run(Configuration config, SystemInteractions system,
-      {bool outputOnFailure = false,
-      Map<String, String>? environment,
-      bool Function(Command)? include,
-      bool allowEarlyKill = true,
-      String? targetFile}) async {
-    final report = await super.run(config, system,
-        outputOnFailure: outputOnFailure,
-        environment: environment,
-        include: include,
-        allowEarlyKill: allowEarlyKill,
-        targetFile: targetFile);
+  Future<TestReport> run(
+    Configuration config,
+    SystemInteractions system, {
+    bool outputOnFailure = false,
+    Map<String, String>? environment,
+    bool Function(Command)? include,
+    bool allowEarlyKill = true,
+    String? targetFile,
+  }) async {
+    final report = await super.run(
+      config,
+      system,
+      outputOnFailure: outputOnFailure,
+      environment: environment,
+      include: include,
+      allowEarlyKill: allowEarlyKill,
+      targetFile: targetFile,
+    );
     if (allowEarlyKill) {
       mutantRuns += 1;
       if (mutantRuns == abortAfter) {
@@ -99,13 +106,18 @@ MutationTest createIncrementalTest({
   List<String> extraLibraryFiles = const [],
 }) {
   final mutations = MutationTest(
-      [configPath], 'out', false, false, ReportFormat.NONE,
-      ruleFiles: [],
-      builtinRules: true,
-      quiet: true,
-      platform: MockPlatformFactory(),
-      cacheDirectory: cacheDirectory,
-      resumeFile: resumeFile);
+    [configPath],
+    'out',
+    false,
+    false,
+    ReportFormat.NONE,
+    ruleFiles: [],
+    builtinRules: true,
+    quiet: true,
+    platform: MockPlatformFactory(),
+    cacheDirectory: cacheDirectory,
+    resumeFile: resumeFile,
+  );
   final factory = mutations.platformFactory as MockPlatformFactory;
   final system = factory.system!;
   system.useRealFileSystem = false;
@@ -135,7 +147,8 @@ List<String> snapshotReport(ReportData data) {
     void addAll(String verdict, List<MutatedLine> mutations) {
       for (final mutation in mutations) {
         lines.add(
-            '$file:$verdict:${mutation.line}:${mutation.mutation.index}:${mutation.replacementIndex}');
+          '$file:$verdict:${mutation.line}:${mutation.mutation.index}:${mutation.replacementIndex}',
+        );
       }
     }
 
@@ -151,7 +164,8 @@ List<String> snapshotReport(ReportData data) {
 void main() {
   late Directory scratch;
   setUp(
-      () => scratch = Directory.systemTemp.createTempSync('zmt-incremental-'));
+    () => scratch = Directory.systemTemp.createTempSync('zmt-incremental-'),
+  );
   tearDown(() => scratch.deleteSync(recursive: true));
 
   test('an identical second run is a 100% cache hit', () async {
@@ -187,8 +201,9 @@ void main() {
 
     final second = createIncrementalTest(cacheDirectory: cacheDir.path);
     (second.platformFactory as MockPlatformFactory)
-        .system!
-        .rvFileContents[testFilePath] = 'void main() { changed(); }';
+            .system!
+            .rvFileContents[testFilePath] =
+        'void main() { changed(); }';
     await second.runMutationTest();
     expect(second.reporter.cacheHits, 0);
     expect(second.reporter.cacheMisses, total);
@@ -200,15 +215,20 @@ void main() {
     const dependency = 'lib/helper.dart';
 
     final first = createIncrementalTest(
-        cacheDirectory: cacheDir.path, extraLibraryFiles: [dependency]);
+      cacheDirectory: cacheDir.path,
+      extraLibraryFiles: [dependency],
+    );
     await first.runMutationTest();
     final total = first.total;
 
     final second = createIncrementalTest(
-        cacheDirectory: cacheDir.path, extraLibraryFiles: [dependency]);
+      cacheDirectory: cacheDir.path,
+      extraLibraryFiles: [dependency],
+    );
     (second.platformFactory as MockPlatformFactory)
-        .system!
-        .rvFileContents[dependency] = 'int helper() => 42;';
+            .system!
+            .rvFileContents[dependency] =
+        'int helper() => 42;';
     await second.runMutationTest();
     expect(second.reporter.cacheHits, 0);
     expect(second.reporter.cacheMisses, total);
@@ -223,14 +243,19 @@ void main() {
     final expected = snapshotReport(control.reporter);
 
     final aborted = createIncrementalTest(
-        resumeFile: journalPath,
-        runner: AbortingTestRunner(
-            3, () => abortedMutationTest!.abortMutationTest()));
+      resumeFile: journalPath,
+      runner: AbortingTestRunner(
+        3,
+        () => abortedMutationTest!.abortMutationTest(),
+      ),
+    );
     abortedMutationTest = aborted;
     await aborted.runMutationTest();
     abortedMutationTest = null;
-    final checkpointLines =
-        File(journalPath).readAsLinesSync().where((l) => l.isNotEmpty).length;
+    final checkpointLines = File(journalPath)
+        .readAsLinesSync()
+        .where((l) => l.isNotEmpty)
+        .length;
     expect(checkpointLines, 3);
 
     final resumed = createIncrementalTest(resumeFile: journalPath);
@@ -242,8 +267,9 @@ void main() {
     expect(resumed.reporter.totalMutations, total);
     expect(snapshotReport(resumed.reporter), expected);
     expect(
-        File(journalPath).readAsLinesSync().where((l) => l.isNotEmpty).length,
-        total);
+      File(journalPath).readAsLinesSync().where((l) => l.isNotEmpty).length,
+      total,
+    );
   });
 
   test('the command line summary prints cache hit and miss counts', () {

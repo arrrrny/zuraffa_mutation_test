@@ -57,10 +57,10 @@ class FileMutationResults {
   }
 
   FileMutationResults(this.path, this.contents)
-      : undetectedMutations = [],
-        detectedMutations = [],
-        timeoutMutations = [],
-        notCoveredByTests = [];
+    : undetectedMutations = [],
+      detectedMutations = [],
+      timeoutMutations = [],
+      notCoveredByTests = [];
 
   bool lineHasUndetectedMutation(int i) {
     return _lineIsInList(undetectedMutations, i);

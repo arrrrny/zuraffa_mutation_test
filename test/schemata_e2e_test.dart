@@ -77,10 +77,12 @@ echo compile >> compile-count.txt
 mkdir -p build
 "$dart" compile kernel tool/check.dart -o build/check.dill > /dev/null
 ''');
-    File('${fixture.path}/rules.xml').writeAsStringSync(rulesSource
-        .replaceAll('CALC_PATH', calcFile)
-        .replaceAll('FIXTURE_PATH', fixture.path)
-        .replaceAll('DART_PATH', dart));
+    File('${fixture.path}/rules.xml').writeAsStringSync(
+      rulesSource
+          .replaceAll('CALC_PATH', calcFile)
+          .replaceAll('FIXTURE_PATH', fixture.path)
+          .replaceAll('DART_PATH', dart),
+    );
   });
 
   tearDown(() {
@@ -103,9 +105,16 @@ mkdir -p build
   }
 
   Future<Map<String, String>> run({required bool schemata}) async {
-    final mutations = MutationTest(['${fixture.path}/rules.xml'],
-        '${fixture.path}/out', false, false, ReportFormat.NONE,
-        builtinRules: false, quiet: true, schemata: schemata);
+    final mutations = MutationTest(
+      ['${fixture.path}/rules.xml'],
+      '${fixture.path}/out',
+      false,
+      false,
+      ReportFormat.NONE,
+      builtinRules: false,
+      quiet: true,
+      schemata: schemata,
+    );
     await mutations.runMutationTest();
     final results = mutations.reporter.testedFiles[calcFile]!;
     final verdicts = <String, String>{};
@@ -113,7 +122,8 @@ mkdir -p build
       for (final line in lines) {
         // every mutant gets a unique key: rule, replacement, line and span
         verdicts['${line.mutation.index}:${line.replacementIndex}:'
-            '${line.line}:${line.start}:${line.end}:${line.mutated}'] = verdict;
+                '${line.line}:${line.start}:${line.end}:${line.mutated}'] =
+            verdict;
       }
     }
 
@@ -124,28 +134,39 @@ mkdir -p build
     return verdicts;
   }
 
-  test('schemata matches classic verdicts and compiles once per batch',
-      () async {
-    final classic = await run(schemata: false);
-    final classicCompiles = compileCount();
-    expect(File(calcFile).readAsStringSync(), calcSource);
-    resetCompileCount();
+  test(
+    'schemata matches classic verdicts and compiles once per batch',
+    () async {
+      final classic = await run(schemata: false);
+      final classicCompiles = compileCount();
+      expect(File(calcFile).readAsStringSync(), calcSource);
+      resetCompileCount();
 
-    final schema = await run(schemata: true);
-    final schemaCompiles = compileCount();
-    expect(File(calcFile).readAsStringSync(), calcSource);
+      final schema = await run(schemata: true);
+      final schemaCompiles = compileCount();
+      expect(File(calcFile).readAsStringSync(), calcSource);
 
-    print('classic verdicts: $classic');
-    print('schema verdicts: $schema');
-    print('MILESTONE: compile once - classic=$classicCompiles '
-        'schemata=$schemaCompiles');
-    expect(classic.length, 5);
-    expect(classic.values.toSet(), containsAll(['detected', 'undetected']));
-    expect(schema, classic);
-    expect(classicCompiles, 6,
-        reason: 'one compile for the initial test check and one per mutant');
-    expect(schemaCompiles, 3,
-        reason: 'one compile for the initial test check, one for the single '
-            'schema batch and one for the mutant that fell back to classic');
-  });
+      print('classic verdicts: $classic');
+      print('schema verdicts: $schema');
+      print(
+        'MILESTONE: compile once - classic=$classicCompiles '
+        'schemata=$schemaCompiles',
+      );
+      expect(classic.length, 5);
+      expect(classic.values.toSet(), containsAll(['detected', 'undetected']));
+      expect(schema, classic);
+      expect(
+        classicCompiles,
+        6,
+        reason: 'one compile for the initial test check and one per mutant',
+      );
+      expect(
+        schemaCompiles,
+        3,
+        reason:
+            'one compile for the initial test check, one for the single '
+            'schema batch and one for the mutant that fell back to classic',
+      );
+    },
+  );
 }

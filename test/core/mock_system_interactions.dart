@@ -95,7 +95,10 @@ class MockSystemInteractions extends SystemInteractions {
 
   @override
   List<String> listDirectoryContents(
-      String path, bool recurse, List<RegExp> patterns) {
+    String path,
+    bool recurse,
+    List<RegExp> patterns,
+  ) {
     argPaths.add(path);
     if (useRealFileSystem) {
       return super.listDirectoryContents(path, recurse, patterns);

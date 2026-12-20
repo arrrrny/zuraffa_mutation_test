@@ -89,16 +89,21 @@ const List<AstRuleDefinition> astRuleDefinitions = [
 ///
 /// [firstIndex] is the mutation index used for the first rule and
 /// [disabledRules] removes rules from the set.
-List<Mutation> createAstMutations(
-    {int firstIndex = 0, Set<String> disabledRules = const {}}) {
+List<Mutation> createAstMutations({
+  int firstIndex = 0,
+  Set<String> disabledRules = const {},
+}) {
   final result = <Mutation>[];
   var index = firstIndex;
   for (final definition in astRuleDefinitions) {
     if (disabledRules.contains(definition.id)) {
       continue;
     }
-    final mutation =
-        Mutation(index, AstPattern(definition.id), id: definition.id);
+    final mutation = Mutation(
+      index,
+      AstPattern(definition.id),
+      id: definition.id,
+    );
     mutation.replacements.add(AstReplacement());
     result.add(mutation);
     index += 1;
@@ -116,7 +121,8 @@ void validateDartSource(String path, String source) {
     return;
   }
   throw MutationError(
-      _diagnosticsMessage('Cannot parse Dart file "$path"', result.errors));
+    _diagnosticsMessage('Cannot parse Dart file "$path"', result.errors),
+  );
 }
 
 String _diagnosticsMessage(String header, List<Diagnostic> errors) {
@@ -135,7 +141,8 @@ CompilationUnit _parseDart(String source) {
   final result = parseString(content: source, throwIfDiagnostics: false);
   if (result.errors.isNotEmpty) {
     throw MutationError(
-        _diagnosticsMessage('Could not parse Dart source', result.errors));
+      _diagnosticsMessage('Could not parse Dart source', result.errors),
+    );
   }
   return result.unit;
 }
@@ -190,8 +197,9 @@ class AstMatch implements Match {
   String? group(int group) => group == 0 ? input.substring(start, end) : null;
 
   @override
-  List<String?> groups(List<int> groupIndices) =>
-      [for (final index in groupIndices) group(index)];
+  List<String?> groups(List<int> groupIndices) => [
+    for (final index in groupIndices) group(index),
+  ];
 
   @override
   String? operator [](int group) => this.group(group);
@@ -379,8 +387,12 @@ class _AstMutationCollector extends RecursiveAstVisitor<void> {
 
   @override
   void visitBooleanLiteral(BooleanLiteral node) {
-    _add(AstRuleIds.boolLiteral, node.offset, node.end,
-        node.value ? 'false' : 'true');
+    _add(
+      AstRuleIds.boolLiteral,
+      node.offset,
+      node.end,
+      node.value ? 'false' : 'true',
+    );
     super.visitBooleanLiteral(node);
   }
 
@@ -401,8 +413,12 @@ class _AstMutationCollector extends RecursiveAstVisitor<void> {
   @override
   void visitListLiteral(ListLiteral node) {
     if (node.elements.isNotEmpty) {
-      _add(AstRuleIds.collectionClear, node.leftBracket.end,
-          node.rightBracket.offset, '');
+      _add(
+        AstRuleIds.collectionClear,
+        node.leftBracket.end,
+        node.rightBracket.offset,
+        '',
+      );
     }
     super.visitListLiteral(node);
   }
@@ -412,8 +428,12 @@ class _AstMutationCollector extends RecursiveAstVisitor<void> {
     // `{}` is inferred as an empty set in a Set context and as an empty map in
     // a Map context, so clearing both keeps the code valid.
     if (node.elements.isNotEmpty) {
-      _add(AstRuleIds.collectionClear, node.leftBracket.end,
-          node.rightBracket.offset, '');
+      _add(
+        AstRuleIds.collectionClear,
+        node.leftBracket.end,
+        node.rightBracket.offset,
+        '',
+      );
     }
     super.visitSetOrMapLiteral(node);
   }
@@ -443,13 +463,18 @@ class _AstMutationCollector extends RecursiveAstVisitor<void> {
   }
 
   void _addArgumentSwaps(ArgumentList list) {
-    final positional =
-        list.arguments.where((argument) => argument is! NamedArgument).toList();
+    final positional = list.arguments
+        .where((argument) => argument is! NamedArgument)
+        .toList();
     for (var index = 0; index + 1 < positional.length; index++) {
       final first = positional[index];
       final second = positional[index + 1];
-      _add(AstRuleIds.swapArguments, first.offset, second.end,
-          '${_text(second)}, ${_text(first)}');
+      _add(
+        AstRuleIds.swapArguments,
+        first.offset,
+        second.end,
+        '${_text(second)}, ${_text(first)}',
+      );
     }
   }
 }
