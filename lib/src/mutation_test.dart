@@ -93,25 +93,28 @@ class MutationTest {
   ResumeJournal? _journal;
   Map<String, ResumeEntry> _resumedEntries = const {};
 
-  /// The cache environment of this run, hashed once on first use.
+  /// The cache scope state of each configuration of this run.
   ///
-  /// It depends on the configuration, the coverage input and the source
-  /// tree, never on the file being mutated.
-  CacheEnvironment? _cacheEnvironment;
+  /// A run may process several input XML documents with different test
+  /// commands, so neither the global environment nor the import graph engine
+  /// nor the per-file memo may be shared between configurations.
+  final Map<Configuration, _CacheScopeState> _cacheScopeStates = {};
 
-  /// The import graph engine used to scope cache environments per file,
-  /// created once the first cached run proves it may scope.
-  TestSelectionEngine? _cacheScopeEngine;
-
-  /// The scoped environment of every file visited by this run.
-  final Map<String, CacheEnvironment> _scopedEnvironments = {};
+  _CacheScopeState _cacheScopeStateFor(Configuration configuration) {
+    return _cacheScopeStates.putIfAbsent(
+      configuration,
+      () => _CacheScopeState(
+        global: createCacheEnvironment(
+          system: system,
+          configuration: configuration,
+          coveragePath: coveragePath,
+        ),
+      ),
+    );
+  }
 
   CacheEnvironment _environmentFor(Configuration configuration) {
-    return _cacheEnvironment ??= createCacheEnvironment(
-      system: system,
-      configuration: configuration,
-      coveragePath: coveragePath,
-    );
+    return _cacheScopeStateFor(configuration).global;
   }
 
   /// The cache environment of [file]: the global one, or - when every test
@@ -122,8 +125,9 @@ class MutationTest {
     Configuration configuration,
     String file,
   ) {
-    final global = _environmentFor(configuration);
-    if (_cacheScopeEngine == null) {
+    final state = _cacheScopeStateFor(configuration);
+    final global = state.global;
+    if (state.engine == null) {
       final engine = TestSelectionEngine(system, configuration);
       if (!canScopeCache(configuration)) {
         system.verboseWriteLine(
@@ -131,14 +135,13 @@ class MutationTest {
         );
         return global;
       }
-      _cacheScopeEngine = engine;
+      state.engine = engine;
     }
-    return _scopedEnvironments.putIfAbsent(file, () {
-      final engine = _cacheScopeEngine!;
+    return state.scoped.putIfAbsent(file, () {
       final dependencies = <String>{};
       final tests = <String>{};
       for (final command in configuration.commands) {
-        final scope = engine.cacheScopeFor(command, file);
+        final scope = state.engine!.cacheScopeFor(command, file);
         if (scope == null) {
           system.verboseWriteLine(
             'cache: $file uses the full-tree environment digest (the import graph cannot prove its closure)',
@@ -1455,6 +1458,15 @@ class _MutantTask {
   void releaseText() {
     mutated = MutatedCode('', mutated.line);
   }
+}
+
+/// The cache environment and per-file scope memo of one configuration.
+class _CacheScopeState {
+  _CacheScopeState({required this.global});
+
+  final CacheEnvironment global;
+  TestSelectionEngine? engine;
+  final Map<String, CacheEnvironment> scoped = {};
 }
 
 /// The result of running the tests for one mutant.
