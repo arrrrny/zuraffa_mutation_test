@@ -22,3 +22,17 @@ Append only. Newest last.
   `dart analyze` clean.
 - final: full suite `dart test -j 2` (recorded below), then
   `zfa tdd verify --branch`.
+
+## Part B cycles
+
+- cycle 1 (red): `dart test test/configuration/per_test_coverage_test.dart`
+  -> loading failure (PerTestCoverageIndex missing); commit `8055470`.
+- cycle 2 (green): index implemented (record/recordKill/orderedTargets/
+  toJson/fromJson/hasTargetsFor) -> 5/5 pass.
+- cycle 3 (wiring): MutationData.perTestCoverage + TestRunner.run(testTargets:)
+  + _runTest target selection and kill learning + `--per-test-coverage` CLI
+  option + README; commit `4ef772a`.
+- final: `dart test -j 2` -> 272 passed, 6 failed (all pre-existing load
+  flakes; CLI suites pass isolated 8/8).
+- audit: `zfa tdd verify --branch` -> 1/6 strict TEST_FIRST + waiver (see
+  tdd/verification-part-b.md).
