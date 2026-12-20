@@ -116,6 +116,7 @@ MutationTest createIncrementalTest({
     builtinRules: true,
     quiet: true,
     platform: MockPlatformFactory(),
+    allowLocalFull: true,
     cacheDirectory: cacheDirectory,
     resumeFile: resumeFile,
   );

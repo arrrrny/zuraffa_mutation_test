@@ -63,7 +63,7 @@ void main() async {
     final mock = MockSystemInteractions();
     final Configuration config = Configuration(mock, false);
     config.commands.add(Command('dart --version', 'dart', ['--version']));
-    final runner = TestRunner();
+    final runner = TestRunner()..allowLocalFull = true;
     final report = await runner.run(config, mock, outputOnFailure: true);
     expect(report.result, TestResult.Undetected);
     expect(mock.argLine.length, 0);
@@ -75,7 +75,7 @@ void main() async {
     final cmd = Command('dart --version', 'dart', ['--version']);
     cmd.expectedReturnValue = 1;
     config.commands.add(cmd);
-    final runner = TestRunner();
+    final runner = TestRunner()..allowLocalFull = true;
     final report = await runner.run(config, mock, outputOnFailure: true);
     expect(report.result, TestResult.Detected);
     expect(mock.argLine.length, 5);
@@ -87,7 +87,7 @@ void main() async {
   });
 
   test('kill', () {
-    final runner = TestRunner();
+    final runner = TestRunner()..allowLocalFull = true;
     expect(runner.kill(), false);
   });
 
@@ -104,7 +104,7 @@ void main() async {
       cmd.expectedReturnValue = 1;
       cmd.timeout = const Duration(seconds: 120);
       config.commands.add(cmd);
-      final runner = TestRunner();
+      final runner = TestRunner()..allowLocalFull = true;
       final report = await runner.run(config, mock, outputOnFailure: true);
       expect(report.result, TestResult.Detected);
       final stdoutLine = mock.argLine.firstWhere(
@@ -127,7 +127,7 @@ void main() async {
       ]);
       cmd.expectedReturnValue = 1;
       config.commands.add(cmd);
-      final runner = TestRunner();
+      final runner = TestRunner()..allowLocalFull = true;
       final report = await runner.run(config, mock, outputOnFailure: true);
       expect(report.result, TestResult.Detected);
       expect(mock.argLine.any((l) => l.contains('out')), isTrue);
@@ -155,7 +155,7 @@ void main() async {
         cmd.directory = dir.path;
         cmd.timeout = const Duration(seconds: 2);
         config.commands.add(cmd);
-        final runner = TestRunner();
+        final runner = TestRunner()..allowLocalFull = true;
         final report = await runner.run(
           config,
           MockSystemInteractions(),
@@ -193,7 +193,10 @@ void main() async {
           ..timeout = const Duration(seconds: 20),
       );
       final stopwatch = Stopwatch()..start();
-      final report = await TestRunner().run(config, mock);
+      final report = await (TestRunner()..allowLocalFull = true).run(
+        config,
+        mock,
+      );
       stopwatch.stop();
       expect(report.result, TestResult.Detected);
       expect(report.killingTest, 'failing test');
@@ -208,7 +211,10 @@ void main() async {
           ..reporter = 'json'
           ..timeout = const Duration(seconds: 2),
       );
-      final report = await TestRunner().run(config, mock);
+      final report = await (TestRunner()..allowLocalFull = true).run(
+        config,
+        mock,
+      );
       expect(report.result, TestResult.Detected);
       expect(report.killingTest, 'failing test');
     });
@@ -227,7 +233,10 @@ void main() async {
           ..reporter = 'json'
           ..timeout = const Duration(seconds: 20),
       );
-      final report = await TestRunner().run(config, mock);
+      final report = await (TestRunner()..allowLocalFull = true).run(
+        config,
+        mock,
+      );
       expect(report.result, TestResult.Detected);
       final childPid = int.parse(File(pidFile).readAsStringSync());
       var alive = await _processIsAlive(childPid);
@@ -247,7 +256,10 @@ void main() async {
           ..retry = 1
           ..timeout = const Duration(seconds: 20),
       );
-      final report = await TestRunner().run(config, mock);
+      final report = await (TestRunner()..allowLocalFull = true).run(
+        config,
+        mock,
+      );
       expect(report.result, TestResult.Undetected);
       expect(report.killingTest, isNull);
     });
@@ -260,7 +272,10 @@ void main() async {
           ..reporter = 'json'
           ..timeout = const Duration(seconds: 20),
       );
-      final report = await TestRunner().run(config, mock);
+      final report = await (TestRunner()..allowLocalFull = true).run(
+        config,
+        mock,
+      );
       expect(report.result, TestResult.Detected);
       expect(report.killingTest, 'flaky test');
     });
@@ -273,7 +288,10 @@ void main() async {
           ..reporter = 'json'
           ..timeout = const Duration(seconds: 20),
       );
-      final report = await TestRunner().run(config, mock);
+      final report = await (TestRunner()..allowLocalFull = true).run(
+        config,
+        mock,
+      );
       expect(report.result, TestResult.Undetected);
       expect(report.killingTest, isNull);
     });
@@ -299,7 +317,7 @@ void main() async {
             ..timeout = const Duration(seconds: 30),
         );
         await expectLater(
-          mutations.checkTests(config, TestRunner()),
+          mutations.checkTests(config, TestRunner()..allowLocalFull = true),
           throwsA(isA<MutationError>()),
         );
         expect(

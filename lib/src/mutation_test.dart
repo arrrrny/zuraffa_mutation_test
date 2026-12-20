@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:zuraffa_mutation_test/src/core/core.dart';
+import 'package:zuraffa_mutation_test/src/core/local_scope_policy.dart';
 import 'package:zuraffa_mutation_test/src/core/ast_mutation.dart';
 import 'package:zuraffa_mutation_test/src/core/file_mutation_index.dart';
 import 'package:zuraffa_mutation_test/src/core/test_selection.dart';
@@ -88,6 +89,18 @@ class MutationTest {
 
   /// The checkpoint journal to resume an interrupted sweep from, if enabled.
   final String? resumeFile;
+
+  /// Explicitly permits a full local run for this invocation only.
+  ///
+  /// Local runs without this option or [changedSince] are refused before any
+  /// source is mutated or test process starts. GitHub Actions needs neither.
+  final bool allowLocalFull;
+
+  /// Selects files changed since this Git ref, including working-tree edits
+  /// and untracked files. Cannot be combined with [allowLocalFull].
+  final String? changedSince;
+
+  MutationScopeDecision? _scopeDecision;
 
   /// The coverage input file, kept to fingerprint the coverage data.
   String? coveragePath;
@@ -276,6 +289,8 @@ class MutationTest {
     this.cacheDirectory,
     this.cacheReadOnly = false,
     this.resumeFile,
+    this.allowLocalFull = false,
+    this.changedSince,
   }) : projectRoot = projectRoot ?? Directory.current.path {
     if (concurrency < 1) {
       throw ArgumentError.value(concurrency, 'concurrency', 'must be >= 1');
@@ -311,6 +326,13 @@ class MutationTest {
   ///
   /// During testing, a new process will be spawned for each given command.
   Future<bool> runMutationTest() async {
+    await _authorizeScope();
+    if (_isEmptyChangedScope) {
+      system.writeLine(
+        'No changed files in the selected scope; nothing to mutate.',
+      );
+      return true;
+    }
     _initializeIncrementalState();
     try {
       final mutationPlan = await plan(withSession: true);
@@ -484,10 +506,20 @@ class MutationTest {
 
   /// Counts all mutations done by all input files
   Future<int> count() async {
+    await _authorizeScope();
+    if (_isEmptyChangedScope) {
+      system.writeLine(
+        'No changed files in the selected scope; nothing to mutate.',
+      );
+      return 0;
+    }
     var totalCount = 0;
     var fileCount = 0;
     for (final file in inputs) {
       final data = _createMutationDataFromMembers(file, false);
+      if (_hasChangedScope && data.configuration.files.isEmpty) {
+        continue;
+      }
       for (final current in data.configuration.files) {
         totalCount += await _readFileAndCountMutations(current, data);
         fileCount += 1;
@@ -495,6 +527,10 @@ class MutationTest {
     }
     if (inputs.isEmpty) {
       final data = _createMutationDataFromMembers('', true);
+      if (_hasChangedScope && data.configuration.files.isEmpty) {
+        system.writeLine('Found 0 mutations in 0 source files!');
+        return 0;
+      }
       for (final current in data.configuration.files) {
         totalCount += await _readFileAndCountMutations(current, data);
         fileCount += 1;
@@ -528,6 +564,7 @@ class MutationTest {
   /// The returned [MutantPlan] is consumed by [runMutationTest] so the run
   /// phase performs zero duplicate reads or parses.
   Future<MutantPlan> plan({bool withSession = false}) async {
+    await _authorizeScope();
     final mutants = <MutantDescriptor>[];
     _plannedFiles.clear();
     final files = inputs.isNotEmpty ? inputs : const [''];
@@ -538,6 +575,9 @@ class MutationTest {
         useDefaultConfig,
         withSession: withSession,
       );
+      if (_hasChangedScope && data.configuration.files.isEmpty) {
+        continue;
+      }
       for (final current in data.configuration.files) {
         final source = system.readFile(current.path);
         data.filename = current;
@@ -598,6 +638,26 @@ class MutationTest {
   /// You must call count() or runMutationTest() first.
   int get total => bar.total.maximum;
 
+  bool get _hasChangedScope =>
+      _scopeDecision?.authorization == MutationScopeAuthorization.changed;
+
+  bool get _isEmptyChangedScope =>
+      _hasChangedScope && _scopeDecision!.changedFiles.isEmpty;
+
+  Future<void> _authorizeScope() async {
+    if (_scopeDecision != null || dry && changedSince == null) {
+      return;
+    }
+    _scopeDecision = await const GitMutationScopePolicy().authorize(
+      context: Platform.environment['GITHUB_ACTIONS'] == 'true'
+          ? MutationRunContext.hosted
+          : MutationRunContext.local,
+      allowLocalFull: allowLocalFull,
+      changedSince: changedSince,
+      projectRoot: projectRoot,
+    );
+  }
+
   MutationData _createMutationDataFromMembers(
     String file,
     bool useDefaultConfig, {
@@ -637,7 +697,9 @@ class MutationTest {
   }) {
     final configuration = Configuration(system, dry);
     configuration.engine = engine;
-    final tests = platformFactory.createTestRunner();
+    configuration.scopeDecision = _scopeDecision;
+    final tests = platformFactory.createTestRunner()
+      ..allowLocalFull = allowLocalFull;
     reporter.addInputFile(inputFile);
     _activeTestRunners.add(tests);
     if (ruleFiles != null && ruleFiles.isNotEmpty) {
@@ -679,6 +741,27 @@ class MutationTest {
     configuration.alwaysRunTests = alwaysRunTests
         .map((pattern) => PathMatcher(pattern, false))
         .toList();
+    final decision = _scopeDecision;
+    if (decision != null &&
+        decision.authorization == MutationScopeAuthorization.changed) {
+      const GitMutationScopePolicy().restrictToChangedFiles(
+        configuration,
+        decision.changedFiles,
+        projectRoot: projectRoot,
+      );
+      if (configuration.files.isEmpty) {
+        return MutationData(
+          configuration,
+          tests,
+          TargetFile('', []),
+          '',
+          reporter,
+          bar,
+          coverageData,
+          projectRoot: projectRoot,
+        );
+      }
+    }
     configuration.inferCommandsIfEmpty();
     configuration.failFastTests = failFastTests;
     configuration.validate();

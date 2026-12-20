@@ -113,6 +113,7 @@ mkdir -p build
       ReportFormat.NONE,
       builtinRules: false,
       quiet: true,
+      allowLocalFull: true,
       schemata: schemata,
     );
     await mutations.runMutationTest();

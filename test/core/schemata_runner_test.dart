@@ -49,6 +49,7 @@ MutationTest createMutationTest() {
     builtinRules: false,
     quiet: true,
     platform: MockPlatformFactory(),
+    allowLocalFull: true,
     schemata: true,
   );
   final factory = mutations.platformFactory as MockPlatformFactory;

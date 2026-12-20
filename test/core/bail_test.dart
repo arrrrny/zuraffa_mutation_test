@@ -47,6 +47,7 @@ MutationTest _createMutationTest({
     builtinRules: true,
     quiet: true,
     platform: MockPlatformFactory(),
+    allowLocalFull: true,
     schemata: schemata,
     maxSurvivors: maxSurvivors,
   );

@@ -76,13 +76,23 @@ void main() {
     }, timeout: const Timeout(Duration(minutes: 5)));
 
     test('exit 2 on a processing error (missing input file)', () async {
-      final (code, _, err) = await _runCli(['-f', 'none', 'no/such/file.xml']);
+      final (code, _, err) = await _runCli([
+        '--allow-local-full',
+        '-f',
+        'none',
+        'no/such/file.xml',
+      ]);
       expect(code, 2);
       expect(err, contains('Error while processing'));
     }, timeout: const Timeout(Duration(minutes: 5)));
 
     test('exit 1 when the quality gate fails (surviving mutants)', () async {
-      final (code, _, _) = await runInWork(['-f', 'none', 'gate.xml']);
+      final (code, _, _) = await runInWork([
+        '--allow-local-full',
+        '-f',
+        'none',
+        'gate.xml',
+      ]);
       expect(code, 1);
     }, timeout: const Timeout(Duration(minutes: 5)));
   });

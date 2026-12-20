@@ -41,6 +41,8 @@ void main(List<String> arguments) async {
   final noCache = 'no-cache';
   final cacheReadOnly = 'cache-read-only';
   final resume = 'resume';
+  final allowLocalFull = 'allow-local-full';
+  final changedSince = 'changed-since';
 
   final shardFlag = 'shard';
   final deterministic = 'deterministic';
@@ -198,6 +200,21 @@ void main(List<String> arguments) async {
       resume,
       help: 'Resumes an interrupted run from the given checkpoint journal',
       valueHelp: 'file',
+    )
+    ..addFlag(
+      allowLocalFull,
+      help:
+          'Explicitly permits a full local mutation run for this invocation only. '
+          'Automation must use --changed-since instead; never enable this by default.',
+      negatable: false,
+      defaultsTo: false,
+    )
+    ..addOption(
+      changedSince,
+      help:
+          'Runs only files changed since this Git ref, including working-tree '
+          'and untracked files. This is the default local automation path.',
+      valueHelp: 'ref',
     )
     ..addOption(
       format,
@@ -383,6 +400,8 @@ void main(List<String> arguments) async {
           : argResults[cache] as String?,
       cacheReadOnly: argResults[cacheReadOnly] as bool,
       resumeFile: argResults[resume] as String?,
+      allowLocalFull: argResults[allowLocalFull] as bool,
+      changedSince: argResults[changedSince] as String?,
     );
 
     registerAbortHandlers(mutations);
