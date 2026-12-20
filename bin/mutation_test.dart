@@ -3,6 +3,8 @@
 // See LICENSE for the full text of the license
 
 import 'package:mutation_test/mutation_test.dart';
+import 'package:mutation_test/src/core/errors.dart';
+import 'package:mutation_test/src/core/shard.dart';
 import 'package:args/args.dart';
 import 'dart:io';
 
@@ -26,6 +28,9 @@ void main(List<String> arguments) async {
   final failFastTests = 'fail-fast-tests';
   final bail = 'bail';
   final maxSurvivors = 'max-survivors';
+
+  final shardFlag = 'shard';
+  final deterministic = 'deterministic';
 
   final parser = ArgParser()
     ..addFlag(help,
@@ -106,8 +111,17 @@ void main(List<String> arguments) async {
     ..addOption(format,
         abbr: 'f',
         help: 'Sets the report file format',
-        allowed: ['html', 'md', 'xml', 'junit', 'xunit', 'all', 'none'],
+        allowed: ['html', 'md', 'xml', 'junit', 'xunit', 'json', 'all', 'none'],
         defaultsTo: 'html')
+    ..addOption(shardFlag,
+        help:
+            'Runs only the slice of the mutant plan for shard <index> of <total> (e.g. "2/8") so a mutation run can be split across CI jobs',
+        valueHelp: 'index/total')
+    ..addFlag(deterministic,
+        help:
+            'Renders machine-readable reports with normalized volatile fields (timestamps, hostname, elapsed times) for byte-identical output',
+        negatable: false,
+        defaultsTo: false)
     ..addMultiOption(rules,
         abbr: 'r',
         help: 'Load the rules from the given XML Document',
@@ -154,6 +168,8 @@ void main(List<String> arguments) async {
     fmt = ReportFormat.JUNIT;
   } else if (reportFormatStr == 'xunit') {
     fmt = ReportFormat.XUNIT;
+  } else if (reportFormatStr == 'json') {
+    fmt = ReportFormat.JSON;
   } else if (reportFormatStr == 'none') {
     fmt = ReportFormat.NONE;
   } else if (reportFormatStr == 'all') {
@@ -169,6 +185,13 @@ void main(List<String> arguments) async {
 
   if (isQuiet) {
     isVerbose = false;
+  }
+
+  Shard? shardSelection;
+  try {
+    shardSelection = Shard.parse(argResults[shardFlag] as String?);
+  } on MutationError catch (e) {
+    handleCommandLineError(parser, e.toString());
   }
 
   final addBuiltin = (ruleDocuments.isNotEmpty &&
@@ -198,6 +221,8 @@ void main(List<String> arguments) async {
         coverage: argResults[coverage] as String?,
         excludeStrings: argResults[excludeStrings] as bool,
         schemata: useSchemata,
+        shard: shardSelection,
+        deterministic: argResults[deterministic] as bool,
         failFastTests: argResults[failFastTests] as bool,
         maxSurvivors: survivorLimit);
 
