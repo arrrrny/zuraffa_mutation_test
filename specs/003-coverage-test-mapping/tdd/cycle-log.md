@@ -31,3 +31,30 @@ Append only. Newest last.
   test/core/mutated_line_test.dart test/core/mutation_iterator_test.dart
   test/configuration/parse_coverage_test.dart` -> 27/27 pass,
   `dart analyze` clean.
+- cycle 4 (red, Part B / issue #34): the Part B work that never landed with
+  PR #22 was recovered: index red tests cherry-picked (b3fb677) and new red
+  tests for the corrected wiring committed (f853135) ->
+  `dart test test/core/per_test_coverage_wiring_test.dart
+  test/configuration/per_test_coverage_test.dart` -> red for the right
+  reason: `Method not found: 'PerTestCoverageIndex'`, `The getter
+  'killingTestFile' isn't defined`, `The method 'commandForTests' isn't
+  defined`, `No named parameter with the name 'perTestCoverage'`.
+- cycle 5 (green): `PerTestCoverageIndex` (kills desc, duration asc, path
+  tie-break, empty paths ignored, `linesOf`), `TestEventMonitor` /
+  `TestReport.killingTestFile` (the runner's `killingTest` is a test NAME,
+  the suite path is the file), `TestRunner.run(testTargets:)` through the new
+  order-preserving `TestSelectionEngine.commandForTests` (`{tests}` expanded,
+  configured roots replaced, never sorted), `MutationData.perTestCoverage`,
+  `MutationTest(perTestCoverage:, writePerTestCoverage:)` recording kills per
+  mutant as project-root-relative test paths and writing the index back, CLI
+  flags `--per-test-coverage` / `--write-per-test-coverage` ->
+  56/58 pass; the two failures were test-side: the engine fixture had no
+  `test/domain` directory (so the root was not recognised) and W2 assumed no
+  kill would be recorded (the adaptive in-run kill IS the feature).
+- cycle 6 (green): fixture fixed, W2 rewritten with a non-killing runner, W4
+  added (null, null, [killer], ... adaptive sequence; list matcher fixed to
+  `anyElement(equals(...))`) -> `dart test test/core/per_test_coverage_wiring_test.dart
+  test/configuration/per_test_coverage_test.dart test/core/test_events_test.dart
+  test/core/test_selection_test.dart test/core/incremental_run_test.dart
+  test/core/parallel_test.dart test/mutation_test_test.dart` -> 58/58 pass,
+  `dart analyze` -> No issues found.
