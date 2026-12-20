@@ -66,6 +66,21 @@ class ReportData {
   /// The number of surviving mutants recorded so far.
   int survivorCount = 0;
 
+  /// Whether the mutant result cache was enabled for this run.
+  bool cacheEnabled = false;
+
+  /// Whether this run resumed from a checkpoint journal.
+  bool resumeEnabled = false;
+
+  /// The number of mutant verdicts replayed from the cache.
+  int cacheHits = 0;
+
+  /// The number of mutants evaluated because the cache had no entry.
+  int cacheMisses = 0;
+
+  /// The number of mutants skipped because the checkpoint journal had them.
+  int resumeSkips = 0;
+
   /// Whether the run was stopped because [maxSurvivors] was reached.
   bool bailTriggered = false;
 

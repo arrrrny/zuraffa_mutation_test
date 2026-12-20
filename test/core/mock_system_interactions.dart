@@ -40,6 +40,9 @@ class MockSystemInteractions extends SystemInteractions {
     argLine.clear();
     argverboseLine.clear();
     rvFileContents.clear();
+    rvFiles = [];
+    rvDirectoryContents.clear();
+    rvDirectories.clear();
     reads = 0;
     writes = 0;
   }
@@ -86,7 +89,8 @@ class MockSystemInteractions extends SystemInteractions {
   /// useRealFileSystem is false. Falls back to [rvFiles].
   Map<String, List<String>> rvDirectoryContents = {};
 
-  /// the directories that exist if useRealFileSystem is false
+  /// The directories that exist if [useRealFileSystem] is false.
+  /// When empty, the real file system decides (the historic behavior).
   Set<String> rvDirectories = {};
 
   @override
@@ -100,20 +104,18 @@ class MockSystemInteractions extends SystemInteractions {
   }
 
   @override
-  bool directoryExists(String path) {
-    if (useRealFileSystem || rvDirectories.isEmpty) {
-      // Tests that do not declare a virtual directory tree keep the old
-      // behavior and see the real filesystem.
-      return super.directoryExists(path);
-    }
-    return rvDirectories.contains(path);
-  }
-
-  @override
   bool fileExists(String path) {
     if (useRealFileSystem) {
       return super.fileExists(path);
     }
     return rvFileContents.containsKey(path);
+  }
+
+  @override
+  bool directoryExists(String path) {
+    if (useRealFileSystem || rvDirectories.isEmpty) {
+      return super.directoryExists(path);
+    }
+    return rvDirectories.contains(path);
   }
 }
