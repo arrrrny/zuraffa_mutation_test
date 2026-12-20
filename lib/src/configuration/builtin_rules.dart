@@ -55,7 +55,7 @@ String _xmlInputs() {
     <!-- working-directory: Where the program is executed. Defaults to . -->
     <!-- timeout: Timeout in seconds. Must be an integer. If not present, the commands will run until they are finished. -->
     <!-- max-memory-mb: Kills the command's whole process tree when its combined memory exceeds this many megabytes. Must be a positive integer. POSIX only. -->
-    <!-- test-stall-timeout: Seconds a single test may run before the whole process tree is killed. Needs the json test events; dart/flutter test commands get --reporter json automatically. Must be a positive integer. -->
+    <!-- test-stall-timeout: Seconds a single test may run before the whole process tree is killed. Needs the json test events; dart/flutter test commands get the json reporter automatically. Must be a positive integer. -->
     <!-- select-tests: static Dart test selection for this command. "imports" runs only the -->
     <!--   test files that transitively import the mutated file. Defaults to --select-tests. -->
     <!--   The token {tests} is replaced by the selected test files. -->
