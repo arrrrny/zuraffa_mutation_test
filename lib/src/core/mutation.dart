@@ -27,7 +27,8 @@ class Mutation {
   Mutation(this.index, this.pattern, {this.id}) {
     if (id != null && id!.contains(_backUpIdPrefix)) {
       throw MutationError(
-          'An id for a rule must not contain "$_backUpIdPrefix"! Got: $id');
+        'An id for a rule must not contain "$_backUpIdPrefix"! Got: $id',
+      );
     }
   }
 
@@ -38,10 +39,14 @@ class Mutation {
   /// [whitelist] and [exclusions] - is given, position checks answer from the
   /// precomputed intervals instead of rescanning every range.
   IterableMutation allMutations(
-      String text, List<Range> whitelist, List<Range> exclusions,
-      {FileMutationIndex? index}) {
+    String text,
+    List<Range> whitelist,
+    List<Range> exclusions, {
+    FileMutationIndex? index,
+  }) {
     return IterableMutation(
-        MutationIterator(this, text, whitelist, exclusions, index: index));
+      MutationIterator(this, text, whitelist, exclusions, index: index),
+    );
   }
 
   String get xUnitId => id != null ? id! : '$_backUpIdPrefix-$index';
