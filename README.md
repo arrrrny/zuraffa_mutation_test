@@ -418,6 +418,8 @@ The program accepts the following command line arguments:
 |                | --fail-fast-tests        | Stops a test command as soon as a test fails (adds --fail-fast and reads the json events of dart/flutter test commands) |
 | -B             | --bail                    | Stops the mutation test run after the first surviving mutant (same as --max-survivors 1)                  |
 |                | --max-survivors=<N>       | Stops the mutation test run after N surviving mutants                                                    |
+| -j             | --concurrency=<N or auto> | Number of mutations that run in parallel. "auto" uses the number of processors (defaults to 1)            |
+|                | --sandbox                 | Runs every mutation in an isolated copy of the project instead of the working tree                       |
 
 The rest are excepted to be paths to input XML configuration files.
 

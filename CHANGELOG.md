@@ -1,3 +1,7 @@
+## Unreleased
+ - Added `-j`/`--concurrency` to run mutations in parallel, each on its own worker in an isolated workspace
+ - Added `--sandbox` to run every mutation in an isolated copy of the project instead of the working tree
+
 ## 1.8.1
  - Added "part" and "part of" to the default exclusion list
  - The test runner will no longer wait for all eternity if a process has a timeout but ignores SIGKILL
