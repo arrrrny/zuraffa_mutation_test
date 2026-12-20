@@ -15,6 +15,8 @@ class TestRunner {
   ///
   /// The method will report aggregate of the result in and some other data.
   /// If [outputOnFailure] is true, the complete command output will be printed in case of failure.
+  /// [environment] is passed to every started process. It is merged with the
+  /// environment of this process. Only the commands matching [include] are run.
   ///
   /// If [allowEarlyKill] is true (the default), commands configured for early
   /// termination are killed as soon as a test failure is streamed on stdout
@@ -22,8 +24,14 @@ class TestRunner {
   /// check of the unmodified sources disables it, so a failing baseline always
   /// produces the complete output.
   Future<TestReport> run(Configuration config, SystemInteractions system,
-      {bool outputOnFailure = false, bool allowEarlyKill = true}) async {
+      {bool outputOnFailure = false,
+      Map<String, String>? environment,
+      bool Function(Command)? include,
+      bool allowEarlyKill = true}) async {
     for (final cmd in config.commands) {
+      if (include != null && !include(cmd)) {
+        continue;
+      }
       final monitorJson =
           allowEarlyKill && cmd.resolvesJsonMonitor(config.failFastTests);
       final arguments = allowEarlyKill
@@ -32,7 +40,8 @@ class TestRunner {
       final report = await _start(cmd, system, arguments,
           monitorJson: monitorJson,
           retry: cmd.resolvesRetry,
-          outputOnFailure: outputOnFailure);
+          outputOnFailure: outputOnFailure,
+          environment: environment);
       if (report.result != TestResult.Undetected) {
         return report;
       }
@@ -48,17 +57,20 @@ class TestRunner {
   /// protocol events and the whole process tree is killed on the first test
   /// failure or load error. [retry] is the number of retries the test runner
   /// performs for a failed test; while retries are possible only final
-  /// failures are acted on.
+  /// failures are acted on. [environment] is passed to the started process.
   Future<TestReport> _start(
       Command cmd, SystemInteractions system, List<String> arguments,
       {bool monitorJson = false,
       int retry = 0,
-      bool outputOnFailure = false}) async {
+      bool outputOnFailure = false,
+      Map<String, String>? environment}) async {
     var timeout = false;
     final stopwatch = Stopwatch();
     stopwatch.start();
     final process = await Process.start(cmd.command, arguments,
-        workingDirectory: cmd.directory, runInShell: Platform.isWindows);
+        workingDirectory: cmd.directory,
+        environment: environment,
+        runInShell: Platform.isWindows);
     _pid = process.pid;
     _started = true;
     var stdout = '';
