@@ -37,7 +37,8 @@ MutationTest createMutationTest(bool addInFile, bool dry) {
 
 const total_mutations = 74;
 const total_writes = total_mutations + 2;
-const total_reads = 2 * 2 + 2;
+// One planning pass: pubspec.yaml plus the two source files.
+const total_reads = 2 + 1;
 
 void main() async {
   group('default config', () {
@@ -47,18 +48,14 @@ void main() async {
       final system = factory.system!;
       final bool foundAll = await mutations.runMutationTest();
       expect(foundAll, false);
-      // runs count then mutations => every file read twice
+      // one planning pass reads every file once
       expect(system.reads, total_reads);
       expect(system.writes, 0);
-      expect(system.argPaths.length, total_reads + 2);
+      expect(system.argPaths.length, total_reads + 1);
       expect(system.argPaths[0], 'lib');
       expect(system.argPaths[1], 'pubspec.yaml');
       expect(system.argPaths[2], file1Path);
       expect(system.argPaths[3], file2Path);
-      expect(system.argPaths[4], 'lib');
-      expect(system.argPaths[5], 'pubspec.yaml');
-      expect(system.argPaths[6], file1Path);
-      expect(system.argPaths[7], file2Path);
       expect(mutations.total, total_mutations);
     });
 
@@ -70,14 +67,11 @@ void main() async {
       expect(foundAll, false);
       expect(system.reads, total_reads);
       expect(system.writes, total_mutations + 2);
-      expect(system.argPaths.length, 84);
+      expect(system.argPaths.length, 80);
       expect(system.argPaths[0], 'lib');
       expect(system.argPaths[1], 'pubspec.yaml');
       expect(system.argPaths[2], file1Path);
       expect(system.argPaths[3], file2Path);
-      expect(system.argPaths[4], 'lib');
-      expect(system.argPaths[5], 'pubspec.yaml');
-      expect(system.argPaths[6], file1Path);
       expect(mutations.total, total_mutations);
     });
 
@@ -117,16 +111,13 @@ void main() async {
       final system = factory.system!;
       final bool foundAll = await mutations.runMutationTest();
       expect(foundAll, false);
-      // runs count then mutations => every file read twice
-      expect(system.argPaths.length, 6);
-      expect(system.reads, 6);
+      // one planning pass reads the config and both files once
+      expect(system.argPaths.length, 3);
+      expect(system.reads, 3);
       expect(system.writes, 0);
       expect(system.argPaths[0], configPath);
       expect(system.argPaths[1], file1Path);
       expect(system.argPaths[2], file2Path);
-      expect(system.argPaths[3], configPath);
-      expect(system.argPaths[4], file1Path);
-      expect(system.argPaths[5], file2Path);
       expect(mutations.total, total_mutations);
     });
 
@@ -136,14 +127,12 @@ void main() async {
       final system = factory.system!;
       final bool foundAll = await mutations.runMutationTest();
       expect(foundAll, false);
-      expect(system.reads, 6);
+      expect(system.reads, 3);
       expect(system.writes, total_mutations + 2);
-      expect(system.argPaths.length, 82);
+      expect(system.argPaths.length, 79);
       expect(system.argPaths[0], configPath);
       expect(system.argPaths[1], file1Path);
       expect(system.argPaths[2], file2Path);
-      expect(system.argPaths[3], configPath);
-      expect(system.argPaths[4], file1Path);
       expect(mutations.total, total_mutations);
     });
 
