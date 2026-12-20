@@ -3,6 +3,7 @@
 // See LICENSE for the full text of the license
 
 import 'package:mutation_test/src/core/core.dart';
+import 'package:mutation_test/src/core/ast_mutation.dart';
 import 'package:mutation_test/src/reports/create_report.dart';
 import 'package:mutation_test/src/reports/report_data.dart';
 import 'package:mutation_test/src/configuration/configuration.dart';
@@ -65,6 +66,9 @@ class MutationTest {
   /// The slice of the mutant plan this run executes (null = all mutants).
   final Shard? shard;
 
+  /// The mutation engine used for Dart source files.
+  final MutationEngine engine;
+
   /// When true, reports are rendered with normalized volatile fields.
   final bool deterministic;
 
@@ -105,6 +109,7 @@ class MutationTest {
       this.excludeStrings = false,
       this.shard,
       this.deterministic = false,
+      this.engine = MutationEngine.regex,
       this.failFastTests = false,
       this.maxSurvivors}) {
     platformFactory = platform ?? PlatformFactory();
@@ -257,6 +262,7 @@ class MutationTest {
       bool addBuiltin = true,
       bool useDefaultConfig = false}) {
     final configuration = Configuration(system, dry);
+    configuration.engine = engine;
     final tests = platformFactory.createTestRunner();
     reporter.addInputFile(inputFile);
     _testRunner = tests;
@@ -265,11 +271,6 @@ class MutationTest {
         configuration.addRulesFromFile(rf);
         reporter.addInputFile(rf);
       }
-    }
-    if (addBuiltin) {
-      system.verboseWriteLine('Adding the builtin default mutation rules!');
-      reporter.addInputFile('Builtin Rules');
-      configuration.parseXMLString(builtinMutationRules());
     }
     if (!useDefaultConfig) {
       if (inputFile.endsWith('.xml')) {
@@ -287,6 +288,15 @@ class MutationTest {
     if (excludeStrings) {
       system.writeLine('[experimental] exclusion of strings is enabled');
       configuration.parseXMLString(dartExcludeStringsConfiguration());
+    }
+    if (addBuiltin) {
+      if (configuration.engine == MutationEngine.ast) {
+        system.verboseWriteLine('Adding the builtin AST mutation rules!');
+        configuration.addAstBuiltinRules();
+      }
+      system.verboseWriteLine('Adding the builtin default mutation rules!');
+      reporter.addInputFile('Builtin Rules');
+      configuration.parseXMLString(builtinMutationRules());
     }
     configuration.inferCommandsIfEmpty();
     configuration.failFastTests = failFastTests;
@@ -338,7 +348,16 @@ class MutationTest {
     var failed = 0;
     var seen = 0;
     final end = limit == null ? null : skip + limit;
-    for (final mutation in data.configuration.mutations) {
+    // The AST engine only applies to Dart sources; every other file keeps
+    // using the text based rules.
+    final useAst = data.configuration.engine == MutationEngine.ast &&
+        data.filename.path.endsWith('.dart');
+    if (useAst) {
+      validateDartSource(data.filename.path, data.contents);
+    }
+    final mutations =
+        useAst ? data.configuration.astMutations : data.configuration.mutations;
+    for (final mutation in mutations) {
       data.results.system.verboseWriteLine('Pattern: ${mutation.pattern}');
       try {
         for (final m in mutation.allMutations(data.contents,

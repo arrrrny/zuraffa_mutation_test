@@ -21,6 +21,7 @@ void main(List<String> arguments) async {
   final output = 'output';
   final coverage = 'coverage';
   final format = 'format';
+  final engine = 'engine';
   final quiet = 'quiet';
   final excludeStrings = 'exclude-strings';
   final failFastTests = 'fail-fast-tests';
@@ -102,6 +103,11 @@ void main(List<String> arguments) async {
         help: 'Sets the report file format',
         allowed: ['html', 'md', 'xml', 'junit', 'xunit', 'json', 'all', 'none'],
         defaultsTo: 'html')
+    ..addOption(engine,
+        help:
+            'Selects the mutation engine for Dart source files: regex (text replacements, default) or ast (AST aware mutations that skip comments, annotations and string literals)',
+        allowed: ['regex', 'ast'],
+        defaultsTo: 'regex')
     ..addOption(shardFlag,
         help:
             'Runs only the slice of the mutant plan for shard <index> of <total> (e.g. "2/8") so a mutation run can be split across CI jobs',
@@ -209,6 +215,9 @@ void main(List<String> arguments) async {
         excludeStrings: argResults[excludeStrings] as bool,
         shard: shardSelection,
         deterministic: argResults[deterministic] as bool,
+        engine: argResults[engine] == 'ast'
+            ? MutationEngine.ast
+            : MutationEngine.regex,
         failFastTests: argResults[failFastTests] as bool,
         maxSurvivors: survivorLimit);
 

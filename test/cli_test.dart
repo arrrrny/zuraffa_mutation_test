@@ -53,4 +53,54 @@ void main() {
     expect(result.exitCode, isNot(0));
     expect(source.readAsStringSync(), _source);
   });
+
+  test('help lists the engine option', () async {
+    final result = await Process.run(Platform.resolvedExecutable,
+        ['run', 'bin/mutation_test.dart', '--help']);
+    expect(result.exitCode, 0);
+    expect(result.stdout, contains('--engine'));
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
+  test('unknown engine value exits with a non zero status', () async {
+    final result = await Process.run(Platform.resolvedExecutable,
+        ['run', 'bin/mutation_test.dart', '--engine=bytecode']);
+    expect(result.exitCode, isNot(0));
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
+  test('ast engine skips string literals end to end', () async {
+    final dir = Directory.systemTemp.createTempSync('engine-cli-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final source = File('${dir.path}/source.dart')
+      ..writeAsStringSync("String f() => 'webview-session';\n");
+    final config = File('${dir.path}/config.xml')
+      ..writeAsStringSync('''<?xml version="1.0" encoding="UTF-8"?>
+<mutations version="1.0">
+  <files>
+    <file>${source.path}</file>
+  </files>
+  <commands>
+    <command group="test">dart --version</command>
+  </commands>
+</mutations>''');
+    Future<int> run(List<String> extra) async {
+      final result = await Process.run(Platform.resolvedExecutable, [
+        'run',
+        'bin/mutation_test.dart',
+        '-f',
+        'none',
+        '-o',
+        '${dir.path}/out',
+        ...extra,
+        config.path
+      ]);
+      return result.exitCode;
+    }
+
+    // The regex engine mutates the '-' inside the string literal, the mutant
+    // survives (dart --version succeeds), so the run is not successful.
+    expect(await run([]), isNot(0));
+    // The AST engine never enters the string literal: no mutants at all.
+    expect(await run(['--engine=ast']), 0);
+    expect(source.readAsStringSync(), "String f() => 'webview-session';\n");
+  }, timeout: const Timeout(Duration(minutes: 5)));
 }

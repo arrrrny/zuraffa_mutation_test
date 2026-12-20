@@ -3,6 +3,7 @@
 // See LICENSE for the full text of the license
 
 import 'package:xml/xml.dart' as xml;
+import 'package:mutation_test/src/core/ast_mutation.dart';
 import 'package:mutation_test/src/core/core.dart';
 import 'package:mutation_test/src/reports/ratings.dart';
 import 'package:mutation_test/src/configuration/path_matcher.dart';
@@ -37,6 +38,21 @@ class Configuration {
 
   /// Lists the excluded sections in files
   List<Range> exclusions;
+
+  /// The mutation engine selected for Dart source files.
+  MutationEngine engine = MutationEngine.regex;
+
+  /// The AST mutation rules, populated when the AST engine is active.
+  List<Mutation> astMutations = [];
+
+  /// AST rule ids disabled through `<engine>` elements.
+  final Set<String> disabledAstRules = {};
+
+  /// Adds the builtin AST rules that were not disabled.
+  void addAstBuiltinRules() {
+    astMutations.addAll(createAstMutations(
+        firstIndex: astMutations.length, disabledRules: disabledAstRules));
+  }
 
   Ratings ratings;
   bool dry;
@@ -140,10 +156,12 @@ class Configuration {
   /// That means at least one input file, one test command and
   /// one mutation rule.
   void validate() {
-    if ((files.isEmpty) || mutations.isEmpty || commands.isEmpty) {
+    if ((files.isEmpty) ||
+        (mutations.isEmpty && astMutations.isEmpty) ||
+        commands.isEmpty) {
       throw MutationError(
           'At least one entry in the configuration for each of the following elements is needed:\n'
-          'files: ${files.length} mutation rules: ${mutations.length} verification commands: ${commands.length}');
+          'files: ${files.length} mutation rules: ${mutations.length + astMutations.length} verification commands: ${commands.length}');
     }
     ratings.sanitize();
   }
@@ -170,6 +188,8 @@ class Configuration {
       _processXMLNode(el, 'directory', _addDirectory);
     });
     system.verboseWriteLine(' ${files.length} input files');
+
+    _processXMLNode(root, 'engine', _parseEngine);
 
     _processXMLNode(root, 'rules', (xml.XmlElement el) {
       _processXMLNode(el, 'literal', _addLiteralRule);
@@ -201,6 +221,46 @@ class Configuration {
       xml.XmlElement root, String type, void Function(xml.XmlElement) functor) {
     for (var element in root.findAllElements(type)) {
       functor(element);
+    }
+  }
+
+  /// Parses an `<engine mode="..."/>` element and its optional `<rule>` children.
+  void _parseEngine(xml.XmlElement element) {
+    final mode = element.getAttribute('mode');
+    if (mode == null) {
+      throw MutationError(
+          '<engine> needs a mode attribute ("regex" or "ast")!');
+    }
+    if (mode == 'regex') {
+      engine = MutationEngine.regex;
+    } else if (mode == 'ast') {
+      engine = MutationEngine.ast;
+    } else {
+      throw MutationError(
+          'Unsupported <engine> mode "$mode"! Use "regex" or "ast".');
+    }
+    _processXMLNode(element, 'rule', _parseAstRuleToggle);
+  }
+
+  /// Parses a `<rule id="..." enabled="true|false"/>` AST rule toggle.
+  void _parseAstRuleToggle(xml.XmlElement element) {
+    final id = element.getAttribute('id');
+    if (id == null) {
+      throw MutationError(
+          'Every <rule> inside <engine> needs an id attribute!');
+    }
+    if (!astRuleDefinitions.any((rule) => rule.id == id)) {
+      throw MutationError('Unknown AST rule id "$id"!\n'
+          'Known rules: ${astRuleDefinitions.map((rule) => rule.id).join(', ')}');
+    }
+    final enabled = element.getAttribute('enabled');
+    if (enabled == null || enabled == 'true') {
+      disabledAstRules.remove(id);
+    } else if (enabled == 'false') {
+      disabledAstRules.add(id);
+    } else {
+      throw MutationError(
+          'The enabled attribute of an AST <rule> must be "true" or "false", got "$enabled"!');
     }
   }
 

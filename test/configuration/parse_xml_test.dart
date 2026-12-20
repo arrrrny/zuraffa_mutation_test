@@ -4,6 +4,8 @@
 
 import 'package:mutation_test/src/configuration/builtin_rules.dart';
 import 'package:mutation_test/src/configuration/configuration.dart';
+import 'package:mutation_test/src/core/ast_mutation.dart';
+import 'package:mutation_test/src/core/errors.dart';
 import 'package:test/test.dart';
 
 import '../core/mock_system_interactions.dart';
@@ -17,6 +19,54 @@ void main() {
     expect(configuration.mutations.length, 32);
     expect(configuration.files.length, 0);
     expect(configuration.commands.length, 0);
+  });
+
+  test('engine mode defaults to regex', () {
+    final configuration = Configuration(mock, true);
+    expect(configuration.engine, MutationEngine.regex);
+  });
+
+  test('engine mode ast is parsed', () {
+    final configuration = Configuration(mock, true);
+    configuration.parseXMLString(_astEngine);
+    expect(configuration.engine, MutationEngine.ast);
+  });
+
+  test('engine mode can be switched back to regex', () {
+    final configuration = Configuration(mock, true);
+    configuration.parseXMLString(_astEngine);
+    configuration.parseXMLString(_regexEngine);
+    expect(configuration.engine, MutationEngine.regex);
+  });
+
+  test('unsupported engine mode is rejected', () {
+    final configuration = Configuration(mock, true);
+    expect(() {
+      configuration.parseXMLString(_invalidEngine);
+    }, throwsA(isA<MutationError>()));
+  });
+
+  test('ast rules can be disabled individually', () {
+    final configuration = Configuration(mock, true);
+    configuration.parseXMLString(_astEngineWithDisabledRule);
+    configuration.addAstBuiltinRules();
+    final ids = configuration.astMutations.map((mutation) => mutation.id);
+    expect(ids, isNot(contains('builtin.ast.arith.add')));
+    expect(ids, contains('builtin.ast.arith.sub'));
+  });
+
+  test('unknown ast rule id is rejected', () {
+    final configuration = Configuration(mock, true);
+    expect(() {
+      configuration.parseXMLString(_unknownAstRule);
+    }, throwsA(isA<MutationError>()));
+  });
+
+  test('ast rules are enabled by default', () {
+    final configuration = Configuration(mock, true);
+    configuration.parseXMLString(_astEngine);
+    configuration.addAstBuiltinRules();
+    expect(configuration.astMutations.length, astRuleDefinitions.length);
   });
 
   test('Parse example string', () {
@@ -342,5 +392,44 @@ String _excludeDirectory = '''
     <directory>lib/**/configuration</directory>
     <directory>test/configuration/*.dart</directory>
   </exclude>
+</mutations>
+''';
+
+String _astEngine = '''
+<?xml version="1.0" encoding="UTF-8"?>
+<mutations version="1.2">
+  <engine mode="ast"/>
+</mutations>
+''';
+
+String _regexEngine = '''
+<?xml version="1.0" encoding="UTF-8"?>
+<mutations version="1.2">
+  <engine mode="regex"/>
+</mutations>
+''';
+
+String _invalidEngine = '''
+<?xml version="1.0" encoding="UTF-8"?>
+<mutations version="1.2">
+  <engine mode="bytecode"/>
+</mutations>
+''';
+
+String _astEngineWithDisabledRule = '''
+<?xml version="1.0" encoding="UTF-8"?>
+<mutations version="1.2">
+  <engine mode="ast">
+    <rule id="builtin.ast.arith.add" enabled="false"/>
+  </engine>
+</mutations>
+''';
+
+String _unknownAstRule = '''
+<?xml version="1.0" encoding="UTF-8"?>
+<mutations version="1.2">
+  <engine mode="ast">
+    <rule id="builtin.ast.does_not_exist" enabled="false"/>
+  </engine>
 </mutations>
 ''';
