@@ -6,6 +6,8 @@ import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
 import 'package:zuraffa_mutation_test/src/core/system_interactions.dart';
 import 'package:zuraffa_mutation_test/src/core/test_selection.dart';
 import 'package:zuraffa_mutation_test/src/core/test_events.dart';
+import 'package:zuraffa_mutation_test/src/core/errors.dart';
+import 'package:zuraffa_mutation_test/src/core/local_scope_policy.dart';
 
 import 'dart:async';
 import 'dart:io';
@@ -13,6 +15,12 @@ import 'dart:convert';
 
 /// Runs the tests for mutations and stores the results.
 class TestRunner {
+  /// Explicitly permits direct local test-process execution.
+  ///
+  /// Engine callers normally receive authorization through
+  /// `Configuration.scopeDecision`; direct runner callers must set this field.
+  bool allowLocalFull = false;
+
   /// Optional mapper for the working directory of every command.
   ///
   /// Parallel workers set this so that each command runs inside their
@@ -115,6 +123,7 @@ class TestRunner {
         effective,
         system,
         arguments,
+        config: config,
         monitorJson: monitorJson,
         retry: effective.resolvesRetry,
         outputOnFailure: outputOnFailure,
@@ -140,6 +149,7 @@ class TestRunner {
     Command cmd,
     SystemInteractions system,
     List<String> arguments, {
+    required Configuration config,
     bool monitorJson = false,
     int retry = 0,
     bool outputOnFailure = false,
@@ -151,6 +161,13 @@ class TestRunner {
     final workingDirectory = mapWorkingDirectory != null
         ? mapWorkingDirectory!(cmd.directory)
         : cmd.directory;
+    if (!_allowsProcess(config)) {
+      throw MutationError(
+        'Local mutation is changed-scope by default. Pass --changed-since <ref> '
+        'for a Git-proven changed slice, or --allow-local-full to explicitly '
+        'permit this full local run. Hosted CI needs neither option.',
+      );
+    }
     final process = await Process.start(
       cmd.command,
       arguments,
@@ -246,6 +263,21 @@ class TestRunner {
       return TestReport(TestResult.Detected, command: cmd);
     }
     return TestReport(TestResult.Undetected);
+  }
+
+  bool _allowsProcess(Configuration config) {
+    if (config.dry) {
+      return true;
+    }
+    final hosted = Platform.environment['GITHUB_ACTIONS'] == 'true';
+    if (hosted) {
+      return true;
+    }
+    final decision = config.scopeDecision;
+    if (decision?.authorization == MutationScopeAuthorization.hosted) {
+      return false;
+    }
+    return allowLocalFull || decision != null;
   }
 
   int _pid = 0;

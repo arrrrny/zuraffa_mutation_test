@@ -291,6 +291,7 @@ void main() {
           builtinRules: true,
           quiet: true,
           platform: factory,
+          allowLocalFull: true,
           coverage: coveragePath,
         );
         await mutations.runMutationTest();

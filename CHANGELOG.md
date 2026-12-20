@@ -1,3 +1,7 @@
+## Unreleased
+ - BREAKING behavior: local full-scope mutation now requires explicit per-invocation consent. Use `--changed-since <ref>` for Git-proven changed-scope automation or `--allow-local-full` for one deliberate maintainer run. Direct API callers use `changedSince:` or `allowLocalFull: true`; ship this in a new major version.
+ - Enforced the same scope decision at the real process boundary, including direct runner calls and sandbox workers. GitHub Actions full and sharded runs, help, version, and dry census retain their existing behavior.
+
 ## 2.0.0
  - BREAKING: requires Dart 3.13 or newer (the AST engine depends on package:analyzer).
  - BREAKING: the package is renamed. `mutation_test` is now `zuraffa_mutation_test`, a maintained fork of

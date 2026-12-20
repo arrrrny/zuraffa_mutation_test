@@ -90,3 +90,15 @@ dart pub add --dev zuraffa_mutation_test
 # imports, if the library API is used:
 #   package:mutation_test/...  →  package:zuraffa_mutation_test/...
 ```
+
+## Local execution migration
+
+The safe-local-scope change is a behavioral breaking change and requires a new major version. Existing CLI and `MutationTest` constructor forms remain source-compatible, but an unattended local full run now fails before mutation or test execution.
+
+- Automation: add `--changed-since <git-ref>` to each invocation.
+- Deliberate maintainer full run: add `--allow-local-full` to that invocation only.
+- Direct API full run: construct `MutationTest(..., allowLocalFull: true)`.
+- Direct API changed scope: construct `MutationTest(..., changedSince: '<git-ref>')`.
+- GitHub Actions: no local option is required; full and sharded hosted runs are unchanged.
+
+Repository configuration and persisted state cannot grant local-full consent.

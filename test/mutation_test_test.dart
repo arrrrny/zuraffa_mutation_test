@@ -153,6 +153,7 @@ MutationTest _mutationTest(MockPlatformFactory platform) {
     false,
     ReportFormat.NONE,
     platform: platform,
+    allowLocalFull: true,
   );
 }
 

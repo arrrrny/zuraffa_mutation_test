@@ -36,17 +36,24 @@ run the tests can be defined in XML documents. The program is fully self contain
 
 ## Quick start
 
-If you are working on a dart project, you can run the binary without any arguments at the root of your project. 
-The application will the assume that "dart test" is the test command and that all files ending with ".dart" in
-the directory lib/ are input files.
+Local automation selects a Git-proven changed scope explicitly. From your project root, select changes since a branch or ref:
 
 ```bash
-# Adds the package 
 dart pub add --dev zuraffa_mutation_test
-dart run mutation_test
+dart run mutation_test --changed-since origin/master
 ```
 
-Running this command may take a long time (hours depending on the size of your code). The output will be written to the directory ./mutation-test-report.
+The selection includes committed changes since the merge base, working-tree edits, and untracked files. Only matching input files are mutated; an empty selection is a no-op. A local invocation without `--changed-since` or `--allow-local-full` fails before modifying sources or starting tests.
+
+A maintainer can deliberately request one full local run:
+
+```bash
+dart run mutation_test --allow-local-full
+```
+
+Do not add that option to automation, merge, release, or default CI commands. GitHub Actions retains full-scope and sharded behavior without either local option. Help, version, and dry census remain available locally; use `--dry --changed-since <ref>` for a changed-scope census.
+
+A full run may take hours depending on the project. Output is written to `./mutation-test-report`.
 The default report format is html. A top-level [report](https://domohuhn.github.io/mutation-test/doc/output/mutation-test-report.html) will be generated listing all input files:
 
 ![Top level report](https://raw.githubusercontent.com/arrrrny/zuraffa_mutation_test/master/doc/top-level-report.png "Top level report")
@@ -61,8 +68,10 @@ The application also supports several command line options:
 ```bash
 # Prints a summary of all command line options:
 dart run mutation_test --help
-# Run the tests defined in "example/config.xml":
-dart run mutation_test example/config.xml
+# Run the tests defined in "example/config.xml" for the changed scope:
+dart run mutation_test --changed-since origin/master example/config.xml
+# Deliberate maintainer-only full local run:
+dart run mutation_test --allow-local-full example/config.xml
 # Or a fully customized test run with a rules file and 3 input files:
 # The rules contained in mutation-rules.xml are always used when testing files.
 # inputset1.xml may define special rules for some files that
@@ -76,9 +85,9 @@ dart run mutation_test -f xunit -o output --rules mutation-rules.xml inputset1.x
 # Split one mutation run into four parallel CI jobs and merge the four
 # generated json reports afterwards (shard 1/4 runs the first quarter
 # of the ordered mutant plan, and so on):
-dart run mutation_test --shard 1/4 -f json example/config.xml
+dart run mutation_test --changed-since origin/master --shard 1/4 -f json example/config.xml
 # Produce a byte-identical json report for identical inputs:
-dart run mutation_test --shard 2/4 -f json --deterministic example/config.xml
+dart run mutation_test --changed-since origin/master --shard 2/4 -f json --deterministic example/config.xml
 ```
 The first command in the section above would produce the following [report](https://domohuhn.github.io/mutation-test/doc/output/mutation-test-report.html).
 Check also the [examples folder](https://github.com/arrrrny/zuraffa_mutation_test/tree/master/example), as it contains the inputs to produce this report.

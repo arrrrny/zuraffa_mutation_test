@@ -53,6 +53,7 @@ void main() {
         '-o',
         '${dir.path}/out',
         '--bail',
+        '--allow-local-full',
         config.path,
       ]);
       expect(result.exitCode, isNot(0));
@@ -98,6 +99,7 @@ void main() {
       final result = await Process.run(Platform.resolvedExecutable, [
         'run',
         'bin/mutation_test.dart',
+        '--allow-local-full',
         '-f',
         'none',
         '-o',

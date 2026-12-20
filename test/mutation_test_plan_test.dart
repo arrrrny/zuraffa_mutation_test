@@ -65,6 +65,7 @@ void main() {
         builtinRules: true,
         quiet: true,
         platform: MockPlatformFactory(),
+        allowLocalFull: true,
       );
       final factory = mt.platformFactory as MockPlatformFactory;
       final system = factory.system!;

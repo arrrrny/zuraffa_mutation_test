@@ -81,6 +81,7 @@ MutationTest _build(
     builtinRules: true,
     quiet: true,
     platform: factory,
+    allowLocalFull: true,
     cacheDirectory: cacheDir,
     selectTests: selection,
   );

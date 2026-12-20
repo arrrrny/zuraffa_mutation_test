@@ -4,6 +4,7 @@
 
 import 'package:xml/xml.dart' as xml;
 import 'package:zuraffa_mutation_test/src/core/ast_mutation.dart';
+import 'package:zuraffa_mutation_test/src/core/local_scope_policy.dart';
 import 'package:zuraffa_mutation_test/src/core/core.dart';
 import 'package:zuraffa_mutation_test/src/reports/ratings.dart';
 import 'package:zuraffa_mutation_test/src/configuration/path_matcher.dart';
@@ -50,6 +51,9 @@ class Configuration {
 
   /// The mutation engine selected for Dart source files.
   MutationEngine engine = MutationEngine.regex;
+
+  /// The scope authorization shared by primary and sandbox test runners.
+  MutationScopeDecision? scopeDecision;
 
   /// The AST mutation rules, populated when the AST engine is active.
   List<Mutation> astMutations = [];

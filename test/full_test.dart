@@ -20,6 +20,7 @@ MutationTest createMutationTest(bool addInFile, bool dry) {
     builtinRules: true,
     quiet: true,
     platform: MockPlatformFactory(),
+    allowLocalFull: true,
   );
 
   final factory = mutations.platformFactory as MockPlatformFactory;

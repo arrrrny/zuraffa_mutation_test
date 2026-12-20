@@ -310,6 +310,7 @@ class _Harness {
       builtinRules: true,
       quiet: true,
       platform: factory,
+      allowLocalFull: true,
       perTestCoverage: load ? 'per-test.json' : null,
       writePerTestCoverage: writeTo,
     );
