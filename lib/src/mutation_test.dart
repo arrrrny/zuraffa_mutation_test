@@ -48,6 +48,14 @@ class MutationTest {
   /// If strings should be excluded.
   bool excludeStrings;
 
+  /// If the mutants should be compiled once and switched at runtime.
+  ///
+  /// Experimental optimization: instead of rewriting the source file for every
+  /// mutant, all mutants of a batch are injected at once behind a runtime
+  /// switch reading [activeMutantEnvironmentVariable]. Mutants that cannot be
+  /// expressed that way fall back to the classic per mutant path.
+  final bool schemata;
+
   /// Stops test commands on the first failing test.
   final bool failFastTests;
 
@@ -103,6 +111,7 @@ class MutationTest {
       PlatformFactory? platform,
       String? coverage,
       this.excludeStrings = false,
+      this.schemata = false,
       this.shard,
       this.deterministic = false,
       this.failFastTests = false,
@@ -192,15 +201,19 @@ class MutationTest {
         continue;
       }
 
-      final failed =
-          await _doMutationTests(data, skip: shardOffset, limit: shardCount);
-      data.bar.endFile(failed);
+      try {
+        final failed = await _doMutationTests(data,
+            schemata: schemata, skip: shardOffset, limit: shardCount);
+        data.bar.endFile(failed);
+      } finally {
+        // restore original, no matter what happened
+        if (!dry) {
+          system.writeFile(current.path, source);
+        }
+      }
       if (dry) {
         continue;
       }
-
-      // restore original
-      system.writeFile(current.path, source);
       if (!_continue) {
         break;
       }
@@ -328,13 +341,25 @@ class MutationTest {
   /// using all mutation rules in [data] and then the tests are run.
   /// Returns the number of undetected mutations.
   ///
+  /// If [schemata] is set, the mutants of a file are compiled together and
+  /// switched at runtime instead of rewriting the file for every mutant.
+  ///
   /// [skip] and [limit] select the slice of this file's mutations to run
   /// (shard support); the default runs all.
   Future<int> _doMutationTests(MutationData data,
       {Future<bool> Function(MutationData data, MutatedCode mutated) functor =
           _runTest,
+      bool schemata = false,
       int skip = 0,
       int? limit}) async {
+    if (schemata && !data.configuration.dry) {
+      final mutants = _collectMutants(data);
+      final end = limit == null ? mutants.length : skip + limit;
+      return _doSchemataTests(
+          data,
+          mutants.sublist(
+              skip.clamp(0, mutants.length), end.clamp(0, mutants.length)));
+    }
     var failed = 0;
     var seen = 0;
     final end = limit == null ? null : skip + limit;
@@ -359,11 +384,7 @@ class MutationTest {
           if (result) {
             failed += 1;
           }
-          if (data.results.bailTriggered) {
-            _bailTriggered = true;
-            _continue = false;
-            data.results.system.writeLine(
-                'Bail limit reached: ${data.results.maxSurvivors} surviving mutant(s). Stopping the mutation test run.');
+          if (_checkBail(data)) {
             return failed;
           }
         }
@@ -375,6 +396,220 @@ class MutationTest {
         }
         throw MutationError(
             '$errorText"${mutation.pattern}"\n\n $e \n\n Rerun with -v to see a more detailed report.');
+      }
+    }
+    return failed;
+  }
+
+  /// Collects every mutant of the current file, in the same deterministic
+  /// order the classic path visits them.
+  List<MutatedCode> _collectMutants(MutationData data) {
+    final mutants = <MutatedCode>[];
+    for (final mutation in data.configuration.mutations) {
+      data.results.system.verboseWriteLine('Pattern: ${mutation.pattern}');
+      try {
+        for (final m in mutation.allMutations(data.contents,
+            data.filename.whitelist, data.configuration.exclusions)) {
+          data.results.system.verboseWriteLine('${m.line}');
+          mutants.add(m);
+        }
+      } catch (e) {
+        var errorText =
+            'There was an error while processing file "${data.filename.path}" with pattern ';
+        if (mutation.id != null) {
+          errorText += '(id: "${mutation.id}") ';
+        }
+        throw MutationError(
+            '$errorText"${mutation.pattern}"\n\n $e \n\n Rerun with -v to see a more detailed report.');
+      }
+    }
+    return mutants;
+  }
+
+  /// Runs [mutants] in schemata mode.
+  ///
+  /// The mutants that share a non overlapping span are injected into one
+  /// instrumented file, compiled once and then evaluated by switching
+  /// [activeMutantEnvironmentVariable]. Everything that cannot be expressed as
+  /// a runtime switch is run through the classic path, so the verdicts are the
+  /// same as in classic mode.
+  Future<int> _doSchemataTests(
+      MutationData data, List<MutatedCode> mutants) async {
+    final path = data.filename.path;
+    final source = data.contents;
+    var failed = 0;
+    if (!path.endsWith('.dart')) {
+      system.writeLine(
+          '[schemata] "$path" is not a Dart file - falling back to classic mode.');
+      for (final m in mutants) {
+        if (!_continue) {
+          return failed;
+        }
+        if (await _runTest(data, m)) {
+          failed += 1;
+        }
+        if (_checkBail(data)) {
+          return failed;
+        }
+      }
+      return failed;
+    }
+
+    final byId = <String, MutatedCode>{};
+    final schemaMutants = <SchemaMutant>[];
+    for (var i = 0; i < mutants.length; i++) {
+      final m = mutants[i];
+      if (!data.coverageData.isCoveredByTests(path, m.line.line)) {
+        data.results
+            .addTestReport(path, m.line, TestReport(TestResult.NotCovered));
+        failed += 1;
+        continue;
+      }
+      byId['m$i'] = m;
+      schemaMutants.add(
+          SchemaMutant.fromMutatedCode('m$i', m.start, m.end, m.text, source));
+    }
+
+    final plan = SchemaEngine.plan(source, schemaMutants);
+    final classic = <MutatedCode>[];
+    for (final fallback in plan.fallbacks) {
+      system.verboseWriteLine(
+          '[schemata] classic fallback for ${fallback.mutant.id}: ${fallback.reason}');
+      classic.add(byId[fallback.mutant.id]!);
+    }
+    system.verboseWriteLine('[schemata] ${plan.guardedCount} mutants in '
+        '${plan.batches.length} schema batches, ${classic.length} classic fallbacks');
+
+    for (final batch in plan.batches) {
+      if (!_continue) {
+        break;
+      }
+      final result = await _runSchemaBatch(data, source, batch, byId);
+      if (result == null) {
+        failed += await _isolateSchemaBatch(data, source, batch, byId, classic);
+      } else {
+        failed += result;
+      }
+      if (_checkBail(data)) {
+        return failed;
+      }
+    }
+    for (final m in classic) {
+      if (!_continue) {
+        break;
+      }
+      if (await _runTest(data, m)) {
+        failed += 1;
+      }
+      if (_checkBail(data)) {
+        return failed;
+      }
+    }
+    return failed;
+  }
+
+  /// Mirrors the classic bail handling for the schemata path.
+  ///
+  /// Returns true - and stops starting new tests - once the survivor limit
+  /// has been reached.
+  bool _checkBail(MutationData data) {
+    if (!data.results.bailTriggered) {
+      return false;
+    }
+    _bailTriggered = true;
+    _continue = false;
+    data.results.system.writeLine(
+        'Bail limit reached: ${data.results.maxSurvivors} surviving mutant(s). Stopping the mutation test run.');
+    return true;
+  }
+
+  /// Instruments, compiles and runs one schema [batch].
+  ///
+  /// Returns the number of undetected mutants, or null if the instrumented
+  /// source did not compile or did not pass the tests with no active mutant.
+  /// In that case the caller isolates the batch.
+  Future<int?> _runSchemaBatch(MutationData data, String source,
+      List<SchemaGuard> batch, Map<String, MutatedCode> byId) async {
+    final path = data.filename.path;
+    final instrumented = SchemaEngine.render(source, batch);
+    data.results.system.writeFile(path, instrumented);
+    try {
+      final compile = await data.test.run(
+          data.configuration, data.results.system,
+          include: (cmd) => cmd.group == 'compile',
+          environment: {activeMutantEnvironmentVariable: ''});
+      if (compile.result != TestResult.Undetected) {
+        system.verboseWriteLine(
+            '[schemata] compilation failed for a batch of ${batch.length} mutants - isolating');
+        return null;
+      }
+      final baseline = await data.test.run(
+          data.configuration, data.results.system,
+          outputOnFailure: true,
+          include: (cmd) => cmd.group != 'compile',
+          environment: {activeMutantEnvironmentVariable: ''});
+      if (baseline.result != TestResult.Undetected) {
+        system.verboseWriteLine(
+            '[schemata] baseline failed for a batch of ${batch.length} mutants - isolating');
+        return null;
+      }
+      var failed = 0;
+      for (final guard in batch) {
+        if (!_continue || data.results.bailTriggered) {
+          break;
+        }
+        final timer = Stopwatch()..start();
+        final report = await data.test.run(
+            data.configuration, data.results.system,
+            include: (cmd) => cmd.group != 'compile',
+            environment: {activeMutantEnvironmentVariable: guard.mutant.id});
+        timer.stop();
+        final mutated = byId[guard.mutant.id]!;
+        mutated.line.elapsed = timer.elapsed;
+        data.results.addTestReport(path, mutated.line, report);
+        data.bar.increment();
+        data.bar.render();
+        if (report.result == TestResult.Undetected) {
+          failed += 1;
+          if (data.results.maxSurvivors != null) {
+            data.results.survivorCount += 1;
+            if (data.results.survivorCount >= data.results.maxSurvivors!) {
+              data.results.bailTriggered = true;
+            }
+          }
+        }
+      }
+      return failed;
+    } finally {
+      data.results.system.writeFile(path, source);
+    }
+  }
+
+  /// Binary searches the failing [batch] for the mutants that cannot live in
+  /// the same instrumented file. Mutants that keep failing alone are appended
+  /// to [classic].
+  Future<int> _isolateSchemaBatch(
+      MutationData data,
+      String source,
+      List<SchemaGuard> batch,
+      Map<String, MutatedCode> byId,
+      List<MutatedCode> classic) async {
+    if (batch.length == 1) {
+      classic.add(byId[batch.first.mutant.id]!);
+      return 0;
+    }
+    final middle = batch.length ~/ 2;
+    var failed = 0;
+    for (final half in [batch.sublist(0, middle), batch.sublist(middle)]) {
+      if (!_continue) {
+        classic.addAll(half.map((guard) => byId[guard.mutant.id]!));
+        continue;
+      }
+      final result = await _runSchemaBatch(data, source, half, byId);
+      if (result == null) {
+        failed += await _isolateSchemaBatch(data, source, half, byId, classic);
+      } else {
+        failed += result;
       }
     }
     return failed;

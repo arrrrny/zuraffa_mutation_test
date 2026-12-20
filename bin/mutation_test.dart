@@ -23,6 +23,8 @@ void main(List<String> arguments) async {
   final format = 'format';
   final quiet = 'quiet';
   final excludeStrings = 'exclude-strings';
+  final schemata = 'schemata';
+  final mode = 'mode';
   final failFastTests = 'fail-fast-tests';
   final bail = 'bail';
   final maxSurvivors = 'max-survivors';
@@ -83,6 +85,15 @@ void main(List<String> arguments) async {
             '(experimental) exclude strings without interpolation from the test',
         negatable: false,
         defaultsTo: false)
+    ..addFlag(schemata,
+        help:
+            '(experimental) inject all mutants of a file at once and switch them at runtime by setting MUTATION_TEST_ACTIVE_ID - saves the recompilation per mutant',
+        negatable: false,
+        defaultsTo: false)
+    ..addOption(mode,
+        help: 'Sets the execution mode',
+        allowed: ['classic', 'schemata'],
+        defaultsTo: 'classic')
     ..addFlag(failFastTests,
         help:
             'Stop a test command as soon as a test fails. Adds --fail-fast and streams the json events of dart/flutter test commands',
@@ -187,6 +198,8 @@ void main(List<String> arguments) async {
           argResults.wasParsed(builtin) &&
           (argResults[builtin] as bool)) ||
       (ruleDocuments.isEmpty && (argResults[builtin] as bool));
+  final useSchemata =
+      (argResults[schemata] as bool) || argResults[mode] == 'schemata';
   int? survivorLimit;
   final maxSurvivorsValue = argResults[maxSurvivors] as String?;
   if (maxSurvivorsValue != null) {
@@ -207,6 +220,7 @@ void main(List<String> arguments) async {
         quiet: isQuiet,
         coverage: argResults[coverage] as String?,
         excludeStrings: argResults[excludeStrings] as bool,
+        schemata: useSchemata,
         shard: shardSelection,
         deterministic: argResults[deterministic] as bool,
         failFastTests: argResults[failFastTests] as bool,

@@ -59,5 +59,11 @@ class MutatedCode {
   /// Information about the mutated line.
   MutatedLine line;
 
-  MutatedCode(this.text, this.line);
+  /// Start offset of the mutation in the original text.
+  final int start;
+
+  /// End offset of the mutation in the original text.
+  final int end;
+
+  MutatedCode(this.text, this.line, {this.start = 0, this.end = 0});
 }
