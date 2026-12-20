@@ -17,16 +17,36 @@ class TestEventMonitor {
   /// [retry] is the number of retries the test runner performs for a failed
   /// test. While retries are possible, attempt level failures are ignored:
   /// the runner reports the final result of a test only after the last
-  /// attempt.
-  TestEventMonitor({this.retry = 0});
+  /// attempt. [clock] stamps test starts and is injectable for tests.
+  TestEventMonitor({this.retry = 0, DateTime Function()? clock})
+    : _clock = clock ?? DateTime.now;
 
   /// The number of retries the test runner performs for a failed test.
   final int retry;
+
+  final DateTime Function() _clock;
 
   final StringBuffer _pending = StringBuffer();
   final Map<int, String> _testNames = {};
   final Map<int, int> _testSuites = {};
   final Map<int, String> _suitePaths = {};
+  final Map<int, DateTime> _runningTests = {};
+
+  /// The start time of the oldest test that started and has not finished,
+  /// or null when no test is running.
+  ///
+  /// A test isolate blocked in a synchronous loop never sends its testDone,
+  /// so the age of this timestamp is a wall clock limit the isolate cannot
+  /// disable.
+  DateTime? get oldestRunningTestStart {
+    DateTime? oldest;
+    for (final started in _runningTests.values) {
+      if (oldest == null || started.isBefore(oldest)) {
+        oldest = started;
+      }
+    }
+    return oldest;
+  }
 
   bool _failed = false;
   String? _killingTest;
@@ -116,6 +136,9 @@ class TestEventMonitor {
           final name = test['name'];
           if (id != null && name is String) {
             _testNames[id] = name;
+            if (!_isPseudoTest(name)) {
+              _runningTests[id] = _clock();
+            }
           }
           final suiteId = test['suiteID'];
           if (id != null && suiteId is int) {
@@ -124,6 +147,7 @@ class TestEventMonitor {
         }
         break;
       case 'testDone':
+        _runningTests.remove(_asInt(decoded['testID']));
         final result = decoded['result'];
         if (result == 'failure' || result == 'error') {
           _recordFailure(_asInt(decoded['testID']), _asInt(decoded['time']));
@@ -138,12 +162,18 @@ class TestEventMonitor {
         }
         break;
       case 'done':
+        _runningTests.clear();
         if (decoded['success'] == false) {
           _recordFailure(null);
         }
         break;
     }
   }
+
+  /// package:test emits a synthetic `loading <file>` test per suite while it
+  /// compiles the file. It is not a running test, so it must not age the
+  /// stall clock - a cold compile would otherwise look like a stall.
+  static bool _isPseudoTest(String name) => name.startsWith('loading ');
 
   void _recordFailure(int? testId, [int? durationMs]) {
     _failed = true;

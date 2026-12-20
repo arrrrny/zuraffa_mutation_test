@@ -139,4 +139,78 @@ void main() {
       );
     });
   });
+
+  group('runaway containment attributes', () {
+    test('U24: max-memory-mb parses as megabytes', () {
+      final configuration = _parse(
+        '<command max-memory-mb="128">make</command>',
+      );
+      expect(configuration.commands[0].maxMemoryMb, 128);
+    });
+
+    test('U25: max-memory-mb defaults to no cap', () {
+      final configuration = _parse('<command>make</command>');
+      expect(configuration.commands[0].maxMemoryMb, isNull);
+    });
+
+    test('U26: invalid max-memory-mb throws MutationError', () {
+      for (final value in ['abc', '0', '-1']) {
+        expect(
+          () => _parse('<command max-memory-mb="$value">make</command>'),
+          throwsA(isA<MutationError>()),
+          reason: 'max-memory-mb="$value"',
+        );
+      }
+    });
+
+    test('U27: test-stall-timeout parses as seconds', () {
+      final configuration = _parse(
+        '<command test-stall-timeout="5">make</command>',
+      );
+      expect(
+        configuration.commands[0].testStallTimeout,
+        const Duration(seconds: 5),
+      );
+    });
+
+    test('U28: invalid test-stall-timeout throws MutationError', () {
+      for (final value in ['abc', '0', '-1']) {
+        expect(
+          () => _parse('<command test-stall-timeout="$value">make</command>'),
+          throwsA(isA<MutationError>()),
+          reason: 'test-stall-timeout="$value"',
+        );
+      }
+    });
+
+    test('U29: copyWithArguments preserves both bounds', () {
+      final configuration = _parse(
+        '<command max-memory-mb="64" test-stall-timeout="7">dart test {tests}</command>',
+      );
+      final copy = configuration.commands[0].copyWithArguments([
+        'test/a_test.dart',
+      ]);
+      expect(copy.maxMemoryMb, 64);
+      expect(copy.testStallTimeout, const Duration(seconds: 7));
+    });
+
+    test(
+      'U30: a stall limit appends the json reporter to a dart test command',
+      () {
+        final configuration = _parse(
+          '<command test-stall-timeout="7">dart test</command>',
+        );
+        final args = configuration.commands[0].resolvedArguments(false);
+        expect(args, containsAllInOrder(['--reporter', 'json']));
+      },
+    );
+
+    test('U31: an explicit reporter wins over the stall limit', () {
+      final configuration = _parse(
+        '<command test-stall-timeout="7" reporter="expanded">dart test</command>',
+      );
+      final args = configuration.commands[0].resolvedArguments(false);
+      expect(args, containsAllInOrder(['--reporter', 'expanded']));
+    });
+  });
 }

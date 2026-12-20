@@ -327,4 +327,86 @@ void main() async {
       },
     );
   });
+
+  group('runaway containment', () {
+    test(
+      'U35: max-memory-mb kills a runaway process tree',
+      () async {
+        final dir = Directory.systemTemp.createTempSync('zmt-memory-');
+        addTearDown(() {
+          final leftover = _readPidFile('${dir.path}/hog.pid');
+          if (leftover != null && _isAlive(leftover)) {
+            Process.killPid(leftover, ProcessSignal.sigkill);
+          }
+          dir.deleteSync(recursive: true);
+        });
+        final mock = MockSystemInteractions();
+        final config = Configuration(mock, false);
+        final cmd = Command('memory hog', 'dart', [
+          'test/fixtures/memory_hog_fixture.dart',
+          '${dir.path}/hog.pid',
+        ]);
+        cmd.maxMemoryMb = 128;
+        cmd.timeout = const Duration(seconds: 20);
+        config.commands.add(cmd);
+        final report = await (TestRunner()..allowLocalFull = true).run(
+          config,
+          mock,
+        );
+        expect(report.result, TestResult.Timeout);
+        expect(
+          mock.argLine.any((line) => line.contains('Memory limit')),
+          isTrue,
+          reason: 'the memory cap, not the command timeout, must kill the run',
+        );
+        final pid = _readPidFile('${dir.path}/hog.pid');
+        expect(pid, isNotNull, reason: 'the fixture must record its pid');
+        final gone = await _waitFor(() => !_isAlive(pid!));
+        expect(gone, isTrue, reason: 'the capped tree must be killed');
+      },
+      skip: _posixOnly,
+      timeout: const Timeout(Duration(seconds: 90)),
+    );
+
+    test(
+      'U36: test-stall-timeout kills a test that never finishes',
+      () async {
+        final dir = Directory.systemTemp.createTempSync('zmt-stall-');
+        addTearDown(() {
+          final leftover = _readPidFile('${dir.path}/stall.pid');
+          if (leftover != null && _isAlive(leftover)) {
+            Process.killPid(leftover, ProcessSignal.sigkill);
+          }
+          dir.deleteSync(recursive: true);
+        });
+        final config = Configuration(MockSystemInteractions(), false);
+        final cmd = Command('stalling test', 'dart', [
+          'test/fixtures/stall_fixture.dart',
+          '${dir.path}/stall.pid',
+        ]);
+        cmd.testStallTimeout = const Duration(seconds: 1);
+        cmd.timeout = const Duration(seconds: 30);
+        config.commands.add(cmd);
+        final watch = Stopwatch()..start();
+        final report = await (TestRunner()..allowLocalFull = true).run(
+          config,
+          MockSystemInteractions(),
+        );
+        watch.stop();
+        expect(report.result, TestResult.Timeout);
+        expect(
+          watch.elapsed,
+          lessThan(const Duration(seconds: 20)),
+          reason:
+              'the stall watchdog must fire long before the command timeout',
+        );
+        final pid = _readPidFile('${dir.path}/stall.pid');
+        expect(pid, isNotNull, reason: 'the fixture must record its pid');
+        final gone = await _waitFor(() => !_isAlive(pid!));
+        expect(gone, isTrue, reason: 'the stalled tree must be killed');
+      },
+      skip: _posixOnly,
+      timeout: const Timeout(Duration(seconds: 90)),
+    );
+  });
 }

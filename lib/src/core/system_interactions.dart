@@ -105,6 +105,35 @@ class SystemInteractions {
     File(path).writeAsStringSync(text);
   }
 
+  /// The combined resident set size, in kibibytes, of [pid] and all of its
+  /// descendants, or null when the process table cannot be read.
+  int? processTreeRssKb(int pid) {
+    final lines = _runPs(['-ax', '-o', 'pid=,ppid=,rss=']);
+    if (lines.isEmpty) {
+      return null;
+    }
+    final table = parseProcessTable(lines);
+    if (table.isEmpty) {
+      return null;
+    }
+    final children = <int, List<int>>{};
+    for (final entry in table.entries) {
+      children.putIfAbsent(entry.value.ppid, () => <int>[]).add(entry.key);
+    }
+    var total = 0;
+    final seen = <int>{};
+    final queue = <int>[pid];
+    while (queue.isNotEmpty) {
+      final current = queue.removeLast();
+      if (!seen.add(current)) {
+        continue;
+      }
+      total += table[current]?.rssKb ?? 0;
+      queue.addAll(children[current] ?? const <int>[]);
+    }
+    return total;
+  }
+
   /// Kills the process [pid] together with all of its descendant processes.
   ///
   /// On POSIX the descendant tree is captured before any signal is sent,
@@ -187,6 +216,26 @@ Map<int, String> parseProcessIdentities(List<String> lines) {
 }
 
 final _pidAndStartTime = RegExp(r'^(\d+)\s+(.*)$');
+
+/// Parses `ps -o pid=,ppid=,rss=` output into pid to parent and resident
+/// size (kibibytes). Malformed lines are skipped.
+Map<int, ({int ppid, int rssKb})> parseProcessTable(List<String> lines) {
+  final table = <int, ({int ppid, int rssKb})>{};
+  for (final line in lines) {
+    final parts = line.trim().split(RegExp(r'\s+'));
+    if (parts.length != 3) {
+      continue;
+    }
+    final pid = int.tryParse(parts[0]);
+    final ppid = int.tryParse(parts[1]);
+    final rssKb = int.tryParse(parts[2]);
+    if (pid == null || ppid == null || rssKb == null) {
+      continue;
+    }
+    table[pid] = (ppid: ppid, rssKb: rssKb);
+  }
+  return table;
+}
 
 Map<int, String> _processIdentities() =>
     parseProcessIdentities(_runPs(['-ax', '-o', 'pid=,lstart=']));

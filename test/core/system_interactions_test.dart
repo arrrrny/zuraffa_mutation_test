@@ -212,6 +212,41 @@ void main() {
       expect(names, ['a.dart', 'b.dart', 'c.dart']);
     });
   });
+
+  group('process tree memory', () {
+    test('U32: parseProcessTable maps parent and rss, skipping bad lines', () {
+      final table = parseProcessTable([
+        '  123     1  4096',
+        '456   123  2048',
+        'not a process line',
+        '',
+        '789',
+      ]);
+      expect(table[123], (ppid: 1, rssKb: 4096));
+      expect(table[456], (ppid: 123, rssKb: 2048));
+      expect(table.length, 2);
+    });
+
+    test(
+      'U33: measures the resident memory of a live process tree',
+      () async {
+        final process = await Process.start('sh', ['-c', 'sleep 60 & wait']);
+        addTearDown(() {
+          if (_isAlive(process.pid)) {
+            Process.killPid(process.pid, ProcessSignal.sigkill);
+          }
+        });
+        final rss = SystemInteractions(
+          false,
+          true,
+        ).processTreeRssKb(process.pid);
+        expect(rss, isNotNull);
+        expect(rss! > 0, isTrue);
+      },
+      skip: _posixOnly,
+      timeout: const Timeout(Duration(seconds: 30)),
+    );
+  });
 }
 
 final _posixOnly = Platform.isWindows ? 'POSIX-only process test' : null;

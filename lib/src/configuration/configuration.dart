@@ -465,6 +465,26 @@ class Configuration {
     if (timeout != null) {
       cmd.timeout = Duration(seconds: int.parse(timeout));
     }
+    final maxMemory = element.getAttribute('max-memory-mb');
+    if (maxMemory != null) {
+      final parsed = int.tryParse(maxMemory);
+      if (parsed == null || parsed <= 0) {
+        throw MutationError(
+          'The max-memory-mb attribute of a <command> must be a positive integer, got "$maxMemory"!',
+        );
+      }
+      cmd.maxMemoryMb = parsed;
+    }
+    final stallTimeout = element.getAttribute('test-stall-timeout');
+    if (stallTimeout != null) {
+      final parsed = int.tryParse(stallTimeout);
+      if (parsed == null || parsed <= 0) {
+        throw MutationError(
+          'The test-stall-timeout attribute of a <command> must be a positive integer, got "$stallTimeout"!',
+        );
+      }
+      cmd.testStallTimeout = Duration(seconds: parsed);
+    }
     final selectTests = element.getAttribute('select-tests');
     if (selectTests != null) {
       cmd.selectTests = _parseTestSelection(selectTests);
