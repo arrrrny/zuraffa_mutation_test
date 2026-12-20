@@ -2,8 +2,10 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
 import 'package:mutation_test/src/core/core.dart';
 import 'package:mutation_test/src/core/ast_mutation.dart';
 import 'package:mutation_test/src/core/file_mutation_index.dart';
@@ -15,6 +17,7 @@ import 'package:mutation_test/src/configuration/path_matcher.dart';
 import 'package:mutation_test/src/reports/report_formats.dart';
 import 'package:mutation_test/src/configuration/builtin_rules.dart';
 import 'package:mutation_test/src/configuration/coverage.dart';
+import 'package:mutation_test/src/configuration/per_test_coverage.dart';
 
 /// This is the primary interface for the mutation testing.
 ///
@@ -88,6 +91,15 @@ class MutationTest {
 
   /// The coverage input file, kept to fingerprint the coverage data.
   String? coveragePath;
+
+  /// The per-test coverage index for adaptive test selection (null = every
+  /// mutant runs the file-level suite). Kills are recorded into it during
+  /// the run.
+  PerTestCoverageIndex? perTestCoverage;
+
+  /// Where the updated per-test coverage index is written when the run
+  /// ends, if enabled.
+  final String? writePerTestCoverage;
 
   MutationCache? _cache;
   ResumeJournal? _journal;
@@ -244,6 +256,8 @@ class MutationTest {
     this.quiet = false,
     PlatformFactory? platform,
     String? coverage,
+    String? perTestCoverage,
+    this.writePerTestCoverage,
     this.excludeStrings = false,
     this.concurrency = 1,
     this.sandbox = false,
@@ -278,6 +292,17 @@ class MutationTest {
       coverageData = ProjectLineCoverage.fromLCOV(system.readFile(coverage));
     } else {
       coverageData = ProjectLineCoverage();
+    }
+    if (perTestCoverage != null) {
+      this.perTestCoverage = PerTestCoverageIndex.fromJson(
+        Map<String, dynamic>.from(
+          jsonDecode(system.readFile(perTestCoverage)) as Map,
+        ),
+      );
+    } else if (writePerTestCoverage != null) {
+      // Collecting without loading a previous index: start empty so that
+      // kills are recorded instead of silently dropped.
+      this.perTestCoverage = PerTestCoverageIndex();
     }
   }
 
@@ -402,6 +427,18 @@ class MutationTest {
         deterministic,
         planTotal,
       );
+      if (writePerTestCoverage != null) {
+        final index = perTestCoverage;
+        // Never replace an existing index with `{}`: an empty collection is
+        // only worth writing when there is nothing to lose at that path.
+        if (index != null &&
+            (!index.isEmpty || !system.fileExists(writePerTestCoverage!))) {
+          system.writeFile(
+            writePerTestCoverage!,
+            const JsonEncoder.withIndent('  ').convert(index.toJson()),
+          );
+        }
+      }
       return foundAll && !_bailTriggered;
     } finally {
       _journal?.close();
@@ -667,6 +704,8 @@ class MutationTest {
       bar,
       coverageData,
       session: session,
+      perTestCoverage: perTestCoverage,
+      projectRoot: projectRoot,
     );
   }
 
@@ -1386,17 +1425,50 @@ Future<_MutantOutcome> _evaluate(
   }
   final timer = Stopwatch()..start();
   data.results.system.writeFile(targetPath, mutated.text);
+  final perTest = data.perTestCoverage;
+  final targets = perTest?.orderedTargets(
+    data.filename.path,
+    mutated.line.line,
+  );
   final test = await runner.run(
     data.configuration,
     data.results.system,
     targetFile: data.filename.path,
+    testTargets: (targets == null || targets.isEmpty) ? null : targets,
   );
   timer.stop();
+  final killingTestFile = test.killingTestFile;
+  if (perTest != null && killingTestFile != null) {
+    perTest.recordKill(
+      data.filename.path,
+      mutated.line.line,
+      _rootRelativeTestPath(test.command, killingTestFile, data.projectRoot),
+      test.killingTestDurationMs?.toDouble(),
+    );
+  }
   return _MutantOutcome(
     test,
     timer.elapsed,
     test.result == TestResult.Undetected,
   );
+}
+
+/// Makes a test path reported by the test runner - relative to the working
+/// directory of [command], or absolute - relative to [projectRoot], the frame
+/// the per-test coverage index stores its targets in.
+String _rootRelativeTestPath(
+  Command? command,
+  String reportedPath,
+  String projectRoot,
+) {
+  if (p.isAbsolute(reportedPath)) {
+    return p.normalize(p.relative(reportedPath, from: projectRoot));
+  }
+  final directory = command?.directory;
+  if (directory == null || directory.isEmpty || directory == '.') {
+    return reportedPath;
+  }
+  return p.normalize(p.join(directory, reportedPath));
 }
 
 /// Replays a stored verdict without running the tests.

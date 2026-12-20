@@ -18,6 +18,10 @@ class MockTestRunner extends TestRunner {
   int runCallCount = 0;
   List<Map<String, String>?> environments = [];
 
+  /// The per-test targets of every run call, in call order (null = the
+  /// file-level suite).
+  List<List<String>?> targetsCalls = [];
+
   /// Scripted answers, consumed in order. An entry is either a
   /// [TestReport] to return or an error to throw. Falls back to [rvReport].
   List<Object> scripted = [];
@@ -32,9 +36,11 @@ class MockTestRunner extends TestRunner {
     bool Function(Command)? include,
     bool allowEarlyKill = true,
     String? targetFile,
+    List<String>? testTargets,
   }) async {
     runCallCount++;
     environments.add(environment);
+    targetsCalls.add(testTargets);
     if (scripted.isNotEmpty) {
       final next = scripted.removeAt(0);
       if (next is TestReport) {
@@ -49,6 +55,7 @@ class MockTestRunner extends TestRunner {
     killCallCount = 0;
     runCallCount = 0;
     environments.clear();
+    targetsCalls.clear();
     scripted.clear();
   }
 }

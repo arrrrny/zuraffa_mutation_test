@@ -84,20 +84,12 @@ void main() {
       FileSystemEntity.typeSync(p.join(root, 'lib', 'src', 'deep.dart')),
       FileSystemEntityType.file,
     );
-    expect(
-      FileSystemEntity.typeSync(
-        p.join(root, 'lib', 'b.dart'),
-        followLinks: false,
-      ),
-      FileSystemEntityType.link,
-    );
-    expect(
-      FileSystemEntity.typeSync(
-        p.join(root, 'pubspec.yaml'),
-        followLinks: false,
-      ),
-      FileSystemEntityType.link,
-    );
+    // Non-target files are present in the sandbox. The overlay path links
+    // them; a copy-on-write clone materializes them as real files. Both
+    // satisfy the isolation contract asserted below (writes never reach the
+    // primary tree), so the entity type is deliberately not pinned here.
+    expect(File(p.join(root, 'lib', 'b.dart')).existsSync(), true);
+    expect(File(p.join(root, 'pubspec.yaml')).existsSync(), true);
 
     // Writing the mutated file must never reach the primary working tree.
     File(p.join(root, 'lib', 'a.dart')).writeAsStringSync('mutated');
@@ -150,6 +142,22 @@ void main() {
   test('overlay workspace isolates written files', () async {
     final workspace = await create();
     expectIsolated(workspace);
+    // The portable overlay links non-target files instead of copying them.
+    final root = workspace.root;
+    expect(
+      FileSystemEntity.typeSync(
+        p.join(root, 'lib', 'b.dart'),
+        followLinks: false,
+      ),
+      FileSystemEntityType.link,
+    );
+    expect(
+      FileSystemEntity.typeSync(
+        p.join(root, 'pubspec.yaml'),
+        followLinks: false,
+      ),
+      FileSystemEntityType.link,
+    );
     workspace.dispose();
     expect(Directory(workspace.root).existsSync(), false);
   });
