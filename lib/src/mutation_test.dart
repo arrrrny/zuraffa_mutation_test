@@ -311,19 +311,41 @@ class MutationTest {
         data.test.reportSelection(
             data.configuration, data.results.system, current.path,
             dry: dry);
+        var failed = 0;
+        Object? failure;
+        StackTrace? failureStack;
         try {
-          final failed = await _doMutationTests(data,
+          failed = await _doMutationTests(data,
               pool: pooled,
               schemata: schemata,
               skip: shardOffset,
               limit: shardCount);
-          data.bar.endFile(failed);
-        } finally {
+        } catch (error, stackTrace) {
+          failure = error;
+          failureStack = stackTrace;
+        }
+        if (failure != null || !_continue) {
+          // Let an in-flight test process tree die before the source is
+          // restored: a still running test must not observe the restored file.
+          await _awaitKilledRunners();
+        }
+        if (!dry && pooled == null) {
           // restore original, no matter what happened
-          if (!dry && pooled == null) {
+          try {
             system.writeFile(current.path, source);
+          } catch (restoreError, restoreStack) {
+            if (failure == null) {
+              Error.throwWithStackTrace(restoreError, restoreStack);
+            }
+            // An in-flight failure wins; report the restore error beside it.
+            system.writeLine(
+                'Failed to restore ${current.path}: $restoreError');
           }
         }
+        if (failure != null) {
+          Error.throwWithStackTrace(failure, failureStack!);
+        }
+        data.bar.endFile(failed);
         if (dry) {
           continue;
         }
@@ -334,6 +356,7 @@ class MutationTest {
     } finally {
       pooled?.dispose();
     }
+    await _awaitKilledRunners();
     return data.results.success;
   }
 
@@ -884,6 +907,13 @@ class MutationTest {
     system.writeLine('Abort requested! Waiting for unfinished tasks...');
     for (final runner in _activeTestRunners.toList()) {
       runner.kill();
+    }
+  }
+
+  /// Waits until every in-flight test process tree has finished terminating.
+  Future<void> _awaitKilledRunners() async {
+    for (final runner in _activeTestRunners.toList()) {
+      await runner.whenKilled();
     }
   }
 }
