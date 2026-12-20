@@ -6,6 +6,7 @@ import 'package:mutation_test/src/core/core.dart';
 import 'package:mutation_test/src/reports/create_report.dart';
 import 'package:mutation_test/src/reports/report_data.dart';
 import 'package:mutation_test/src/configuration/configuration.dart';
+import 'package:mutation_test/src/configuration/path_matcher.dart';
 import 'package:mutation_test/src/reports/report_formats.dart';
 import 'package:mutation_test/src/configuration/builtin_rules.dart';
 import 'package:mutation_test/src/configuration/coverage.dart';
@@ -47,6 +48,15 @@ class MutationTest {
 
   /// If strings should be excluded.
   bool excludeStrings;
+
+  /// How tests are selected for a mutation.
+  TestSelection selectTests;
+
+  /// What to do when no test statically depends on a mutated file.
+  UntestedPolicy untestedPolicy;
+
+  /// Test globs that are always run, regardless of the import graph.
+  List<String> alwaysRunTests;
 
   /// If the mutants should be compiled once and switched at runtime.
   ///
@@ -111,6 +121,9 @@ class MutationTest {
       PlatformFactory? platform,
       String? coverage,
       this.excludeStrings = false,
+      this.selectTests = TestSelection.none,
+      this.untestedPolicy = UntestedPolicy.fullSuite,
+      this.alwaysRunTests = const [],
       this.schemata = false,
       this.shard,
       this.deterministic = false,
@@ -201,6 +214,9 @@ class MutationTest {
         continue;
       }
 
+      data.test.reportSelection(
+          data.configuration, data.results.system, current.path,
+          dry: dry);
       try {
         final failed = await _doMutationTests(data,
             schemata: schemata, skip: shardOffset, limit: shardCount);
@@ -301,6 +317,10 @@ class MutationTest {
       system.writeLine('[experimental] exclusion of strings is enabled');
       configuration.parseXMLString(dartExcludeStringsConfiguration());
     }
+    configuration.selectTests = selectTests;
+    configuration.untestedPolicy = untestedPolicy;
+    configuration.alwaysRunTests =
+        alwaysRunTests.map((pattern) => PathMatcher(pattern, false)).toList();
     configuration.inferCommandsIfEmpty();
     configuration.failFastTests = failFastTests;
     configuration.validate();
@@ -654,7 +674,8 @@ Future<bool> _runTest(MutationData data, MutatedCode mutated) async {
   }
   final Stopwatch timer = Stopwatch()..start();
   data.results.system.writeFile(data.filename.path, mutated.text);
-  final test = await data.test.run(data.configuration, data.results.system);
+  final test = await data.test.run(data.configuration, data.results.system,
+      targetFile: data.filename.path);
   timer.stop();
   mutated.line.elapsed = timer.elapsed;
   data.results.addTestReport(data.filename.path, mutated.line, test);

@@ -28,7 +28,8 @@ class MockTestRunner extends TestRunner {
       {bool outputOnFailure = false,
       Map<String, String>? environment,
       bool Function(Command)? include,
-      bool allowEarlyKill = true}) async {
+      bool allowEarlyKill = true,
+      String? targetFile}) async {
     runCallCount++;
     environments.add(environment);
     if (scripted.isNotEmpty) {
