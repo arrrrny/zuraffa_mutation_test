@@ -2,8 +2,8 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
-import 'package:mutation_test/src/reports/create_report.dart';
-import 'package:mutation_test/src/reports/report_formats.dart';
+import 'package:zuraffa_mutation_test/src/reports/create_report.dart';
+import 'package:zuraffa_mutation_test/src/reports/report_formats.dart';
 import 'package:test/test.dart';
 
 import 'create_test_data.dart';

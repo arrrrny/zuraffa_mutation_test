@@ -1,13 +1,13 @@
-import 'package:mutation_test/src/configuration/coverage.dart';
-import 'package:mutation_test/src/core/shard.dart';
-import 'package:mutation_test/src/reports/command_line_report.dart';
-import 'package:mutation_test/src/reports/html_report.dart';
-import 'package:mutation_test/src/reports/json_report.dart';
-import 'package:mutation_test/src/reports/markdown_report.dart';
-import 'package:mutation_test/src/reports/report_data.dart';
-import 'package:mutation_test/src/reports/report_formats.dart';
-import 'package:mutation_test/src/reports/xml_report.dart';
-import 'package:mutation_test/src/reports/xunit_report.dart';
+import 'package:zuraffa_mutation_test/src/configuration/coverage.dart';
+import 'package:zuraffa_mutation_test/src/core/shard.dart';
+import 'package:zuraffa_mutation_test/src/reports/command_line_report.dart';
+import 'package:zuraffa_mutation_test/src/reports/html_report.dart';
+import 'package:zuraffa_mutation_test/src/reports/json_report.dart';
+import 'package:zuraffa_mutation_test/src/reports/markdown_report.dart';
+import 'package:zuraffa_mutation_test/src/reports/report_data.dart';
+import 'package:zuraffa_mutation_test/src/reports/report_formats.dart';
+import 'package:zuraffa_mutation_test/src/reports/xml_report.dart';
+import 'package:zuraffa_mutation_test/src/reports/xunit_report.dart';
 
 /// Creates the test report in directory [outputPath]
 /// in the specified [format] using the [results].

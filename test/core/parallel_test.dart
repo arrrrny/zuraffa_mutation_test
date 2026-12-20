@@ -5,10 +5,10 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:mutation_test/mutation_test.dart';
-import 'package:mutation_test/src/configuration/configuration.dart';
-import 'package:mutation_test/src/core/core.dart';
-import 'package:mutation_test/src/reports/report_data.dart';
+import 'package:zuraffa_mutation_test/mutation_test.dart';
+import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
+import 'package:zuraffa_mutation_test/src/core/core.dart';
+import 'package:zuraffa_mutation_test/src/reports/report_data.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 

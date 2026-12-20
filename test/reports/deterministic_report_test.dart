@@ -2,10 +2,10 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
-import 'package:mutation_test/src/core/shard.dart';
-import 'package:mutation_test/src/reports/json_report.dart';
-import 'package:mutation_test/src/reports/report_data.dart';
-import 'package:mutation_test/src/reports/xunit_report.dart';
+import 'package:zuraffa_mutation_test/src/core/shard.dart';
+import 'package:zuraffa_mutation_test/src/reports/json_report.dart';
+import 'package:zuraffa_mutation_test/src/reports/report_data.dart';
+import 'package:zuraffa_mutation_test/src/reports/xunit_report.dart';
 import 'package:test/test.dart';
 
 import 'create_test_data.dart';

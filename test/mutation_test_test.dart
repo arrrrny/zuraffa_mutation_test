@@ -4,9 +4,9 @@
 
 import 'dart:io';
 
-import 'package:mutation_test/mutation_test.dart';
-import 'package:mutation_test/src/configuration/configuration.dart';
-import 'package:mutation_test/src/core/core.dart';
+import 'package:zuraffa_mutation_test/mutation_test.dart';
+import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
+import 'package:zuraffa_mutation_test/src/core/core.dart';
 import 'package:test/test.dart';
 
 import 'core/mock_platform_factory.dart';

@@ -7,9 +7,9 @@ import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/token.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/diagnostic/diagnostic.dart';
-import 'package:mutation_test/src/core/errors.dart';
-import 'package:mutation_test/src/core/mutation.dart';
-import 'package:mutation_test/src/core/replacements.dart';
+import 'package:zuraffa_mutation_test/src/core/errors.dart';
+import 'package:zuraffa_mutation_test/src/core/mutation.dart';
+import 'package:zuraffa_mutation_test/src/core/replacements.dart';
 
 /// The mutation engine used to produce mutants for a source file.
 enum MutationEngine {

@@ -1,5 +1,5 @@
-import 'package:mutation_test/src/configuration/builtin_rules.dart';
-import 'package:mutation_test/src/configuration/configuration.dart';
+import 'package:zuraffa_mutation_test/src/configuration/builtin_rules.dart';
+import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
 import 'package:test/test.dart';
 
 import '../core/mock_system_interactions.dart';

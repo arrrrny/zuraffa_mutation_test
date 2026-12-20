@@ -4,8 +4,8 @@
 
 import 'dart:io';
 
-import 'package:mutation_test/mutation_test.dart';
-import 'package:mutation_test/src/core/core.dart';
+import 'package:zuraffa_mutation_test/mutation_test.dart';
+import 'package:zuraffa_mutation_test/src/core/core.dart';
 import 'package:test/test.dart';
 
 /// End to end test of the schemata mode against a real Dart fixture.

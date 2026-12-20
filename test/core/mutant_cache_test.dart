@@ -5,11 +5,11 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:mutation_test/src/configuration/configuration.dart';
-import 'package:mutation_test/src/core/commands.dart';
-import 'package:mutation_test/src/core/mutant_cache.dart';
-import 'package:mutation_test/src/core/mutation.dart';
-import 'package:mutation_test/src/core/replacements.dart';
+import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
+import 'package:zuraffa_mutation_test/src/core/commands.dart';
+import 'package:zuraffa_mutation_test/src/core/mutant_cache.dart';
+import 'package:zuraffa_mutation_test/src/core/mutation.dart';
+import 'package:zuraffa_mutation_test/src/core/replacements.dart';
 import 'package:test/test.dart';
 
 import 'mock_system_interactions.dart';

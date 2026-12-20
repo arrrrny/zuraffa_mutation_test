@@ -2,7 +2,7 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
-import 'package:mutation_test/src/core/app_progress_bar.dart';
+import 'package:zuraffa_mutation_test/src/core/app_progress_bar.dart';
 import 'package:test/test.dart';
 
 import 'mock_system_interactions.dart';

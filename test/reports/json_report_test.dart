@@ -5,10 +5,10 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:mutation_test/src/core/core.dart';
-import 'package:mutation_test/src/reports/json_report.dart';
-import 'package:mutation_test/src/reports/report_data.dart';
-import 'package:mutation_test/src/reports/report_formats.dart';
+import 'package:zuraffa_mutation_test/src/core/core.dart';
+import 'package:zuraffa_mutation_test/src/reports/json_report.dart';
+import 'package:zuraffa_mutation_test/src/reports/report_data.dart';
+import 'package:zuraffa_mutation_test/src/reports/report_formats.dart';
 import 'package:test/test.dart';
 
 void main() {

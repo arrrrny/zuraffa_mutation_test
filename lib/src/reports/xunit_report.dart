@@ -2,14 +2,14 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
-import 'package:mutation_test/src/core/commands.dart';
-import 'package:mutation_test/src/core/mutated_line.dart';
-import 'package:mutation_test/src/core/mutation.dart';
-import 'package:mutation_test/src/reports/file_mutation_results.dart';
-import 'package:mutation_test/src/reports/report_data.dart';
-import 'package:mutation_test/src/reports/string_helpers.dart';
-import 'package:mutation_test/src/core/system_interactions.dart';
-import 'package:mutation_test/src/version.dart';
+import 'package:zuraffa_mutation_test/src/core/commands.dart';
+import 'package:zuraffa_mutation_test/src/core/mutated_line.dart';
+import 'package:zuraffa_mutation_test/src/core/mutation.dart';
+import 'package:zuraffa_mutation_test/src/reports/file_mutation_results.dart';
+import 'package:zuraffa_mutation_test/src/reports/report_data.dart';
+import 'package:zuraffa_mutation_test/src/reports/string_helpers.dart';
+import 'package:zuraffa_mutation_test/src/core/system_interactions.dart';
+import 'package:zuraffa_mutation_test/src/version.dart';
 import 'package:xml/xml.dart' as xml;
 
 import 'dart:io' show Platform;

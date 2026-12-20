@@ -12,12 +12,12 @@ library;
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
-export 'package:mutation_test/src/mutation_test.dart';
-export 'package:mutation_test/src/core/ast_mutation.dart';
-export 'package:mutation_test/src/core/concurrency.dart';
-export 'package:mutation_test/src/core/commands.dart'
+export 'package:zuraffa_mutation_test/src/mutation_test.dart';
+export 'package:zuraffa_mutation_test/src/core/ast_mutation.dart';
+export 'package:zuraffa_mutation_test/src/core/concurrency.dart';
+export 'package:zuraffa_mutation_test/src/core/commands.dart'
     show TestSelection, UntestedPolicy;
-export 'package:mutation_test/src/reports/report_formats.dart';
-export 'package:mutation_test/src/configuration/builtin_rules.dart';
-export 'package:mutation_test/src/version.dart';
-export 'package:mutation_test/src/create_license_text.dart';
+export 'package:zuraffa_mutation_test/src/reports/report_formats.dart';
+export 'package:zuraffa_mutation_test/src/configuration/builtin_rules.dart';
+export 'package:zuraffa_mutation_test/src/version.dart';
+export 'package:zuraffa_mutation_test/src/create_license_text.dart';

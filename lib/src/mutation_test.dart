@@ -6,18 +6,18 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
-import 'package:mutation_test/src/core/core.dart';
-import 'package:mutation_test/src/core/ast_mutation.dart';
-import 'package:mutation_test/src/core/file_mutation_index.dart';
-import 'package:mutation_test/src/core/test_selection.dart';
-import 'package:mutation_test/src/reports/create_report.dart';
-import 'package:mutation_test/src/reports/report_data.dart';
-import 'package:mutation_test/src/configuration/configuration.dart';
-import 'package:mutation_test/src/configuration/path_matcher.dart';
-import 'package:mutation_test/src/reports/report_formats.dart';
-import 'package:mutation_test/src/configuration/builtin_rules.dart';
-import 'package:mutation_test/src/configuration/coverage.dart';
-import 'package:mutation_test/src/configuration/per_test_coverage.dart';
+import 'package:zuraffa_mutation_test/src/core/core.dart';
+import 'package:zuraffa_mutation_test/src/core/ast_mutation.dart';
+import 'package:zuraffa_mutation_test/src/core/file_mutation_index.dart';
+import 'package:zuraffa_mutation_test/src/core/test_selection.dart';
+import 'package:zuraffa_mutation_test/src/reports/create_report.dart';
+import 'package:zuraffa_mutation_test/src/reports/report_data.dart';
+import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
+import 'package:zuraffa_mutation_test/src/configuration/path_matcher.dart';
+import 'package:zuraffa_mutation_test/src/reports/report_formats.dart';
+import 'package:zuraffa_mutation_test/src/configuration/builtin_rules.dart';
+import 'package:zuraffa_mutation_test/src/configuration/coverage.dart';
+import 'package:zuraffa_mutation_test/src/configuration/per_test_coverage.dart';
 
 /// This is the primary interface for the mutation testing.
 ///

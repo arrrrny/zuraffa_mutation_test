@@ -2,10 +2,10 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
-import 'package:mutation_test/src/configuration/configuration.dart';
-import 'package:mutation_test/src/core/commands.dart';
-import 'package:mutation_test/src/core/import_graph.dart';
-import 'package:mutation_test/src/core/system_interactions.dart';
+import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
+import 'package:zuraffa_mutation_test/src/core/commands.dart';
+import 'package:zuraffa_mutation_test/src/core/import_graph.dart';
+import 'package:zuraffa_mutation_test/src/core/system_interactions.dart';
 import 'package:path/path.dart' as p;
 
 class _TestArguments {

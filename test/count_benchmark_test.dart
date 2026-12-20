@@ -4,11 +4,11 @@
 
 import 'dart:io';
 
-import 'package:mutation_test/src/configuration/builtin_rules.dart';
-import 'package:mutation_test/src/configuration/configuration.dart';
-import 'package:mutation_test/src/core/system_interactions.dart';
-import 'package:mutation_test/src/mutation_test.dart';
-import 'package:mutation_test/src/reports/report_formats.dart';
+import 'package:zuraffa_mutation_test/src/configuration/builtin_rules.dart';
+import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
+import 'package:zuraffa_mutation_test/src/core/system_interactions.dart';
+import 'package:zuraffa_mutation_test/src/mutation_test.dart';
+import 'package:zuraffa_mutation_test/src/reports/report_formats.dart';
 import 'package:test/test.dart';
 
 String _config(String sourcePath, int exclusionCount) {

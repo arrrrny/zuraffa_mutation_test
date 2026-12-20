@@ -1,11 +1,11 @@
 // Copyright 2021, domohuhn.
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
-import 'package:mutation_test/src/core/commands.dart';
-import 'package:mutation_test/src/configuration/configuration.dart';
-import 'package:mutation_test/src/core/system_interactions.dart';
-import 'package:mutation_test/src/core/test_selection.dart';
-import 'package:mutation_test/src/core/test_events.dart';
+import 'package:zuraffa_mutation_test/src/core/commands.dart';
+import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
+import 'package:zuraffa_mutation_test/src/core/system_interactions.dart';
+import 'package:zuraffa_mutation_test/src/core/test_selection.dart';
+import 'package:zuraffa_mutation_test/src/core/test_events.dart';
 
 import 'dart:async';
 import 'dart:io';

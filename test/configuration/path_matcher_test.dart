@@ -2,8 +2,8 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
-import 'package:mutation_test/src/configuration/path_matcher.dart';
-import 'package:mutation_test/src/core/core.dart';
+import 'package:zuraffa_mutation_test/src/configuration/path_matcher.dart';
+import 'package:zuraffa_mutation_test/src/core/core.dart';
 import 'package:test/test.dart';
 
 void main() {

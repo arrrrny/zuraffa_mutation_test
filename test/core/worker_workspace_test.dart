@@ -5,7 +5,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:mutation_test/src/core/worker_workspace.dart';
+import 'package:zuraffa_mutation_test/src/core/worker_workspace.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 

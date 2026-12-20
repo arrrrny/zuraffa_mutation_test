@@ -4,10 +4,10 @@
 
 import 'dart:io';
 
-import 'package:mutation_test/src/configuration/configuration.dart';
-import 'package:mutation_test/src/core/core.dart';
-import 'package:mutation_test/src/mutation_test.dart';
-import 'package:mutation_test/src/reports/report_formats.dart';
+import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
+import 'package:zuraffa_mutation_test/src/core/core.dart';
+import 'package:zuraffa_mutation_test/src/mutation_test.dart';
+import 'package:zuraffa_mutation_test/src/reports/report_formats.dart';
 import 'package:test/test.dart';
 
 import 'mock_platform_factory.dart';

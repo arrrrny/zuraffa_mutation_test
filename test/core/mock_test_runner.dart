@@ -2,8 +2,8 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
-import 'package:mutation_test/src/configuration/configuration.dart';
-import 'package:mutation_test/src/core/core.dart';
+import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
+import 'package:zuraffa_mutation_test/src/core/core.dart';
 
 class MockTestRunner extends TestRunner {
   int killCallCount = 0;
