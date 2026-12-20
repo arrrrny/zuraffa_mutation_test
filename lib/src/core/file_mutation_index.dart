@@ -2,8 +2,8 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
-import 'package:mutation_test/src/core/range.dart';
-import 'package:mutation_test/src/reports/string_helpers.dart';
+import 'package:zuraffa_mutation_test/src/core/range.dart';
+import 'package:zuraffa_mutation_test/src/reports/string_helpers.dart';
 
 /// Precomputed newline-offset lookup for a single file text.
 ///

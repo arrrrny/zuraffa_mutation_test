@@ -2,11 +2,11 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
-import 'package:mutation_test/src/core/file_mutation_index.dart';
-import 'package:mutation_test/src/core/mutated_line.dart';
-import 'package:mutation_test/src/core/mutation.dart';
-import 'package:mutation_test/src/core/replacements.dart';
-import 'package:mutation_test/src/reports/string_helpers.dart';
+import 'package:zuraffa_mutation_test/src/core/file_mutation_index.dart';
+import 'package:zuraffa_mutation_test/src/core/mutated_line.dart';
+import 'package:zuraffa_mutation_test/src/core/mutation.dart';
+import 'package:zuraffa_mutation_test/src/core/replacements.dart';
+import 'package:zuraffa_mutation_test/src/reports/string_helpers.dart';
 import 'package:test/test.dart';
 
 void main() {

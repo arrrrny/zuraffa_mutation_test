@@ -8,7 +8,7 @@
 // https://pub.dev/packages/dart_pubspec_licenses
 
 /// This package.
-const thisPackage = _mutation_test;
+const thisPackage = _zuraffa_mutation_test;
 
 /// All dependencies including transitive dependencies.
 const allDependencies = <Package>[
@@ -3444,15 +3444,15 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.''',
 );
 
-/// mutation_test 1.7.1
-const _mutation_test = Package(
-  name: 'mutation_test',
+/// zuraffa_mutation_test 2.0.0
+const _zuraffa_mutation_test = Package(
+  name: 'zuraffa_mutation_test',
   description:
-      'A command line application to measure the quality of your test cases by mutating your code and checking if your tests detect the changes.',
-  homepage: 'https://domohuhn.github.io/mutation-test/',
-  repository: 'https://github.com/domohuhn/mutation-test',
+      'A command line application to measure the quality of your test cases by mutating your code and checking if your tests detect the changes. Maintained fork of mutation_test with fail-fast runs, test selection, schemata, parallel workers, caching and an AST-aware engine.',
+  homepage: 'https://github.com/arrrrny/zuraffa_mutation_test',
+  repository: 'https://github.com/arrrrny/zuraffa_mutation_test',
   authors: [],
-  version: '1.7.1',
+  version: '2.0.0',
   spdxIdentifiers: ['BSD-3-Clause'],
   isMarkdown: false,
   isSdk: false,

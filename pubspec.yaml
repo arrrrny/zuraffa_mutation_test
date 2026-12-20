@@ -1,15 +1,16 @@
-name: mutation_test
-description: A command line application to measure the quality of your test cases by mutating your code and checking if your tests detect the changes.
-version: 1.8.1
-homepage: https://domohuhn.github.io/mutation-test/
-repository: https://github.com/domohuhn/mutation-test
-issue_tracker: https://github.com/domohuhn/mutation-test/issues
+name: zuraffa_mutation_test
+description: A command line application to measure the quality of your test cases by mutating your code and checking if your tests detect the changes. Maintained fork of mutation_test with fail-fast runs, test selection, schemata, parallel workers, caching and an AST-aware engine.
+version: 2.0.0
+homepage: https://github.com/arrrrny/zuraffa_mutation_test
+repository: https://github.com/arrrrny/zuraffa_mutation_test
+issue_tracker: https://github.com/arrrrny/zuraffa_mutation_test/issues
 
 environment:
   sdk: '>=3.13.0 <4.0.0'
 
 executables:
   mutation_test:
+  zuraffa_mutation_test:
 
 dependencies:
   args: ^2.3.0
@@ -27,4 +28,3 @@ platforms:
   linux:
   macos:
   windows:
-

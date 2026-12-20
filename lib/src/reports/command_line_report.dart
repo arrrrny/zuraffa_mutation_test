@@ -2,9 +2,9 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
-import 'package:mutation_test/src/reports/report_data.dart';
-import 'package:mutation_test/src/reports/string_helpers.dart';
-import 'package:mutation_test/src/core/system_interactions.dart';
+import 'package:zuraffa_mutation_test/src/reports/report_data.dart';
+import 'package:zuraffa_mutation_test/src/reports/string_helpers.dart';
+import 'package:zuraffa_mutation_test/src/core/system_interactions.dart';
 
 /// Prints the statistics to the command line at the end of the execution.
 /// [reporter] holds the results of the test run that will be formatted to xml

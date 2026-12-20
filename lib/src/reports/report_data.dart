@@ -2,13 +2,13 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
-import 'package:mutation_test/src/core/errors.dart';
-import 'package:mutation_test/src/core/mutated_line.dart';
-import 'package:mutation_test/src/reports/file_mutation_results.dart';
-import 'package:mutation_test/src/core/system_interactions.dart';
-import 'package:mutation_test/src/core/mutation.dart';
-import 'package:mutation_test/src/reports/ratings.dart';
-import 'package:mutation_test/src/core/commands.dart';
+import 'package:zuraffa_mutation_test/src/core/errors.dart';
+import 'package:zuraffa_mutation_test/src/core/mutated_line.dart';
+import 'package:zuraffa_mutation_test/src/reports/file_mutation_results.dart';
+import 'package:zuraffa_mutation_test/src/core/system_interactions.dart';
+import 'package:zuraffa_mutation_test/src/core/mutation.dart';
+import 'package:zuraffa_mutation_test/src/reports/ratings.dart';
+import 'package:zuraffa_mutation_test/src/core/commands.dart';
 
 /// This class holds the results of the mutation test run.
 ///

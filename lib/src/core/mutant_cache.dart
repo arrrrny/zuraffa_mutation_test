@@ -6,11 +6,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'package:mutation_test/src/configuration/configuration.dart';
-import 'package:mutation_test/src/core/commands.dart';
-import 'package:mutation_test/src/core/mutation.dart';
-import 'package:mutation_test/src/core/system_interactions.dart';
-import 'package:mutation_test/src/version.dart';
+import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
+import 'package:zuraffa_mutation_test/src/core/commands.dart';
+import 'package:zuraffa_mutation_test/src/core/mutation.dart';
+import 'package:zuraffa_mutation_test/src/core/system_interactions.dart';
+import 'package:zuraffa_mutation_test/src/version.dart';
 
 /// Computes the hex encoded SHA-256 hash of [text].
 String sha256Hex(String text) {

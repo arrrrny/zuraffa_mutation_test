@@ -2,7 +2,7 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
-import 'package:mutation_test/src/oss_licenses.dart';
+import 'package:zuraffa_mutation_test/src/oss_licenses.dart';
 
 /// Creates the OSS license text of all packages used by this library.
 /// Uses the flutter_oss_licenses package to generate the license information

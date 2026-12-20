@@ -4,12 +4,12 @@
 
 import 'dart:convert';
 
-import 'package:mutation_test/mutation_test.dart';
-import 'package:mutation_test/src/configuration/configuration.dart';
-import 'package:mutation_test/src/configuration/per_test_coverage.dart';
-import 'package:mutation_test/src/core/commands.dart';
-import 'package:mutation_test/src/core/test_events.dart';
-import 'package:mutation_test/src/core/test_selection.dart';
+import 'package:zuraffa_mutation_test/zuraffa_mutation_test.dart';
+import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
+import 'package:zuraffa_mutation_test/src/configuration/per_test_coverage.dart';
+import 'package:zuraffa_mutation_test/src/core/commands.dart';
+import 'package:zuraffa_mutation_test/src/core/test_events.dart';
+import 'package:zuraffa_mutation_test/src/core/test_selection.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 

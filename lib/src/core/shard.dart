@@ -2,7 +2,7 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
-import 'package:mutation_test/src/core/errors.dart';
+import 'package:zuraffa_mutation_test/src/core/errors.dart';
 
 /// A 1-based shard selection out of [total] parallel runs.
 ///

@@ -2,12 +2,12 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
-import 'package:mutation_test/src/configuration/configuration.dart';
-import 'package:mutation_test/src/configuration/coverage.dart';
-import 'package:mutation_test/src/configuration/per_test_coverage.dart';
-import 'package:mutation_test/src/core/mutant_cache.dart';
-import 'package:mutation_test/src/core/test_runner.dart';
-import 'package:mutation_test/src/reports/report_data.dart';
+import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
+import 'package:zuraffa_mutation_test/src/configuration/coverage.dart';
+import 'package:zuraffa_mutation_test/src/configuration/per_test_coverage.dart';
+import 'package:zuraffa_mutation_test/src/core/mutant_cache.dart';
+import 'package:zuraffa_mutation_test/src/core/test_runner.dart';
+import 'package:zuraffa_mutation_test/src/reports/report_data.dart';
 
 import 'app_progress_bar.dart';
 

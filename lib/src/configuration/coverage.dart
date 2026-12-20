@@ -6,7 +6,7 @@ import 'dart:convert';
 
 import 'package:path/path.dart';
 
-import 'package:mutation_test/src/core/errors.dart';
+import 'package:zuraffa_mutation_test/src/core/errors.dart';
 
 /// Coverage data for a file
 class FileCoverage {

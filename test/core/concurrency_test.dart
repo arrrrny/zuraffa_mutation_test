@@ -4,7 +4,7 @@
 
 import 'dart:io';
 
-import 'package:mutation_test/src/core/concurrency.dart';
+import 'package:zuraffa_mutation_test/src/core/concurrency.dart';
 import 'package:test/test.dart';
 
 void main() {

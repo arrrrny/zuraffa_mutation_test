@@ -2,9 +2,9 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
-import 'package:mutation_test/mutation_test.dart';
-import 'package:mutation_test/src/core/commands.dart';
-import 'package:mutation_test/src/core/mutant_plan.dart';
+import 'package:zuraffa_mutation_test/zuraffa_mutation_test.dart';
+import 'package:zuraffa_mutation_test/src/core/commands.dart';
+import 'package:zuraffa_mutation_test/src/core/mutant_plan.dart';
 import 'package:test/test.dart';
 
 import 'core/mock_platform_factory.dart';

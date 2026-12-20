@@ -2,11 +2,11 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
-import 'package:mutation_test/src/configuration/builtin_rules.dart';
-import 'package:mutation_test/src/configuration/configuration.dart';
-import 'package:mutation_test/src/core/ast_mutation.dart';
-import 'package:mutation_test/src/core/errors.dart';
-import 'package:mutation_test/src/core/commands.dart';
+import 'package:zuraffa_mutation_test/src/configuration/builtin_rules.dart';
+import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
+import 'package:zuraffa_mutation_test/src/core/ast_mutation.dart';
+import 'package:zuraffa_mutation_test/src/core/errors.dart';
+import 'package:zuraffa_mutation_test/src/core/commands.dart';
 import 'package:test/test.dart';
 
 import '../core/mock_system_interactions.dart';

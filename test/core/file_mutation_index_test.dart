@@ -4,9 +4,9 @@
 
 import 'dart:io';
 
-import 'package:mutation_test/src/core/file_mutation_index.dart';
-import 'package:mutation_test/src/core/range.dart';
-import 'package:mutation_test/src/reports/string_helpers.dart';
+import 'package:zuraffa_mutation_test/src/core/file_mutation_index.dart';
+import 'package:zuraffa_mutation_test/src/core/range.dart';
+import 'package:zuraffa_mutation_test/src/reports/string_helpers.dart';
 import 'package:test/test.dart';
 
 /// A slow, obviously-correct reference: recompute matches and scan lines

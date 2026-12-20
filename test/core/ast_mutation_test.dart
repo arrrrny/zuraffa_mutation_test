@@ -3,8 +3,8 @@
 // See LICENSE for the full text of the license
 
 import 'package:analyzer/dart/analysis/utilities.dart';
-import 'package:mutation_test/src/core/ast_mutation.dart';
-import 'package:mutation_test/src/core/core.dart';
+import 'package:zuraffa_mutation_test/src/core/ast_mutation.dart';
+import 'package:zuraffa_mutation_test/src/core/core.dart';
 import 'package:test/test.dart';
 
 /// Every mutation text produced by [rules] for [source].

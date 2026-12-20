@@ -1,8 +1,44 @@
-## Unreleased
- - The mutant cache (`--cache`) scopes its environment digest per file through the import graph when every test command runs with `--select-tests=imports`: editing an unrelated library or test no longer invalidates cached verdicts; any doubt falls back to the full-tree digest
- - Added `--per-test-coverage=<json>` / `--write-per-test-coverage=<path>`: a per-test coverage index runs every mutant against the test files executing its line, ordered by past kills and duration (fastest known killer first under `--fail-fast-tests`); lines without data run the file-level suite
- - Added `-j`/`--concurrency` to run mutations in parallel, each on its own worker in an isolated workspace
+## 2.0.0
+ - BREAKING: requires Dart 3.13 or newer (the AST engine depends on package:analyzer).
+ - BREAKING: the package is renamed. `mutation_test` is now `zuraffa_mutation_test`, a maintained fork of
+   domohuhn/mutation-test. Replace `mutation_test:` with `zuraffa_mutation_test:` in your pubspec and
+   `package:mutation_test/` with `package:zuraffa_mutation_test/` in your imports. Both executable names are kept,
+   `mutation_test` and `zuraffa_mutation_test`, so `dart run mutation_test`, the existing binary,
+   the XML configuration format and every report format work unchanged.
+ - Added `--per-test-coverage=<json>` / `--write-per-test-coverage=<path>`: a per-test coverage index runs
+   every mutant against the test files executing its line, ordered by past kills and duration (fastest
+   known killer first under `--fail-fast-tests`); lines without data run the file-level suite
+ - The mutant cache (`--cache`) scopes its environment digest per file through the import graph when every
+   test command runs with `--select-tests=imports`: editing an unrelated library or test no longer
+   invalidates cached verdicts; any doubt falls back to the full-tree digest
+ - Added `--fail-fast-tests`: a test command stops at the first failing test and the json events of
+   dart/flutter test commands are streamed, so a killed mutant no longer runs the whole suite
+ - Added `--select-tests=imports`: static Dart import-graph test selection runs only the test files that
+   transitively import the mutated file; `--untested-policy` and `--always-run-tests` decide what happens
+   when no test imports a file
+ - Added `--schemata` / `--mode=schemata`: all mutants of a file are injected at once and switched at runtime
+   through MUTATION_TEST_ACTIVE_ID, saving one compilation per mutant
+ - Added `-j`/`--concurrency=<N or auto>` to run mutations in parallel, each on its own worker in an isolated workspace
  - Added `--sandbox` to run every mutation in an isolated copy of the project instead of the working tree
+ - Added per-test coverage mapping with adaptive fastest-killer-first test ordering and fixed an off-by-one
+   error in FileCoverage.isUncovered
+ - Added `--cache=<directory>`, `--cache-read-only` and `--no-cache` for a content-addressed mutant result cache
+   and `--resume=<file>` to resume an interrupted run from its checkpoint journal
+ - Added `--engine=ast`, a Dart AST-aware mutation engine that skips comments, annotations and string literals
+   and never emits uncompilable mutants
+ - Added `--shard=<index/total>` to split one mutation run across CI jobs, `-f json` for a structured JSON
+   report and `--deterministic` for byte-identical machine-readable reports
+ - Fixed process-tree leaks on timeout and abort (kill with escalation), crash-safe restoration of mutated
+   files, SIGTERM handling, unbounded stdout/stderr capture and XML command parsing
+ - Fixed PathMatcher matching and crashes, ProgressBar totals, MutationIterator aliasing, HTML escaping in
+   MutatedLine.toHTML() and the order of file listings
+ - Strict analyzer settings (strict-casts, strict-inference, strict-raw-types), clean CLI exit codes,
+   stderr diagnostics and immutable API types
+ - Performance: precomputed exclusion/whitelist intervals and line-offset tables, a single-pass MutantPlan,
+   one LineIndex per file and a non-materializing mutation count for `--dry`
+ - Fixed a RangeError in createMutatedLine for zero-width regex matches at a line boundary
+ - Added a release flow (PUBLISH.md, scripts/release.sh) that runs CI's clean-checkout gate on a pristine
+   clone before anything is published
 
 ## 1.8.1
  - Added "part" and "part of" to the default exclusion list

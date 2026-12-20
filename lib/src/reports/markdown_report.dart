@@ -2,10 +2,10 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
-import 'package:mutation_test/src/reports/report_data.dart';
-import 'package:mutation_test/src/reports/string_helpers.dart';
-import 'package:mutation_test/src/core/system_interactions.dart';
-import 'package:mutation_test/src/version.dart';
+import 'package:zuraffa_mutation_test/src/reports/report_data.dart';
+import 'package:zuraffa_mutation_test/src/reports/string_helpers.dart';
+import 'package:zuraffa_mutation_test/src/core/system_interactions.dart';
+import 'package:zuraffa_mutation_test/src/version.dart';
 
 /// Writes the results of the tests to a markdown file in directory [outPath].
 /// The report will be named "mutation-test-report.md".
