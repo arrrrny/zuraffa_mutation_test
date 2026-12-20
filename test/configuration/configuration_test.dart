@@ -44,8 +44,8 @@ void main() {
     });
 
     test('U18: expected="01" and expected-return="1" agree numerically', () {
-      final configuration = _parse(
-          '<command expected="01" expected-return="1">make</command>');
+      final configuration =
+          _parse('<command expected="01" expected-return="1">make</command>');
       expect(configuration.commands[0].expectedReturnValue, 1);
     });
 
@@ -93,8 +93,7 @@ void main() {
       expect(cmd.arguments.any((a) => a.isEmpty), isFalse);
     });
 
-    test('U16: backslash in double quotes is literal before a normal char',
-        () {
+    test('U16: backslash in double quotes is literal before a normal char', () {
       final configuration =
           _parse(r'<command>dart test --name "matches \d+"</command>');
       final cmd = configuration.commands[0];
