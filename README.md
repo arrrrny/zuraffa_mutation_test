@@ -3,9 +3,9 @@
 [![Dart](https://github.com/arrrrny/zuraffa_mutation_test/actions/workflows/dart.yml/badge.svg)](https://github.com/arrrrny/zuraffa_mutation_test/actions/workflows/dart.yml)
 
 `zuraffa_mutation_test` is the maintained fork of [domohuhn/mutation-test](https://github.com/domohuhn/mutation-test)
-published on pub.dev. It is a drop-in replacement for the `mutation_test` package: the executable keeps its
-name, so `dart run mutation_test`, the `mutation_test` binary, the XML configuration format and every report
-format work unchanged. Only the dependency name changes:
+published on pub.dev. It is a drop-in replacement for the `mutation_test` package: both executable names are
+provided (`mutation_test` and `zuraffa_mutation_test`), so `dart run mutation_test`, the existing binary, the
+XML configuration format and every report format work unchanged. Only the dependency name changes:
 
 ```bash
 dart pub remove mutation_test

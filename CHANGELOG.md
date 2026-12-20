@@ -2,9 +2,15 @@
  - BREAKING: requires Dart 3.13 or newer (the AST engine depends on package:analyzer).
  - BREAKING: the package is renamed. `mutation_test` is now `zuraffa_mutation_test`, a maintained fork of
    domohuhn/mutation-test. Replace `mutation_test:` with `zuraffa_mutation_test:` in your pubspec and
-   `package:mutation_test/` with `package:zuraffa_mutation_test/` in your imports. The executable keeps its
-   name, so `dart run mutation_test`, the `mutation_test` binary, the XML configuration format and every
-   report format work unchanged.
+   `package:mutation_test/` with `package:zuraffa_mutation_test/` in your imports. Both executable names are kept,
+   `mutation_test` and `zuraffa_mutation_test`, so `dart run mutation_test`, the existing binary,
+   the XML configuration format and every report format work unchanged.
+ - Added `--per-test-coverage=<json>` / `--write-per-test-coverage=<path>`: a per-test coverage index runs
+   every mutant against the test files executing its line, ordered by past kills and duration (fastest
+   known killer first under `--fail-fast-tests`); lines without data run the file-level suite
+ - The mutant cache (`--cache`) scopes its environment digest per file through the import graph when every
+   test command runs with `--select-tests=imports`: editing an unrelated library or test no longer
+   invalidates cached verdicts; any doubt falls back to the full-tree digest
  - Added `--fail-fast-tests`: a test command stops at the first failing test and the json events of
    dart/flutter test commands are streamed, so a killed mutant no longer runs the whole suite
  - Added `--select-tests=imports`: static Dart import-graph test selection runs only the test files that

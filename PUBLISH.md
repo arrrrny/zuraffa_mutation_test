@@ -79,7 +79,8 @@ release / verify steps. Never "fix" a refused upload by bumping a version.
 
 ## Replacing `mutation_test` in a consumer package
 
-The executable keeps its name, so CLI invocations (`dart run mutation_test`,
+Both executable names are provided (`mutation_test` and
+`zuraffa_mutation_test`), so CLI invocations (`dart run mutation_test`,
 `mutation_test <config.xml>`, XML configs and report formats) stay as they
 are. Only the dependency changes:
 
