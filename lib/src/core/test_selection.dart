@@ -14,6 +14,35 @@ class _TestArguments {
   _TestArguments(this.roots, this.rootIndexes);
 }
 
+/// The project files a mutant's verdict depends on, as far as the import
+/// graph can prove it: the transitive imports of the mutated file and the
+/// impacted test files with their own transitive imports (helpers, fixtures).
+class CacheScope {
+  CacheScope({required this.dependencies, required this.tests});
+
+  final List<String> dependencies;
+  final List<String> tests;
+}
+
+/// Whether every command of [configuration] is a dart/flutter test command
+/// running with import-graph selection - the precondition for per-file
+/// cache environments. Anything else depends on the whole tree.
+bool canScopeCache(Configuration configuration) {
+  if (configuration.commands.isEmpty) {
+    return false;
+  }
+  for (final command in configuration.commands) {
+    if ((command.selectTests ?? configuration.selectTests) !=
+        TestSelection.imports) {
+      return false;
+    }
+    if (!command.runsDartOrFlutterTests && !command.hasTestsPlaceholder) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /// Applies the static Dart import graph to the configured test commands.
 ///
 /// For a mutated file it computes the test files that can possibly observe
@@ -38,6 +67,50 @@ class TestSelectionEngine {
     return _graphFor().impactedTests(
       targetFile,
       alwaysRun: configuration.alwaysRunTests,
+    );
+  }
+
+  /// The files a mutant in [targetFile] depends on, or null when the
+  /// closure cannot be proven and the caller must use the full tree.
+  ///
+  /// Null when the command does not run with import-graph selection, is not
+  /// a test command, the target or any impacted test has unresolved imports,
+  /// an always-run pattern matches no known test file, or no test observes
+  /// the target (the full suite runs then).
+  CacheScope? cacheScopeFor(Command command, String targetFile) {
+    if (effectiveSelection(command) != TestSelection.imports) {
+      return null;
+    }
+    if (!_isTestCommand(command)) {
+      return null;
+    }
+    final graph = _graphFor();
+    for (final matcher in configuration.alwaysRunTests) {
+      if (!graph.testFiles.any(matcher.matches)) {
+        return null;
+      }
+    }
+    if (graph.hasUnresolvedDependencies(targetFile)) {
+      return null;
+    }
+    final impacted = graph.impactedTests(
+      targetFile,
+      alwaysRun: configuration.alwaysRunTests,
+    );
+    if (impacted.isEmpty) {
+      return null;
+    }
+    final tests = <String>{};
+    for (final test in impacted) {
+      if (graph.hasUnresolvedDependencies(test)) {
+        return null;
+      }
+      tests.add(test);
+      tests.addAll(graph.transitiveDependencies(test));
+    }
+    return CacheScope(
+      dependencies: graph.transitiveDependencies(targetFile),
+      tests: tests.toList()..sort(),
     );
   }
 

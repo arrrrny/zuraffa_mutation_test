@@ -250,4 +250,61 @@ export 'c.dart';
       );
     });
   });
+
+  group('cache scope queries', () {
+    test(
+      'transitiveDependencies is the sorted forward closure minus the target',
+      () {
+        final graph = _graph(
+          files: {
+            'lib/a.dart': "import 'b.dart';\nexport 'c.dart';",
+            'lib/b.dart': "import 'c.dart';",
+            'lib/c.dart': 'int c = 1;',
+            'lib/d.dart': 'int d = 1;',
+          },
+          directories: {
+            'lib': ['lib/a.dart', 'lib/b.dart', 'lib/c.dart', 'lib/d.dart'],
+            'test': [],
+          },
+        );
+        expect(graph.transitiveDependencies('lib/a.dart'), [
+          'lib/b.dart',
+          'lib/c.dart',
+        ]);
+        expect(graph.transitiveDependencies('lib/c.dart'), isEmpty);
+        expect(graph.transitiveDependencies('lib/d.dart'), isEmpty);
+      },
+    );
+
+    test(
+      'hasUnresolvedDependencies flags missing imports and unknown targets',
+      () {
+        final graph = _graph(
+          files: {
+            'lib/a.dart': "import 'b.dart';",
+            'lib/b.dart': "import 'generated.dart';",
+            'test/a_test.dart': "import 'package:pkg/a.dart';",
+          },
+          directories: {
+            'lib': ['lib/a.dart', 'lib/b.dart'],
+            'test': ['test/a_test.dart'],
+          },
+        );
+        expect(graph.hasUnresolvedDependencies('lib/a.dart'), isTrue);
+        expect(graph.hasUnresolvedDependencies('lib/b.dart'), isTrue);
+        expect(graph.hasUnresolvedDependencies('lib/nowhere.dart'), isTrue);
+        // Parsed (queued as an import) but missing on disk: still unprovable.
+        expect(graph.hasUnresolvedDependencies('lib/generated.dart'), isTrue);
+
+        final clean = _graph(
+          files: {'lib/a.dart': "import 'b.dart';", 'lib/b.dart': 'int b = 1;'},
+          directories: {
+            'lib': ['lib/a.dart', 'lib/b.dart'],
+            'test': [],
+          },
+        );
+        expect(clean.hasUnresolvedDependencies('lib/a.dart'), isFalse);
+      },
+    );
+  });
 }

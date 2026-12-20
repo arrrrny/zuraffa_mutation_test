@@ -92,6 +92,39 @@ class CacheEnvironment {
       'project:$project',
     ].join('\n'),
   );
+
+  /// The same environment with the two tree digests replaced by per-file
+  /// ones ([scopedFilesDigest]); commands, SDK, tool, coverage and project
+  /// inputs are shared, so a change to any of them still invalidates all.
+  CacheEnvironment scopedTo({
+    required String dependencies,
+    required String tests,
+  }) {
+    return CacheEnvironment(
+      commands: commands,
+      dependencies: dependencies,
+      tests: tests,
+      sdkVersion: sdkVersion,
+      toolVersion: toolVersion,
+      coverage: coverage,
+      project: project,
+    );
+  }
+}
+
+/// Digest of exactly [files]: sorted, normalized, content hashed, with a
+/// missing file recorded as absent. Used for per-file cache environments
+/// derived from the import graph.
+String scopedFilesDigest(SystemInteractions system, Iterable<String> files) {
+  final sorted = files.map(_normalizedPath).toSet().toList()..sort();
+  final buffer = StringBuffer();
+  for (final file in sorted) {
+    buffer.writeln('file:$file');
+    buffer.writeln(
+      system.fileExists(file) ? sha256Hex(system.readFile(file)) : 'absent',
+    );
+  }
+  return sha256Hex(buffer.toString());
 }
 
 String _commandDigest(Configuration configuration) {
@@ -136,6 +169,36 @@ String _rootsDigest(SystemInteractions system, List<String> roots) {
   return sha256Hex(buffer.toString());
 }
 
+/// The dependency and test roots [createCacheEnvironment] hashes by default -
+/// and the roots whose non-Dart files a scoped environment must keep covering.
+const List<String> defaultDependencyRoots = <String>['lib'];
+const List<String> defaultTestRoots = <String>['test'];
+
+/// Every non-Dart file below [roots], sorted.
+///
+/// The import graph lists Dart files only, but fixtures, goldens and templates
+/// below the same roots still change test outcomes - the full-tree digest
+/// hashed them, so a scoped digest must too.
+List<String> nonDartFiles(SystemInteractions system, Iterable<String> roots) {
+  final files = <String>[];
+  for (final root in roots) {
+    if (!system.directoryExists(root)) {
+      continue;
+    }
+    for (final file in system.listDirectoryContents(
+      root,
+      true,
+      const <RegExp>[],
+    )) {
+      if (!file.endsWith('.dart')) {
+        files.add(file);
+      }
+    }
+  }
+  files.sort();
+  return files;
+}
+
 /// Hashes the contents of [files] that exist.
 ///
 /// A file that does not exist is recorded as absent, so creating it later
@@ -168,8 +231,8 @@ CacheEnvironment createCacheEnvironment({
   required SystemInteractions system,
   required Configuration configuration,
   String? coveragePath,
-  List<String> dependencyRoots = const ['lib'],
-  List<String> testRoots = const ['test'],
+  List<String> dependencyRoots = defaultDependencyRoots,
+  List<String> testRoots = defaultTestRoots,
   List<String> environmentFiles = const [
     'pubspec.yaml',
     'pubspec.lock',
@@ -489,12 +552,23 @@ class MutantSession {
     this.journal,
     Map<String, ResumeEntry> resumed = const {},
     required this.environment,
+    this.environmentFor,
   }) : resumed = Map.of(resumed);
 
   final MutationCache? cache;
   final ResumeJournal? journal;
   final Map<String, ResumeEntry> resumed;
+
+  /// The environment of the whole run - the fallback for every file.
   final CacheEnvironment environment;
+
+  /// Resolves the environment of a mutated file, so edits to files outside
+  /// its proven closure keep the cached verdicts. Null = [environment] for
+  /// every file.
+  final CacheEnvironment Function(String file)? environmentFor;
+
+  CacheEnvironment _environmentFor(String file) =>
+      environmentFor?.call(file) ?? environment;
 
   /// Looks up the verdict of [mutant] in [file].
   ///
@@ -506,6 +580,7 @@ class MutantSession {
     required String sourceHash,
     required MutatedCode mutant,
   }) {
+    final environment = _environmentFor(file);
     final entry = resumed[mutantId(file: file, mutant: mutant)];
     if (entry != null &&
         entry.fileHash == sourceHash &&
@@ -530,6 +605,7 @@ class MutantSession {
     required MutatedCode mutant,
     required MutantVerdict verdict,
   }) {
+    final environment = _environmentFor(file);
     journal?.append(
       ResumeEntry(
         id: mutantId(file: file, mutant: mutant),

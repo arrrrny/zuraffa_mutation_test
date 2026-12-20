@@ -377,6 +377,29 @@ void main() {
     });
   });
 
+  group('scopedFilesDigest', () {
+    test('is order insensitive, deduplicated and content sensitive', () {
+      final system = createSystem();
+      final first = scopedFilesDigest(system, ['lib/a.dart', 'lib/b.dart']);
+      expect(
+        scopedFilesDigest(system, ['lib/b.dart', 'lib/a.dart', 'lib/a.dart']),
+        first,
+        reason: 'the same file set hashes to the same digest in any order',
+      );
+      system.rvFileContents['lib/a.dart'] = 'int a() => 2;';
+      expect(
+        scopedFilesDigest(system, ['lib/a.dart', 'lib/b.dart']),
+        isNot(first),
+        reason: 'a content edit changes the digest',
+      );
+      expect(
+        scopedFilesDigest(system, ['lib/a.dart', 'lib/missing.dart']),
+        isNot(scopedFilesDigest(system, ['lib/a.dart'])),
+        reason: 'a missing file is recorded as absent, not silently dropped',
+      );
+    });
+  });
+
   group('MutantSession', () {
     final source = 'int f() { return 1 + 1; }';
     final environment = CacheEnvironment(
@@ -403,6 +426,125 @@ void main() {
         ),
       };
     }
+
+    test(
+      'scopedTo depends only on its two inputs and keeps the global parts',
+      () {
+        final first = environment.scopedTo(
+          dependencies: 'dep-1',
+          tests: 'tests-1',
+        );
+        final same = environment.scopedTo(
+          dependencies: 'dep-1',
+          tests: 'tests-1',
+        );
+        expect(first.digest, same.digest);
+        expect(first.digest, isNot(environment.digest));
+        expect(first.commands, environment.commands);
+        expect(first.sdkVersion, environment.sdkVersion);
+        expect(first.toolVersion, environment.toolVersion);
+        expect(first.coverage, environment.coverage);
+        expect(first.project, environment.project);
+        expect(
+          first.scopedTo(dependencies: 'dep-2', tests: 'tests-1').digest,
+          isNot(first.digest),
+        );
+        expect(
+          first.scopedTo(dependencies: 'dep-1', tests: 'tests-2').digest,
+          isNot(first.digest),
+        );
+      },
+    );
+
+    test('environmentFor hits across an unrelated global change, misses on a per-file change', () {
+      final dir = Directory.systemTemp.createTempSync('mutant-scoped-');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final cache = MutationCache(dir.path);
+      final writer = MutantSession(
+        environment: environment,
+        cache: cache,
+        environmentFor: (_) =>
+            environment.scopedTo(dependencies: 'dep-1', tests: 'tests-1'),
+      );
+      writer.record(
+        file: 'lib/f.dart',
+        sourceHash: sha256Hex(source),
+        mutant: current,
+        verdict: MutantVerdict(TestResult.Detected),
+      );
+
+      final unrelated = CacheEnvironment(
+        commands: 'commands',
+        dependencies: 'unrelated-change',
+        tests: 'tests',
+        sdkVersion: 'sdk',
+        toolVersion: 'tool',
+        coverage: 'none',
+      );
+      final reader = MutantSession(
+        environment: unrelated,
+        cache: cache,
+        environmentFor: (_) =>
+            unrelated.scopedTo(dependencies: 'dep-1', tests: 'tests-1'),
+      );
+      expect(
+        reader.lookup(
+          file: 'lib/f.dart',
+          sourceHash: sha256Hex(source),
+          mutant: current,
+        ),
+        isNotNull,
+        reason: 'the global digest changed but the file scope did not',
+      );
+
+      final changed = MutantSession(
+        environment: environment,
+        cache: cache,
+        environmentFor: (_) =>
+            environment.scopedTo(dependencies: 'dep-2', tests: 'tests-1'),
+      );
+      expect(
+        changed.lookup(
+          file: 'lib/f.dart',
+          sourceHash: sha256Hex(source),
+          mutant: current,
+        ),
+        isNull,
+      );
+    });
+
+    test(
+      'a null resolver keeps the global digest for the journal and the cache',
+      () {
+        final session = MutantSession(
+          environment: environment,
+          resumed: resumedEntries(sha256Hex(source)),
+        );
+        expect(
+          session.lookup(
+            file: 'lib/f.dart',
+            sourceHash: sha256Hex(source),
+            mutant: current,
+          ),
+          isNotNull,
+        );
+        final scoped = MutantSession(
+          environment: environment,
+          resumed: resumedEntries(sha256Hex(source)),
+          environmentFor: (_) =>
+              environment.scopedTo(dependencies: 'dep-1', tests: 'tests-1'),
+        );
+        expect(
+          scoped.lookup(
+            file: 'lib/f.dart',
+            sourceHash: sha256Hex(source),
+            mutant: current,
+          ),
+          isNull,
+          reason: 'the journal entry carries the global digest',
+        );
+      },
+    );
 
     test('replays journal entries for unchanged files', () {
       final dir = Directory.systemTemp.createTempSync('mutant-resume-');

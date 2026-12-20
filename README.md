@@ -149,6 +149,28 @@ There is also an experimental option to exclude strings without interpolation as
 dart run mutation_test --exclude-strings
 ```
 
+### Caching and resuming sweeps
+
+Every mutant's verdict can be cached on disk and an interrupted sweep resumed:
+
+```bash
+dart run mutation_test --select-tests=imports --cache .mutation-cache \
+    --resume .mutation-cache/journal.ndjson lib
+```
+
+A cache entry is keyed by the mutant and by an *environment* digest: the test
+commands, the SDK, the tool version, the coverage input, `pubspec.yaml`,
+`pubspec.lock`, `dart_test.yaml` and the project sources. With
+`--select-tests=imports` on every test command the source part is scoped per
+file through the import graph: a mutant keeps its cached verdict when a file
+outside its own closure changed (an unrelated library, an unrelated test),
+and is recomputed when one of its transitive imports, an impacted test or a
+test helper changed. Whenever the graph cannot prove a file's closure (a
+missing imported file, an always-run pattern matching no test, a command
+without import selection) the full `lib/` and `test/` digests are used as
+before, so a stale verdict is never served. `--no-cache` disables the cache
+for a run and `--cache-read-only` replays entries without writing new ones.
+
 ### Dart AST engine
 
 For Dart projects the mutants can be generated from the AST instead of text

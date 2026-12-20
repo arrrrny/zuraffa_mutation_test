@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 import 'package:mutation_test/src/core/core.dart';
 import 'package:mutation_test/src/core/ast_mutation.dart';
 import 'package:mutation_test/src/core/file_mutation_index.dart';
+import 'package:mutation_test/src/core/test_selection.dart';
 import 'package:mutation_test/src/reports/create_report.dart';
 import 'package:mutation_test/src/reports/report_data.dart';
 import 'package:mutation_test/src/configuration/configuration.dart';
@@ -104,18 +105,80 @@ class MutationTest {
   ResumeJournal? _journal;
   Map<String, ResumeEntry> _resumedEntries = const {};
 
-  /// The cache environment of this run, hashed once on first use.
+  /// The cache scope state of each configuration of this run.
   ///
-  /// It depends on the configuration, the coverage input and the source
-  /// tree, never on the file being mutated.
-  CacheEnvironment? _cacheEnvironment;
+  /// A run may process several input XML documents with different test
+  /// commands, so neither the global environment nor the import graph engine
+  /// nor the per-file memo may be shared between configurations.
+  final Map<Configuration, _CacheScopeState> _cacheScopeStates = {};
+
+  _CacheScopeState _cacheScopeStateFor(Configuration configuration) {
+    return _cacheScopeStates.putIfAbsent(
+      configuration,
+      () => _CacheScopeState(
+        global: createCacheEnvironment(
+          system: system,
+          configuration: configuration,
+          coveragePath: coveragePath,
+        ),
+      ),
+    );
+  }
 
   CacheEnvironment _environmentFor(Configuration configuration) {
-    return _cacheEnvironment ??= createCacheEnvironment(
-      system: system,
-      configuration: configuration,
-      coveragePath: coveragePath,
-    );
+    return _cacheScopeStateFor(configuration).global;
+  }
+
+  /// The cache environment of [file]: the global one, or - when every test
+  /// command runs with import-graph selection and the graph proves the
+  /// file's closure - one scoped to that file, so edits to unrelated files
+  /// keep the cached verdicts. Any doubt falls back to the global digest.
+  CacheEnvironment _environmentForFile(
+    Configuration configuration,
+    String file,
+  ) {
+    final state = _cacheScopeStateFor(configuration);
+    final global = state.global;
+    var scopeable = state.scopeable;
+    if (scopeable == null) {
+      scopeable = state.scopeable = canScopeCache(configuration);
+      if (!scopeable) {
+        system.verboseWriteLine(
+          'cache: full-tree environment digest (per-file scoping needs --select-tests=imports on every test command)',
+        );
+      }
+    }
+    if (!scopeable) {
+      return global;
+    }
+    state.engine ??= TestSelectionEngine(system, configuration);
+    return state.scoped.putIfAbsent(file, () {
+      final dependencies = <String>{};
+      final tests = <String>{};
+      for (final command in configuration.commands) {
+        final scope = state.engine!.cacheScopeFor(command, file);
+        if (scope == null) {
+          system.verboseWriteLine(
+            'cache: $file uses the full-tree environment digest (the import graph cannot prove its closure)',
+          );
+          return global;
+        }
+        dependencies.addAll(scope.dependencies);
+        tests.addAll(scope.tests);
+      }
+      // The import graph lists Dart files only; fixtures, goldens and
+      // templates below the same roots still change test outcomes.
+      dependencies.addAll(
+        state.assets ??= nonDartFiles(system, [
+          ...defaultDependencyRoots,
+          ...defaultTestRoots,
+        ]),
+      );
+      return global.scopedTo(
+        dependencies: scopedFilesDigest(system, dependencies),
+        tests: scopedFilesDigest(system, tests),
+      );
+    });
   }
 
   /// Abstraction for the system.
@@ -629,6 +692,7 @@ class MutationTest {
         journal: _journal,
         resumed: _resumedEntries,
         environment: _environmentFor(configuration),
+        environmentFor: (file) => _environmentForFile(configuration, file),
       );
     }
     return MutationData(
@@ -1477,6 +1541,23 @@ class _MutantTask {
   void releaseText() {
     mutated = MutatedCode('', mutated.line);
   }
+}
+
+/// The cache environment and per-file scope memo of one configuration.
+class _CacheScopeState {
+  _CacheScopeState({required this.global});
+
+  final CacheEnvironment global;
+
+  /// Whether per-file scoping is possible for this configuration; null until
+  /// decided, so the decision - and its verbose line - is made once.
+  bool? scopeable;
+  TestSelectionEngine? engine;
+
+  /// Non-Dart files below the hashed roots, shared by every scoped
+  /// environment of this configuration.
+  List<String>? assets;
+  final Map<String, CacheEnvironment> scoped = {};
 }
 
 /// The result of running the tests for one mutant.
