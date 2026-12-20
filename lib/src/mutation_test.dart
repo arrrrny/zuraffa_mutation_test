@@ -3,6 +3,7 @@
 // See LICENSE for the full text of the license
 
 import 'package:mutation_test/src/core/core.dart';
+import 'package:mutation_test/src/core/file_mutation_index.dart';
 import 'package:mutation_test/src/reports/create_report.dart';
 import 'package:mutation_test/src/reports/report_data.dart';
 import 'package:mutation_test/src/configuration/configuration.dart';
@@ -80,6 +81,10 @@ class MutationTest {
   /// slice selection.
   int _globalMutantIndex = 0;
 
+  /// The files visited by the last [plan] call. [runMutationTest] consumes them
+  /// instead of re-parsing configurations or re-reading sources.
+  final List<_PlannedFile> _plannedFiles = [];
+
   /// Runs the mutation tests using the inputs from [inputs].
   /// Undetected modifications are written to a file in [outputPath] using the
   /// specified [format].
@@ -140,54 +145,21 @@ class MutationTest {
       bar.mutationCount = shard!.sliceLength(planTotal);
     }
     var foundAll = true;
-    if (inputs.isNotEmpty) {
-      for (final file in inputs) {
-        if (!_continue) {
-          foundAll = false;
-          break;
-        }
-        final result = await _runMutationTest(file, dry, planTotal,
-            ruleFiles: ruleFiles, addBuiltin: builtinRules);
-        foundAll = result && foundAll;
+    final checkedConfigurations = <MutationData>{};
+    for (final planned in _plannedFiles) {
+      if (!_continue) {
+        foundAll = false;
+        break;
       }
-    } else {
-      foundAll = await _runMutationTest('', dry, planTotal,
-          ruleFiles: ruleFiles,
-          addBuiltin: builtinRules,
-          useDefaultConfig: true);
-    }
-    createReport(reporter, outputPath, format, coverageData, shard,
-        deterministic, planTotal);
-    return foundAll && !_bailTriggered;
-  }
+      final data = planned.data;
+      if (checkedConfigurations.add(data)) {
+        await checkTests(data.configuration, data.test);
+      }
+      data.filename = planned.target;
+      data.contents = planned.source;
+      data.results.startFileTest(planned.target.path, planned.source);
 
-  /// Runs the mutation tests using the xml configuration file [inputFile].
-  ///
-  /// The test runner will use builtin mutation rules if [addBuiltin] is set to true.
-  /// Additionally the [ruleFiles] will be loaded.
-  ///
-  /// The amount of output to the command line is controlled via [verbose].
-  /// You can perform a [dry] run that wil not run any tests or perform any modifications,
-  /// but will list all found mutations per file.
-  /// Returns true if all modifications were detected by the test commands.
-  Future<bool> _runMutationTest(String inputFile, bool dry, int planTotal,
-      {List<String>? ruleFiles,
-      bool addBuiltin = true,
-      bool useDefaultConfig = false}) async {
-    final data = _createMutationData(inputFile, outputPath, dry, format,
-        ruleFiles: ruleFiles,
-        addBuiltin: addBuiltin,
-        useDefaultConfig: useDefaultConfig);
-
-    await checkTests(data.configuration, data.test);
-
-    for (final current in data.configuration.files) {
-      final source = system.readFile(current.path);
-      data.filename = current;
-      data.contents = source;
-
-      final count = await _countMutations(data);
-      data.results.startFileTest(current.path, data.contents);
+      final count = planned.mutants.length;
       var shardCount = count;
       var shardOffset = 0;
       if (shard != null) {
@@ -197,19 +169,23 @@ class MutationTest {
         shardOffset = start;
         _globalMutantIndex += count;
       }
-      data.bar.startFile(current.path, shardCount);
+      data.bar.startFile(planned.target.path, shardCount);
       if (shardCount == 0) {
         continue;
       }
 
       try {
         final failed = await _doMutationTests(data,
-            schemata: schemata, skip: shardOffset, limit: shardCount);
+            schemata: schemata,
+            skip: shardOffset,
+            limit: shardCount,
+            planned: planned.mutants);
         data.bar.endFile(failed);
+        foundAll = data.results.success && foundAll;
       } finally {
         // restore original, no matter what happened
         if (!dry) {
-          system.writeFile(current.path, source);
+          system.writeFile(planned.target.path, planned.source);
         }
       }
       if (dry) {
@@ -219,7 +195,9 @@ class MutationTest {
         break;
       }
     }
-    return data.results.success;
+    createReport(reporter, outputPath, format, coverageData, shard,
+        deterministic, planTotal);
+    return foundAll && !_bailTriggered;
   }
 
   /// Counts all mutations done by all input files
@@ -252,38 +230,47 @@ class MutationTest {
   /// phase performs zero duplicate reads or parses.
   Future<MutantPlan> plan() async {
     final mutants = <MutantDescriptor>[];
-    var totalCount = 0;
-    for (final file in inputs) {
-      final data = _createMutationDataFromMembers(file, false);
+    _plannedFiles.clear();
+    final files = inputs.isNotEmpty ? inputs : const [''];
+    final useDefaultConfig = inputs.isEmpty;
+    for (final file in files) {
+      final data = _createMutationDataFromMembers(file, useDefaultConfig);
       for (final current in data.configuration.files) {
         final source = system.readFile(current.path);
+        final index = FileMutationIndex(
+            source, current.whitelist, data.configuration.exclusions);
+        final planned = <_PlannedMutant>[];
         var ruleIndex = 0;
         for (final mutation in data.configuration.mutations) {
-          for (final m in mutation.allMutations(
-              source, current.whitelist, data.configuration.exclusions)) {
-            mutants.add(MutantDescriptor(current.path, ruleIndex, m.line.start,
-                m.line.end, m.line.replacementIndex, m.line.line));
+          try {
+            for (final m in mutation.allMutations(
+                source, current.whitelist, data.configuration.exclusions,
+                index: index)) {
+              planned.add(
+                  _PlannedMutant(mutation, m.match!, m.line.replacementIndex));
+              mutants.add(MutantDescriptor(
+                  current.path,
+                  ruleIndex,
+                  m.line.start,
+                  m.line.end,
+                  m.line.replacementIndex,
+                  m.line.line));
+            }
+          } catch (e) {
+            var errorText =
+                'There was an error while processing file "${current.path}" with pattern ';
+            if (mutation.id != null) {
+              errorText += '(id: "${mutation.id}") ';
+            }
+            throw MutationError(
+                '$errorText"${mutation.pattern}"\n\n $e \n\n Rerun with -v to see a more detailed report.');
           }
           ruleIndex += 1;
         }
+        _plannedFiles.add(_PlannedFile(data, current, source, planned));
       }
     }
-    if (inputs.isEmpty) {
-      final data = _createMutationDataFromMembers('', true);
-      for (final current in data.configuration.files) {
-        final source = system.readFile(current.path);
-        var ruleIndex = 0;
-        for (final mutation in data.configuration.mutations) {
-          for (final m in mutation.allMutations(
-              source, current.whitelist, data.configuration.exclusions)) {
-            mutants.add(MutantDescriptor(current.path, ruleIndex, m.line.start,
-                m.line.end, m.line.replacementIndex, m.line.line));
-          }
-          ruleIndex += 1;
-        }
-      }
-    }
-    totalCount = mutants.length;
+    final totalCount = mutants.length;
     system.writeLine('Planned $totalCount mutations!');
     bar.mutationCount = totalCount;
     return MutantPlan(mutants, totalCount);
@@ -396,23 +383,30 @@ class MutationTest {
           _runTest,
       bool schemata = false,
       int skip = 0,
-      int? limit}) async {
+      int? limit,
+      List<_PlannedMutant>? planned}) async {
     if (schemata && !data.configuration.dry) {
-      final mutants = _collectMutants(data);
+      final mutants = _collectMutants(data, planned);
       final end = limit == null ? mutants.length : skip + limit;
       return _doSchemataTests(
           data,
           mutants.sublist(
               skip.clamp(0, mutants.length), end.clamp(0, mutants.length)));
     }
+    if (planned != null) {
+      return _doPlannedTests(data, planned, functor, skip: skip, limit: limit);
+    }
     var failed = 0;
     var seen = 0;
     final end = limit == null ? null : skip + limit;
+    final index = FileMutationIndex(
+        data.contents, data.filename.whitelist, data.configuration.exclusions);
     for (final mutation in data.configuration.mutations) {
       data.results.system.verboseWriteLine('Pattern: ${mutation.pattern}');
       try {
         for (final m in mutation.allMutations(data.contents,
-            data.filename.whitelist, data.configuration.exclusions)) {
+            data.filename.whitelist, data.configuration.exclusions,
+            index: index)) {
           if (end != null && seen >= end) {
             return failed;
           }
@@ -446,15 +440,56 @@ class MutationTest {
     return failed;
   }
 
+  /// Runs the `[skip, skip + limit)` slice of the precomputed [planned]
+  /// mutants, replaying each from its stored match.
+  Future<int> _doPlannedTests(MutationData data, List<_PlannedMutant> planned,
+      Future<bool> Function(MutationData data, MutatedCode mutated) functor,
+      {int skip = 0, int? limit}) async {
+    var failed = 0;
+    final start = skip.clamp(0, planned.length);
+    final end = limit == null
+        ? planned.length
+        : (skip + limit).clamp(0, planned.length);
+    Mutation? lastRule;
+    for (var i = start; i < end; i++) {
+      if (!_continue) {
+        return failed;
+      }
+      final plannedMutant = planned[i];
+      if (plannedMutant.mutation != lastRule) {
+        data.results.system
+            .verboseWriteLine('Pattern: ${plannedMutant.mutation.pattern}');
+        lastRule = plannedMutant.mutation;
+      }
+      final m = plannedMutant.replay(data.contents);
+      data.results.system.verboseWriteLine('${m.line}');
+      final result = await functor(data, m);
+      if (result) {
+        failed += 1;
+      }
+      if (_checkBail(data)) {
+        return failed;
+      }
+    }
+    return failed;
+  }
+
   /// Collects every mutant of the current file, in the same deterministic
   /// order the classic path visits them.
-  List<MutatedCode> _collectMutants(MutationData data) {
+  List<MutatedCode> _collectMutants(MutationData data,
+      [List<_PlannedMutant>? planned]) {
+    if (planned != null) {
+      return [for (final p in planned) p.replay(data.contents)];
+    }
+    final index = FileMutationIndex(
+        data.contents, data.filename.whitelist, data.configuration.exclusions);
     final mutants = <MutatedCode>[];
     for (final mutation in data.configuration.mutations) {
       data.results.system.verboseWriteLine('Pattern: ${mutation.pattern}');
       try {
         for (final m in mutation.allMutations(data.contents,
-            data.filename.whitelist, data.configuration.exclusions)) {
+            data.filename.whitelist, data.configuration.exclusions,
+            index: index)) {
           data.results.system.verboseWriteLine('${m.line}');
           mutants.add(m);
         }
@@ -680,6 +715,37 @@ class MutationTest {
       _testRunner!.kill();
     }
   }
+}
+
+/// One planned mutant: the match and replacement variant discovered during
+/// planning, enough to rebuild its [MutatedCode] without rescanning the file.
+class _PlannedMutant {
+  final Mutation mutation;
+  final Match match;
+  final int replacementIndex;
+
+  const _PlannedMutant(this.mutation, this.match, this.replacementIndex);
+
+  MutatedCode replay(String source) {
+    final mutatedText =
+        mutation.replacements[replacementIndex].replace(source, match);
+    final line = createMutatedLine(
+        match.start, match.end, source, mutatedText, mutation);
+    line.replacementIndex = replacementIndex;
+    return MutatedCode(mutatedText, line,
+        start: match.start, end: match.end, match: match);
+  }
+}
+
+/// A file visited by [MutationTest.plan]: its parsed configuration, the source
+/// read once, and the ordered mutants discovered from it.
+class _PlannedFile {
+  final MutationData data;
+  final TargetFile target;
+  final String source;
+  final List<_PlannedMutant> mutants;
+
+  const _PlannedFile(this.data, this.target, this.source, this.mutants);
 }
 
 /// Writes the [mutated] code to disk and runs the tests.

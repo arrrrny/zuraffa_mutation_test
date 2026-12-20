@@ -2,10 +2,14 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
+import 'package:mutation_test/mutation_test.dart';
+import 'package:mutation_test/src/core/commands.dart';
 import 'package:mutation_test/src/core/mutant_plan.dart';
-import 'package:mutation_test/src/mutation_test.dart';
-import 'package:mutation_test/src/reports/report_formats.dart';
 import 'package:test/test.dart';
+
+import 'core/mock_platform_factory.dart';
+import 'core/mock_test_runner.dart';
+import 'full_test.dart' show file1, file1Path, file2, file2Path;
 
 void main() {
   group('MutantPlan', () {
@@ -33,6 +37,31 @@ void main() {
       final naiveCount = await naive.count();
       expect(plan.totalCount, naiveCount,
           reason: 'plan() must discover the same mutations as count()');
+    });
+
+    test('U10: runMutationTest reads every source file exactly once', () async {
+      final mt = MutationTest([], 'out', false, true, ReportFormat.NONE,
+          ruleFiles: [],
+          builtinRules: true,
+          quiet: true,
+          platform: MockPlatformFactory());
+      final factory = mt.platformFactory as MockPlatformFactory;
+      final system = factory.system!;
+      system.useRealFileSystem = false;
+      system.rvFiles = [file1Path, file2Path];
+      system.rvFileContents[file1Path] = file1;
+      system.rvFileContents[file2Path] = file2;
+      system.rvFileContents['pubspec.yaml'] = 'bla';
+      (factory.createTestRunner() as MockTestRunner).rvReport =
+          TestReport(TestResult.Undetected);
+
+      await mt.runMutationTest();
+
+      for (final path in [file1Path, file2Path]) {
+        expect(system.argPaths.where((p) => p == path).length, 1,
+            reason:
+                '$path is read once while planning and never again by the run');
+      }
     });
 
     test('plan() is deterministic across repeated calls', () async {

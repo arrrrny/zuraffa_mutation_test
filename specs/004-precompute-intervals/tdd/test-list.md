@@ -25,7 +25,7 @@ suite_baseline: green
 | id  | behavior                                                                        | traces     | kind    | state   | test |
 | --- | ------------------------------------------------------------------------------- | ---------- | ------- | ------- | ---- |
 | U1  | `LineIndex`: `lineAt(offset)` matches `findLineFromPosition` for every offset   | FR-3       | example | DONE | committed (eeefe6e/08f9052) |
-| U2  | `LineIndex.lineStart/lineEnd` match the token helpers at every offset           | FR-3       | example | DONE | committed (eeefe6e/08f9052) |
+| U2  | `LineIndex.lineStart/lineEnd` match the token helpers at every offset           | FR-3       | example | DONE | committed (#24 fixes) |
 | U3  | RegexRange intervals: merged sorted `[start,end)`; binary search == allMatches  | FR-1, FR-2 | example | DONE | committed (eeefe6e/08f9052) |
 | U4  | LineRange intervals: inclusive lines; binary search == line-scan result         | FR-1, FR-2 | example | DONE | committed (eeefe6e/08f9052) |
 | U5  | TokenRange intervals: start-token/end-token edge cases preserved exactly        | FR-2       | example | DONE | committed (eeefe6e/08f9052) |
@@ -38,7 +38,7 @@ suite_baseline: green
 | --- | ------------------------------------------------------------------------------- | ---------- | ------- | ------- | ---- |
 | U8  | `MutantDescriptor` fields: filePath/ruleIndex/matchStart/matchEnd/replIdx/line  | FR-5       | example | DONE | committed (eeefe6e/08f9052) |
 | U9  | `plan()` returns per-file ordered descriptors == naive iteration order          | FR-4       | example | DONE | committed (eeefe6e/08f9052) |
-| U10 | `_runMutationTest` consumes the plan: zero config parses, zero file reads       | FR-4       | example | DONE | committed (eeefe6e/08f9052) |
+| U10 | `runMutationTest` consumes the plan: zero config parses, zero file reads in the run phase | FR-4 | example | DONE | committed (#24 fixes) |
 
 ## Invariants
 

@@ -11,8 +11,11 @@ import 'package:mutation_test/src/reports/string_helpers.dart';
 /// the first line begins at offset 0.
 class LineIndex {
   final List<int> _lineStarts;
+  final int _textLength;
 
-  LineIndex(String text) : _lineStarts = _buildLineStarts(text);
+  LineIndex(String text)
+      : _lineStarts = _buildLineStarts(text),
+        _textLength = text.length;
 
   static List<int> _buildLineStarts(String text) {
     final starts = <int>[0];
@@ -37,6 +40,24 @@ class LineIndex {
       }
     }
     return lo + 1;
+  }
+
+  /// The start offset of the line at [offset], matching
+  /// [findBeginOfLineFromPosition]: an offset on a newline character belongs
+  /// to the following line.
+  int lineStart(int offset) {
+    final line = lineAt(offset);
+    if (line < _lineStarts.length && _lineStarts[line] == offset + 1) {
+      return offset + 1;
+    }
+    return _lineStarts[line - 1];
+  }
+
+  /// The end offset of the line containing [offset]: the index of its
+  /// newline, or the text length for the last line.
+  int lineEnd(int offset) {
+    final line = lineAt(offset);
+    return line < _lineStarts.length ? _lineStarts[line] - 1 : _textLength;
   }
 }
 
@@ -77,10 +98,17 @@ class FileMutationIndex {
   final List<_Intervals> _whitelist;
   final List<_Intervals> _exclusions;
 
-  FileMutationIndex(String text, List<Range> whitelist, List<Range> exclusions)
-      : lineIndex = LineIndex(text),
-        _whitelist = [for (final r in whitelist) _buildIntervals(r, text)],
-        _exclusions = [for (final r in exclusions) _buildIntervals(r, text)];
+  factory FileMutationIndex(
+      String text, List<Range> whitelist, List<Range> exclusions) {
+    final lineIndex = LineIndex(text);
+    return FileMutationIndex._(
+      lineIndex,
+      [for (final r in whitelist) _buildIntervals(r, text, lineIndex)],
+      [for (final r in exclusions) _buildIntervals(r, text, lineIndex)],
+    );
+  }
+
+  FileMutationIndex._(this.lineIndex, this._whitelist, this._exclusions);
 
   /// True if the position is inside any whitelist range (or the whitelist
   /// is empty) and inside no exclusion range - identical semantics to
@@ -101,18 +129,20 @@ class FileMutationIndex {
     return false;
   }
 
-  static _Intervals _buildIntervals(Range range, String text) {
+  static _Intervals _buildIntervals(
+      Range range, String text, LineIndex lineIndex) {
     if (range is RegexRange) {
       return _fromMatches(range.pattern.allMatches(text));
     }
     if (range is LineRange) {
-      return _fromLineRange(range, text);
+      return _fromLineRange(range, lineIndex);
     }
     if (range is TokenRange) {
       return _fromTokenRange(range, text);
     }
-    // Unknown range kind: fall back to regex-of-one behavior via match positions.
-    return _Intervals._(<int>[], <int>[]);
+    // A new Range kind must provide its interval builder: silently excluding
+    // nothing would flip the exclusion/whitelist semantics.
+    throw UnsupportedError('No interval builder for ${range.runtimeType}');
   }
 
   static _Intervals _fromMatches(Iterable<Match> matches) {
@@ -132,46 +162,29 @@ class FileMutationIndex {
   }
 
   /// Inclusive line ranges become `[start-of-first-line, after-end-of-last-line)`.
-  static _Intervals _fromLineRange(LineRange range, String text) {
-    final lineIndex = LineIndex(text);
-    final starts = <int>[];
-    final ends = <int>[];
-    if (range.end < range.start) {
-      return _Intervals._(starts, ends);
+  ///
+  /// The offsets come straight from the line-start table, so this is O(1) per
+  /// range. When the range reaches the last line the end is EOF-inclusive:
+  /// [LineRange.isInRange] treats `position == text.length` as inside a range
+  /// covering the last line, so the half-open interval must extend past it.
+  static _Intervals _fromLineRange(LineRange range, LineIndex lineIndex) {
+    final empty = _Intervals._(<int>[], <int>[]);
+    if (range.end < range.start || range.end < 1) {
+      return empty;
     }
-    final firstLineStart = range.start - 1 < 0 ? 0 : range.start - 1;
-    // Find the offset of the first character of line `range.start`.
-    var lo = 0;
-    var hi = text.length;
-    while (lo < hi) {
-      final mid = (lo + hi) >> 1;
-      if (lineIndex.lineAt(mid) < range.start) {
-        lo = mid + 1;
-      } else {
-        hi = mid;
-      }
+    final lineStarts = lineIndex._lineStarts;
+    final firstIndex = range.start - 1;
+    if (firstIndex >= lineStarts.length) {
+      return empty;
     }
-    final begin = lo < firstLineStart ? firstLineStart : lo;
-    if (begin > text.length) {
-      return _Intervals._(starts, ends);
+    final begin = firstIndex <= 0 ? 0 : lineStarts[firstIndex];
+    final end = range.end < lineStarts.length
+        ? lineStarts[range.end]
+        : lineIndex._textLength + 1;
+    if (end <= begin) {
+      return empty;
     }
-    // Find the end: first offset whose line exceeds range.end.
-    var lo2 = begin;
-    var hi2 = text.length;
-    while (lo2 < hi2) {
-      final mid = (lo2 + hi2) >> 1;
-      if (lineIndex.lineAt(mid) <= range.end) {
-        lo2 = mid + 1;
-      } else {
-        hi2 = mid;
-      }
-    }
-    if (lo2 <= begin) {
-      return _Intervals._(starts, ends);
-    }
-    starts.add(begin);
-    ends.add(lo2);
-    return _Intervals._(starts, ends);
+    return _Intervals._(<int>[begin], <int>[end]);
   }
 
   /// Token ranges: repeat the naive scan, but only once, producing the same
