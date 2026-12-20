@@ -293,6 +293,8 @@ export 'c.dart';
         expect(graph.hasUnresolvedDependencies('lib/a.dart'), isTrue);
         expect(graph.hasUnresolvedDependencies('lib/b.dart'), isTrue);
         expect(graph.hasUnresolvedDependencies('lib/nowhere.dart'), isTrue);
+        // Parsed (queued as an import) but missing on disk: still unprovable.
+        expect(graph.hasUnresolvedDependencies('lib/generated.dart'), isTrue);
 
         final clean = _graph(
           files: {'lib/a.dart': "import 'b.dart';", 'lib/b.dart': 'int b = 1;'},

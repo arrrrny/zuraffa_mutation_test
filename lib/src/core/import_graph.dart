@@ -346,7 +346,10 @@ class ImportGraph {
   bool hasUnresolvedDependencies(String target) {
     build();
     final start = _normalize(target);
-    if (!_parsed.contains(start)) {
+    // A parsed file can still be a missing import target: the parser queued it
+    // before discovering that no file exists, so it has no edges - but its
+    // closure is just as unprovable as an unknown target's.
+    if (!_parsed.contains(start) || _missing.contains(start)) {
       return true;
     }
     final visited = <String>{};

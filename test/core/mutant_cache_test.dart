@@ -377,6 +377,29 @@ void main() {
     });
   });
 
+  group('scopedFilesDigest', () {
+    test('is order insensitive, deduplicated and content sensitive', () {
+      final system = createSystem();
+      final first = scopedFilesDigest(system, ['lib/a.dart', 'lib/b.dart']);
+      expect(
+        scopedFilesDigest(system, ['lib/b.dart', 'lib/a.dart', 'lib/a.dart']),
+        first,
+        reason: 'the same file set hashes to the same digest in any order',
+      );
+      system.rvFileContents['lib/a.dart'] = 'int a() => 2;';
+      expect(
+        scopedFilesDigest(system, ['lib/a.dart', 'lib/b.dart']),
+        isNot(first),
+        reason: 'a content edit changes the digest',
+      );
+      expect(
+        scopedFilesDigest(system, ['lib/a.dart', 'lib/missing.dart']),
+        isNot(scopedFilesDigest(system, ['lib/a.dart'])),
+        reason: 'a missing file is recorded as absent, not silently dropped',
+      );
+    });
+  });
+
   group('MutantSession', () {
     final source = 'int f() { return 1 + 1; }';
     final environment = CacheEnvironment(

@@ -14,11 +14,6 @@ class _TestArguments {
   _TestArguments(this.roots, this.rootIndexes);
 }
 
-/// Applies the static Dart import graph to the configured test commands.
-///
-/// For a mutated file it computes the test files that can possibly observe
-/// the mutation, applies the configured [UntestedPolicy] when none exist, and
-/// rewrites the command arguments while keeping every runner flag.
 /// The project files a mutant's verdict depends on, as far as the import
 /// graph can prove it: the transitive imports of the mutated file and the
 /// impacted test files with their own transitive imports (helpers, fixtures).
@@ -48,6 +43,11 @@ bool canScopeCache(Configuration configuration) {
   return true;
 }
 
+/// Applies the static Dart import graph to the configured test commands.
+///
+/// For a mutated file it computes the test files that can possibly observe
+/// the mutation, applies the configured [UntestedPolicy] when none exist, and
+/// rewrites the command arguments while keeping every runner flag.
 class TestSelectionEngine {
   TestSelectionEngine(this.system, this.configuration);
 

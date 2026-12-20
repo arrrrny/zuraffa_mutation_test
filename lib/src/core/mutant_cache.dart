@@ -169,6 +169,36 @@ String _rootsDigest(SystemInteractions system, List<String> roots) {
   return sha256Hex(buffer.toString());
 }
 
+/// The dependency and test roots [createCacheEnvironment] hashes by default -
+/// and the roots whose non-Dart files a scoped environment must keep covering.
+const List<String> defaultDependencyRoots = <String>['lib'];
+const List<String> defaultTestRoots = <String>['test'];
+
+/// Every non-Dart file below [roots], sorted.
+///
+/// The import graph lists Dart files only, but fixtures, goldens and templates
+/// below the same roots still change test outcomes - the full-tree digest
+/// hashed them, so a scoped digest must too.
+List<String> nonDartFiles(SystemInteractions system, Iterable<String> roots) {
+  final files = <String>[];
+  for (final root in roots) {
+    if (!system.directoryExists(root)) {
+      continue;
+    }
+    for (final file in system.listDirectoryContents(
+      root,
+      true,
+      const <RegExp>[],
+    )) {
+      if (!file.endsWith('.dart')) {
+        files.add(file);
+      }
+    }
+  }
+  files.sort();
+  return files;
+}
+
 /// Hashes the contents of [files] that exist.
 ///
 /// A file that does not exist is recorded as absent, so creating it later
@@ -201,8 +231,8 @@ CacheEnvironment createCacheEnvironment({
   required SystemInteractions system,
   required Configuration configuration,
   String? coveragePath,
-  List<String> dependencyRoots = const ['lib'],
-  List<String> testRoots = const ['test'],
+  List<String> dependencyRoots = defaultDependencyRoots,
+  List<String> testRoots = defaultTestRoots,
   List<String> environmentFiles = const [
     'pubspec.yaml',
     'pubspec.lock',

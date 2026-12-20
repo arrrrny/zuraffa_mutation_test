@@ -127,16 +127,19 @@ class MutationTest {
   ) {
     final state = _cacheScopeStateFor(configuration);
     final global = state.global;
-    if (state.engine == null) {
-      final engine = TestSelectionEngine(system, configuration);
-      if (!canScopeCache(configuration)) {
+    var scopeable = state.scopeable;
+    if (scopeable == null) {
+      scopeable = state.scopeable = canScopeCache(configuration);
+      if (!scopeable) {
         system.verboseWriteLine(
           'cache: full-tree environment digest (per-file scoping needs --select-tests=imports on every test command)',
         );
-        return global;
       }
-      state.engine = engine;
     }
+    if (!scopeable) {
+      return global;
+    }
+    state.engine ??= TestSelectionEngine(system, configuration);
     return state.scoped.putIfAbsent(file, () {
       final dependencies = <String>{};
       final tests = <String>{};
@@ -151,6 +154,14 @@ class MutationTest {
         dependencies.addAll(scope.dependencies);
         tests.addAll(scope.tests);
       }
+      // The import graph lists Dart files only; fixtures, goldens and
+      // templates below the same roots still change test outcomes.
+      dependencies.addAll(
+        state.assets ??= nonDartFiles(system, [
+          ...defaultDependencyRoots,
+          ...defaultTestRoots,
+        ]),
+      );
       return global.scopedTo(
         dependencies: scopedFilesDigest(system, dependencies),
         tests: scopedFilesDigest(system, tests),
@@ -1465,7 +1476,15 @@ class _CacheScopeState {
   _CacheScopeState({required this.global});
 
   final CacheEnvironment global;
+
+  /// Whether per-file scoping is possible for this configuration; null until
+  /// decided, so the decision - and its verbose line - is made once.
+  bool? scopeable;
   TestSelectionEngine? engine;
+
+  /// Non-Dart files below the hashed roots, shared by every scoped
+  /// environment of this configuration.
+  List<String>? assets;
   final Map<String, CacheEnvironment> scoped = {};
 }
 
