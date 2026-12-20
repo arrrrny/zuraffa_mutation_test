@@ -352,7 +352,9 @@ class Configuration {
         _parseReturnValue(element.getAttribute('expected'), 'expected');
     final expectedReturn = _parseReturnValue(
         element.getAttribute('expected-return'), 'expected-return');
-    if (expected != null && expectedReturn != null && expected != expectedReturn) {
+    if (expected != null &&
+        expectedReturn != null &&
+        expected != expectedReturn) {
       throw MutationError(
           'Conflicting return values in <command>: expected="$expected" and expected-return="$expectedReturn"!');
     }
