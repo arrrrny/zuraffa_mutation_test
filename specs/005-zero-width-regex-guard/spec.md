@@ -20,4 +20,11 @@ mapping stays valid. Exact boundary behavior:
 
 ## Acceptance criteria
 
-See tdd/test-list.md (U1–U4).
+Each criterion is pinned by a test in `test/core/mutation_test.dart`
+(`zero-width regex matches (#21)`):
+- A `RegExp` pattern that produces zero-width matches never makes the sweep
+  throw (`a*`, `\\*`, `\b`).
+- A zero-width match at a `\n` is skipped (its start is absent from the
+  yielded mutations).
+- Zero-width matches elsewhere and all non-degenerate matches are kept
+  unchanged.

@@ -21,11 +21,21 @@ assertions), fix after in `3601ef4` (waived 2026-12-20 per fleet rule).
 
 ## Red evidence
 
-- Before the fix: `zero-width match at a newline position is skipped`
-  failed with `Expected: non-empty / Actual: []`-style crash-class failures;
-  the issue's reproduction (`pattern="\\*"` on a Dart file) crashed with
-  `RangeError (end): Not in inclusive range 32..199: 31`.
-- After the fix: `dart test test/core/mutation_test.dart` → 18/18 pass.
+Crash-class, reproduced with real `RegExp` patterns (a `String` pattern
+matches literal text and never produces a zero-width match). With the guard
+in `MutationIterator.moveNext` reverted, all three sweeps throw:
+
+- `RegExp(r'a*')` on `'ab\nab'`:
+  `RangeError (end): Invalid value: Not in inclusive range 3..5: 2`
+- `RegExp(r'\\*')` on `'a \\ b\nc'`:
+  `RangeError (end): Invalid value: Not in inclusive range 6..7: 5`
+- `RegExp(r'\b')` on `'word\nsecond'`:
+  `RangeError (end): Invalid value: Not in inclusive range 5..11: 4`
+
+After the fix the same sweeps yield starts `[0, 1, 3, 4, 5]`,
+`[0, 1, 2, 3, 4, 6, 7]` and `[0, 5, 11]` — the newline position is absent in
+each, every other match is kept:
+`dart test test/core/mutation_test.dart` → 18/18 pass.
 
 ## Suite
 
