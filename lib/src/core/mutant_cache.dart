@@ -42,8 +42,9 @@ String mutantId({required String file, required MutatedCode mutant}) {
 /// mutant itself.
 ///
 /// Any change to the test command definition, the Dart/Flutter SDK, the tool
-/// version, the coverage input, the source files of the project or its test
-/// files changes [digest] and therefore every derived cache key.
+/// version, the coverage input, the resolved dependencies, the test
+/// configuration, the source files of the project or its test files changes
+/// [digest] and therefore every derived cache key.
 class CacheEnvironment {
   CacheEnvironment({
     required this.commands,
@@ -52,6 +53,7 @@ class CacheEnvironment {
     required this.sdkVersion,
     required this.toolVersion,
     required this.coverage,
+    this.project = '',
   });
 
   /// Digest of the effective test command definitions.
@@ -72,6 +74,11 @@ class CacheEnvironment {
   /// Digest of the coverage input, or "none".
   final String coverage;
 
+  /// Digest of the project files that change how the tests behave without
+  /// changing the source or test trees (dependency resolution, test runner
+  /// configuration). Empty when no such files are hashed.
+  final String project;
+
   /// The combined digest used in every cache key.
   late final String digest = sha256Hex([
     'cache-environment-v1',
@@ -81,6 +88,7 @@ class CacheEnvironment {
     'sdk:$sdkVersion',
     'tool:$toolVersion',
     'coverage:$coverage',
+    'project:$project',
   ].join('\n'));
 }
 
@@ -125,18 +133,45 @@ String _rootsDigest(SystemInteractions system, List<String> roots) {
   return sha256Hex(buffer.toString());
 }
 
+/// Hashes the contents of [files] that exist.
+///
+/// A file that does not exist is recorded as absent, so creating it later
+/// changes the digest. Missing files keep the digest stable for projects
+/// without a lockfile or a test configuration.
+String _filesDigest(SystemInteractions system, List<String> files) {
+  final buffer = StringBuffer();
+  for (final file in files) {
+    buffer.writeln('file:${_normalizedPath(file)}');
+    if (!system.fileExists(file)) {
+      buffer.writeln('absent');
+      continue;
+    }
+    buffer.writeln(sha256Hex(system.readFile(file)));
+  }
+  return sha256Hex(buffer.toString());
+}
+
 /// Builds the [CacheEnvironment] of a run.
 ///
 /// The dependency and test digests are conservative fallbacks for a real
 /// dependency graph: every file below [dependencyRoots] and [testRoots] is
 /// hashed, so a change to any imported library or test invalidates the
 /// affected cache entries.
+///
+/// [environmentFiles] are hashed on top of the roots: the resolved
+/// dependency versions and the test runner configuration change test
+/// outcomes without touching a single source file.
 CacheEnvironment createCacheEnvironment({
   required SystemInteractions system,
   required Configuration configuration,
   String? coveragePath,
   List<String> dependencyRoots = const ['lib'],
   List<String> testRoots = const ['test'],
+  List<String> environmentFiles = const [
+    'pubspec.yaml',
+    'pubspec.lock',
+    'dart_test.yaml',
+  ],
   String? sdkVersion,
   String? toolVersion,
 }) {
@@ -151,6 +186,7 @@ CacheEnvironment createCacheEnvironment({
     sdkVersion: sdkVersion ?? Platform.version,
     toolVersion: toolVersion ?? mutationTestVersion(),
     coverage: coverage,
+    project: _filesDigest(system, environmentFiles),
   );
 }
 
@@ -265,7 +301,10 @@ class MutationCache {
     }
     try {
       final decoded = jsonDecode(file.readAsStringSync());
-      if (decoded is! Map<String, dynamic>) {
+      if (decoded is! Map<String, dynamic> ||
+          decoded['version'] != 1 ||
+          decoded['key'] != key ||
+          !TestResult.values.any((value) => value.name == decoded['verdict'])) {
         misses += 1;
         return null;
       }

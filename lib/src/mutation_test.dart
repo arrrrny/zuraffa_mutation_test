@@ -88,6 +88,19 @@ class MutationTest {
   ResumeJournal? _journal;
   Map<String, ResumeEntry> _resumedEntries = const {};
 
+  /// The cache environment of this run, hashed once on first use.
+  ///
+  /// It depends on the configuration, the coverage input and the source
+  /// tree, never on the file being mutated.
+  CacheEnvironment? _cacheEnvironment;
+
+  CacheEnvironment _environmentFor(Configuration configuration) {
+    return _cacheEnvironment ??= createCacheEnvironment(
+        system: system,
+        configuration: configuration,
+        coveragePath: coveragePath);
+  }
+
   /// Abstraction for the system.
   late SystemInteractions system;
 
@@ -321,7 +334,8 @@ class MutationTest {
     return _createMutationData(file, outputPath, dry, format,
         ruleFiles: ruleFiles,
         addBuiltin: builtinRules,
-        useDefaultConfig: useDefaultConfig);
+        useDefaultConfig: useDefaultConfig,
+        withSession: false);
   }
 
   Future<int> _readFileAndCountMutations(
@@ -336,7 +350,8 @@ class MutationTest {
       String inputFile, String outputPath, bool dry, ReportFormat format,
       {List<String>? ruleFiles,
       bool addBuiltin = true,
-      bool useDefaultConfig = false}) {
+      bool useDefaultConfig = false,
+      bool withSession = true}) {
     final configuration = Configuration(system, dry);
     final tests = platformFactory.createTestRunner();
     reporter.addInputFile(inputFile);
@@ -380,15 +395,12 @@ class MutationTest {
     reporter.maxSurvivors = maxSurvivors;
     bar.threshold = configuration.ratings.failure;
     MutantSession? session;
-    if (_cache != null || _journal != null) {
+    if (withSession && (_cache != null || _journal != null)) {
       session = MutantSession(
           cache: _cache,
           journal: _journal,
           resumed: _resumedEntries,
-          environment: createCacheEnvironment(
-              system: system,
-              configuration: configuration,
-              coveragePath: coveragePath));
+          environment: _environmentFor(configuration));
     }
     return MutationData(configuration, tests, TargetFile('', []), '', reporter,
         bar, coverageData,

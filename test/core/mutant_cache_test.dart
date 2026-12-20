@@ -2,6 +2,7 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:mutation_test/src/configuration/configuration.dart';
@@ -122,6 +123,23 @@ void main() {
           isNot(before));
     });
 
+    test('changes when the dependency resolution changes', () {
+      final system = createSystem();
+      final before = createEnvironment(system).digest;
+      system.rvFileContents['pubspec.lock'] = 'packages: []';
+      final after = createEnvironment(system).digest;
+      expect(after, isNot(before));
+      system.rvFileContents['pubspec.lock'] = 'packages: [changed]';
+      expect(createEnvironment(system).digest, isNot(after));
+    });
+
+    test('changes when the test runner configuration changes', () {
+      final system = createSystem();
+      final before = createEnvironment(system).digest;
+      system.rvFileContents['dart_test.yaml'] = 'concurrency: 2';
+      expect(createEnvironment(system).digest, isNot(before));
+    });
+
     test('changes when the coverage input changes', () {
       final system = createSystem();
       system.rvFileContents['coverage/lcov.info'] = 'SF:lib/a.dart';
@@ -238,6 +256,24 @@ void main() {
       final cache = MutationCache(dir.path);
       expect(cache.lookup('broken'), isNull);
       expect(cache.misses, 1);
+    });
+
+    test('ignores entries with a foreign version, key or verdict', () {
+      final cache = MutationCache(dir.path);
+      void write(Map<String, dynamic> entry) =>
+          File('${dir.path}/key1.json').writeAsStringSync(jsonEncode(entry));
+
+      write({'version': 2, 'key': 'key1', 'verdict': 'Detected'});
+      expect(cache.lookup('key1'), isNull);
+
+      write({'version': 1, 'key': 'other', 'verdict': 'Detected'});
+      expect(cache.lookup('key1'), isNull);
+
+      write({'version': 1, 'key': 'key1', 'verdict': 'bogus'});
+      expect(cache.lookup('key1'), isNull);
+
+      write({'version': 1, 'key': 'key1', 'verdict': 'Detected'});
+      expect(cache.lookup('key1')!.result, TestResult.Detected);
     });
 
     test('read only caches never write', () {
