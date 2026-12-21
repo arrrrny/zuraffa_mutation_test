@@ -1,3 +1,7 @@
+## 2.0.2
+
+- fleet rollout bump for the dev.58 train.
+
 ## 2.0.1
  - BREAKING behavior: local full-scope mutation now requires explicit per-invocation consent. Use `--changed-since <ref>` for Git-proven changed-scope automation or `--allow-local-full` for one deliberate maintainer run. Direct API callers use `changedSince:` or `allowLocalFull: true`.
  - Enforced the same scope decision at the real process boundary, including direct runner calls and sandbox workers. GitHub Actions full and sharded runs, help, version, and dry census retain their existing behavior.
