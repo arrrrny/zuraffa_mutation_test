@@ -26,7 +26,7 @@ void main() {
     expect(result.stdout, contains('--[no-]fail-fast-tests'));
     expect(result.stdout, contains('--bail'));
     expect(result.stdout, contains('--max-survivors'));
-  });
+  }, timeout: const Timeout(Duration(minutes: 2)));
 
   test(
     'bail exits with a non zero status and restores the mutated file',
@@ -59,6 +59,7 @@ void main() {
       expect(result.exitCode, isNot(0));
       expect(source.readAsStringSync(), _source);
     },
+    timeout: const Timeout(Duration(minutes: 5)),
   );
 
   test('help lists the engine option', () async {

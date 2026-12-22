@@ -344,8 +344,25 @@ void main() async {
         });
         final mock = MockSystemInteractions();
         final config = Configuration(mock, false);
-        final cmd = Command('memory hog', 'dart', [
+        // Compile the fixture to a kernel snapshot before the capped run: the
+        // compiler's own RSS is far above the 128 MB cap, so running the
+        // source directly lets the watchdog kill the VM during startup,
+        // before the fixture can record its pid.
+        final dill = '${dir.path}/memory_hog.dill';
+        final compile = await Process.run(Platform.resolvedExecutable, [
+          'compile',
+          'kernel',
           'test/fixtures/memory_hog_fixture.dart',
+          '-o',
+          dill,
+        ]);
+        expect(
+          compile.exitCode,
+          0,
+          reason: 'the memory hog fixture must compile: ${compile.stderr}',
+        );
+        final cmd = Command('memory hog', Platform.resolvedExecutable, [
+          dill,
           '${dir.path}/hog.pid',
         ]);
         cmd.maxMemoryMb = 128;
