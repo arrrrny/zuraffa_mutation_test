@@ -246,7 +246,52 @@ void main() {
       skip: _posixOnly,
       timeout: const Timeout(Duration(seconds: 30)),
     );
+
+    test('U34: the Windows guard returns null without invoking ps', () {
+      // pid exists on every host: without the guard the POSIX ps call would
+      // answer a non-null resident size even under the Windows override.
+      final rss = _WindowsSystemInteractions().processTreeRssKb(pid);
+      expect(rss, isNull);
+    });
   });
+
+  group('process snapshot', () {
+    test('U35: tree and identities come from the same snapshot', () {
+      final snapshot = parseProcessSnapshot(100, [
+        '100 1 Sun Dec 20 03:44:13 2026',
+        '200 100 Sun Dec 20 03:44:13 2026',
+        '300 200 Sun Dec 20 03:44:13 2026',
+        '400 1 Sun Dec 20 03:44:13 2026',
+      ]);
+      expect(snapshot.descendants, [200, 300]);
+      expect(snapshot.identities, {
+        100: 'Sun Dec 20 03:44:13 2026',
+        200: 'Sun Dec 20 03:44:13 2026',
+        300: 'Sun Dec 20 03:44:13 2026',
+        400: 'Sun Dec 20 03:44:13 2026',
+      });
+    });
+
+    test('U36: malformed snapshot lines are skipped', () {
+      final snapshot = parseProcessSnapshot(100, [
+        '100 1 Sun Dec 20 03:44:13 2026',
+        'not a process line',
+        '',
+        '200',
+        '300 x Sun Dec 20 03:44:13 2026',
+      ]);
+      expect(snapshot.descendants, isEmpty);
+      expect(snapshot.identities.keys, [100]);
+    });
+  });
+}
+
+/// A host that reports Windows: the POSIX process table is unavailable.
+class _WindowsSystemInteractions extends SystemInteractions {
+  _WindowsSystemInteractions() : super(false, true);
+
+  @override
+  bool get supportsPosixProcessTable => false;
 }
 
 final _posixOnly = Platform.isWindows ? 'POSIX-only process test' : null;

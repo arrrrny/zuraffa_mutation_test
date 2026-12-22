@@ -241,30 +241,38 @@ class TestRunner {
       });
     }
 
-    final awaitableStdout = process.stdout
-        .transform(Utf8Decoder(allowMalformed: true))
-        .forEach((chunk) {
-          stdoutCapture.write(chunk);
-          if (monitor != null) {
-            final failedEvent = monitor.feedChunk(chunk);
-            if (monitorJson && !earlyKilled && failedEvent) {
-              earlyKilled = true;
-              killingTest = monitor.killingTest;
-              killingTestFile = monitor.killingTestFile;
-              killingTestDurationMs = monitor.killingTestDurationMs;
-              final testName = killingTest == null
-                  ? ''
-                  : ' of test "$killingTest"';
-              system.verboseWriteLine(
-                'Early termination: failure detected$testName - killing the process tree of ${process.pid}.',
-              );
-              unawaited(killTree());
-            }
+    final awaitableStdout = drainProcessStream(
+      process.stdout,
+      (chunk) {
+        stdoutCapture.write(chunk);
+        if (monitor != null) {
+          final failedEvent = monitor.feedChunk(chunk);
+          if (monitorJson && !earlyKilled && failedEvent) {
+            earlyKilled = true;
+            killingTest = monitor.killingTest;
+            killingTestFile = monitor.killingTestFile;
+            killingTestDurationMs = monitor.killingTestDurationMs;
+            final testName = killingTest == null
+                ? ''
+                : ' of test "$killingTest"';
+            system.verboseWriteLine(
+              'Early termination: failure detected$testName - killing the process tree of ${process.pid}.',
+            );
+            unawaited(killTree());
           }
-        });
-    final awaitableStderr = process.stderr
-        .transform(Utf8Decoder(allowMalformed: true))
-        .forEach(stderrCapture.write);
+        }
+      },
+      onError: (error, _) {
+        system.verboseWriteLine('stdout stream error: $error');
+      },
+    );
+    final awaitableStderr = drainProcessStream(
+      process.stderr,
+      stderrCapture.write,
+      onError: (error, _) {
+        system.verboseWriteLine('stderr stream error: $error');
+      },
+    );
 
     var exitFuture = process.exitCode;
     if (cmd.timeout != null) {
@@ -424,4 +432,22 @@ class _BoundedCapture {
     }
     return _buffer.toString();
   }
+}
+
+/// Drains a process [stream] into [onChunk], decoding UTF-8.
+///
+/// A process stream may error (pipe reset, broken decoder) before the
+/// process exits. The error is reported through [onError] so it is never
+/// left unhandled while the exit code is still awaited.
+Future<void> drainProcessStream(
+  Stream<List<int>> stream,
+  void Function(String chunk) onChunk, {
+  void Function(Object error, StackTrace stackTrace)? onError,
+}) {
+  return stream
+      .transform(Utf8Decoder(allowMalformed: true))
+      .forEach(onChunk)
+      .catchError((Object error, StackTrace stackTrace) {
+        onError?.call(error, stackTrace);
+      });
 }

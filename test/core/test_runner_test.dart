@@ -2,6 +2,8 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
@@ -407,6 +409,49 @@ void main() async {
       },
       skip: _posixOnly,
       timeout: const Timeout(Duration(seconds: 90)),
+    );
+  });
+
+  group('stream draining', () {
+    test(
+      'U37: an early stdout error is reported and never left unhandled',
+      () async {
+        final controller = StreamController<List<int>>();
+        final chunks = <String>[];
+        final errors = <Object>[];
+        final drained = drainProcessStream(
+          controller.stream,
+          chunks.add,
+          onError: (error, _) => errors.add(error),
+        );
+        controller.add(utf8.encode('partial output'));
+        // The stream errors while the process exit future is still pending:
+        // nobody is awaiting [drained] yet.
+        controller.addError(const FormatException('pipe reset'));
+        await controller.close();
+        await expectLater(drained, completes);
+        expect(chunks.join(), 'partial output');
+        expect(errors, hasLength(1));
+      },
+    );
+
+    test(
+      'U38: an early stderr error is reported and never left unhandled',
+      () async {
+        final controller = StreamController<List<int>>();
+        final chunks = <String>[];
+        final errors = <Object>[];
+        final drained = drainProcessStream(
+          controller.stream,
+          chunks.add,
+          onError: (error, _) => errors.add(error),
+        );
+        controller.addError(const FormatException('broken pipe'));
+        await controller.close();
+        await expectLater(drained, completes);
+        expect(chunks, isEmpty);
+        expect(errors, hasLength(1));
+      },
     );
   });
 }
