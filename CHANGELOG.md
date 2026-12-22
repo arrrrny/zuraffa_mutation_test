@@ -1,3 +1,11 @@
+## 2.0.3
+
+- Decomposed the 1,714-LOC runner monolith into cohesive part modules.
+- Hardened stream draining, the process snapshot and the Windows RSS guard (#51).
+- Routed legacy report deprecation warnings through SystemInteractions.
+- CI repairs duplicate `run` keys, packages both binaries and gates `--fatal-infos` (#50).
+- Stabilized the load-dependent process tests (#55).
+
 ## 2.0.2
 
 - fleet rollout bump for the dev.58 train.
