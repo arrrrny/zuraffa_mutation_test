@@ -23,6 +23,7 @@ dev_dependencies:
   lints: ^6.0.0
   flutter_oss_licenses: ^3.0.0
   test: ^1.16.0
+  yaml: ^3.1.0
 
 platforms:
   linux:
