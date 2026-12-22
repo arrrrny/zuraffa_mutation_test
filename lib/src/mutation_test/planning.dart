@@ -1,0 +1,144 @@
+// Copyright 2021, domohuhn.
+// License: BSD-3-Clause
+// See LICENSE for the full text of the license
+
+part of '../mutation_test.dart';
+
+extension _MutationTestPlanning on MutationTest {
+  /// Materializes the mutants of [data] in canonical order.
+  ///
+  /// [skip] and [limit] select the slice of this file's mutations to run
+  /// (shard support); the default materializes all.
+  List<_MutantTask> _materializeMutations(
+    MutationData data, {
+    int skip = 0,
+    int? limit,
+  }) {
+    final tasks = <_MutantTask>[];
+    var seen = 0;
+    final end = limit == null ? null : skip + limit;
+    final index = FileMutationIndex(
+      data.contents,
+      data.filename.whitelist,
+      data.configuration.exclusions,
+    );
+    for (final mutation in _activeMutations(data)) {
+      data.results.system.verboseWriteLine('Pattern: ${mutation.pattern}');
+      try {
+        for (final mutated in mutation.allMutations(
+          data.contents,
+          data.filename.whitelist,
+          data.configuration.exclusions,
+          index: index,
+        )) {
+          if (end != null && seen >= end) {
+            return tasks;
+          }
+          final inSlice = end == null || seen >= skip;
+          seen += 1;
+          if (!inSlice) {
+            continue;
+          }
+          data.results.system.verboseWriteLine('${mutated.line}');
+          tasks.add(_MutantTask(mutated));
+        }
+      } catch (e) {
+        throw _mutationProcessingError(data.filename.path, mutation, e);
+      }
+    }
+    return tasks;
+  }
+
+  /// Collects every mutant of the current file, in the same deterministic
+  /// order the classic path visits them.
+  List<MutatedCode> _collectMutants(
+    MutationData data, [
+    List<_PlannedMutant>? planned,
+    LineIndex? lineIndex,
+  ]) {
+    if (planned != null) {
+      return [for (final p in planned) p.replay(data.contents, lineIndex)];
+    }
+    final index = FileMutationIndex(
+      data.contents,
+      data.filename.whitelist,
+      data.configuration.exclusions,
+    );
+    final mutants = <MutatedCode>[];
+    for (final mutation in _activeMutations(data)) {
+      data.results.system.verboseWriteLine('Pattern: ${mutation.pattern}');
+      try {
+        for (final m in mutation.allMutations(
+          data.contents,
+          data.filename.whitelist,
+          data.configuration.exclusions,
+          index: index,
+        )) {
+          data.results.system.verboseWriteLine('${m.line}');
+          mutants.add(m);
+        }
+      } catch (e) {
+        var errorText =
+            'There was an error while processing file "${data.filename.path}" with pattern ';
+        if (mutation.id != null) {
+          errorText += '(id: "${mutation.id}") ';
+        }
+        throw MutationError(
+          '$errorText"${mutation.pattern}"\n\n $e \n\n Rerun with -v to see a more detailed report.',
+        );
+      }
+    }
+    return mutants;
+  }
+}
+
+/// One planned mutant: the match and replacement variant discovered during
+/// planning, enough to rebuild its [MutatedCode] without rescanning the file.
+class _PlannedMutant {
+  final Mutation mutation;
+  final Match match;
+  final int replacementIndex;
+
+  const _PlannedMutant(this.mutation, this.match, this.replacementIndex);
+
+  MutatedCode replay(String source, [LineIndex? lineIndex]) {
+    final mutatedText = mutation.replacements[replacementIndex].replace(
+      source,
+      match,
+    );
+    final line = createMutatedLine(
+      match.start,
+      match.end,
+      source,
+      mutatedText,
+      mutation,
+      lineIndex: lineIndex,
+    );
+    line.replacementIndex = replacementIndex;
+    return MutatedCode(
+      mutatedText,
+      line,
+      start: match.start,
+      end: match.end,
+      match: match,
+    );
+  }
+}
+
+/// A file visited by [MutationTest.plan]: its parsed configuration, the source
+/// read once, and the ordered mutants discovered from it.
+class _PlannedFile {
+  final MutationData data;
+  final TargetFile target;
+  final String source;
+  final List<_PlannedMutant> mutants;
+  final LineIndex lineIndex;
+
+  const _PlannedFile(
+    this.data,
+    this.target,
+    this.source,
+    this.mutants,
+    this.lineIndex,
+  );
+}
