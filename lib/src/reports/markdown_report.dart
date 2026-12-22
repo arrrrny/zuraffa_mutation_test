@@ -17,14 +17,18 @@ void writeMarkdownReport(
   ReportData data,
   SystemInteractions system,
 ) {
-  final text = createMarkdownReport(data);
+  final text = createMarkdownReport(data, system);
   final name = createReportFileName(defaultReportName(), outPath, 'md');
   system.createPathsAndWriteFile(name, text);
 }
 
-/// Creates the markdown report string
-String createMarkdownReport(ReportData data) {
-  print(
+/// Creates the markdown report string.
+///
+/// The deprecation notice is written through [system], so it honors
+/// `--quiet` and can be captured by test doubles. When [system] is omitted
+/// the notice is suppressed - there is no raw stdout fallback.
+String createMarkdownReport(ReportData data, [SystemInteractions? system]) {
+  system?.writeLine(
     'Markdown reports are deprecated and will be removed in the future. Please use html reports instead.',
   );
   var text = _createMarkdownHeader(data);

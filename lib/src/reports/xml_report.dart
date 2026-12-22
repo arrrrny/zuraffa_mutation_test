@@ -17,14 +17,18 @@ void writeXMLReport(
   ReportData data,
   SystemInteractions system,
 ) {
-  final text = createXMLReport(data);
+  final text = createXMLReport(data, system);
   final name = createReportFileName(defaultReportName(), outPath, 'xml');
   system.createPathsAndWriteFile(name, text);
 }
 
-/// Creates the XML report string
-String createXMLReport(ReportData data) {
-  print(
+/// Creates the XML report string.
+///
+/// The deprecation notice is written through [system], so it honors
+/// `--quiet` and can be captured by test doubles. When [system] is omitted
+/// the notice is suppressed - there is no raw stdout fallback.
+String createXMLReport(ReportData data, [SystemInteractions? system]) {
+  system?.writeLine(
     'XML reports are deprecated and will be removed in the future. Please use xunit reports instead.',
   );
   final text = StringBuffer(
