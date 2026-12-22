@@ -258,13 +258,13 @@ String _rootRelativeTestPath(
   String projectRoot,
 ) {
   if (p.isAbsolute(reportedPath)) {
-    return p.normalize(p.relative(reportedPath, from: projectRoot));
+    return canonicalPath(p.relative(reportedPath, from: projectRoot));
   }
   final directory = command?.directory;
   if (directory == null || directory.isEmpty || directory == '.') {
     return reportedPath;
   }
-  return p.normalize(p.join(directory, reportedPath));
+  return canonicalPath(p.join(directory, reportedPath));
 }
 
 /// Replays a stored verdict without running the tests.

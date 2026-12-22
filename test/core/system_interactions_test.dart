@@ -3,6 +3,7 @@
 // See LICENSE for the full text of the license
 
 import 'package:zuraffa_mutation_test/src/core/system_interactions.dart';
+import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import 'dart:io';
@@ -208,7 +209,7 @@ void main() {
       final list = sys.listDirectoryContents(dedupeDir.path, false, [
         RegExp(r'\.dart$'),
       ]);
-      final names = list.map((f) => f.split('/').last).toList();
+      final names = list.map((f) => p.basename(f)).toList();
       expect(names, ['a.dart', 'b.dart', 'c.dart']);
     });
   });

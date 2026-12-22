@@ -138,6 +138,24 @@ void main() {
         throwsA(isA<MutationError>()),
       );
     });
+
+    test('U22: unquoted Windows paths keep their backslashes', () {
+      final configuration = _parse(
+        r'<command>C:\hostedtoolcache\windows\dart\3.14.5\x64\bin\dart.exe C:\Users\runner\probe.dart</command>',
+      );
+      final cmd = configuration.commands[0];
+      expect(
+        cmd.command,
+        r'C:\hostedtoolcache\windows\dart\3.14.5\x64\bin\dart.exe',
+      );
+      expect(cmd.arguments, [r'C:\Users\runner\probe.dart']);
+    });
+
+    test('U23: a bare backslash before a normal char stays literal', () {
+      final configuration = _parse(r'<command>dart test --name \d+</command>');
+      final cmd = configuration.commands[0];
+      expect(cmd.arguments, ['test', '--name', r'\d+']);
+    });
   });
 
   group('runaway containment attributes', () {
