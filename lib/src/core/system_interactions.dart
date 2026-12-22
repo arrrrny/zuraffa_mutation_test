@@ -105,9 +105,20 @@ class SystemInteractions {
     File(path).writeAsStringSync(text);
   }
 
+  /// Whether the POSIX process table (`ps`) can be read on this host.
+  ///
+  /// Windows has no POSIX `ps`; tests override this to exercise both
+  /// branches on any host.
+  bool get supportsPosixProcessTable => !Platform.isWindows;
+
   /// The combined resident set size, in kibibytes, of [pid] and all of its
   /// descendants, or null when the process table cannot be read.
   int? processTreeRssKb(int pid) {
+    if (!supportsPosixProcessTable) {
+      // Windows has no POSIX ps: the memory watchdog stays inert instead of
+      // spawning a failing process on every poll tick.
+      return null;
+    }
     final lines = _runPs(['-ax', '-o', 'pid=,ppid=,rss=']);
     if (lines.isEmpty) {
       return null;
@@ -155,11 +166,12 @@ class SystemInteractions {
       }
       return;
     }
-    final targets = <int>[..._descendantsOf(pid), pid];
+    final snapshot = _processSnapshot(pid);
+    final targets = <int>[...snapshot.descendants, pid];
     // The start time identifies a process beyond its pid: once a target
     // exits its pid may be reused by an unrelated process, and only the
     // start time tells the two apart.
-    final identities = _processIdentities();
+    final identities = snapshot.identities;
     for (final target in targets) {
       _sendSignal(target, ProcessSignal.sigterm);
     }
@@ -217,12 +229,18 @@ Map<int, String> parseProcessIdentities(List<String> lines) {
 
 final _pidAndStartTime = RegExp(r'^(\d+)\s+(.*)$');
 
+/// One `ps -o pid=,ppid=,lstart=` line: pid, parent pid, start time.
+final _pidParentAndStartTime = RegExp(r'^(\d+)\s+(\d+)\s+(.*)$');
+
+/// The whitespace separator of `ps` columns.
+final _whitespace = RegExp(r'\s+');
+
 /// Parses `ps -o pid=,ppid=,rss=` output into pid to parent and resident
 /// size (kibibytes). Malformed lines are skipped.
 Map<int, ({int ppid, int rssKb})> parseProcessTable(List<String> lines) {
   final table = <int, ({int ppid, int rssKb})>{};
   for (final line in lines) {
-    final parts = line.trim().split(RegExp(r'\s+'));
+    final parts = line.trim().split(_whitespace);
     if (parts.length != 3) {
       continue;
     }
@@ -237,34 +255,31 @@ Map<int, ({int ppid, int rssKb})> parseProcessTable(List<String> lines) {
   return table;
 }
 
-Map<int, String> _processIdentities() =>
-    parseProcessIdentities(_runPs(['-ax', '-o', 'pid=,lstart=']));
-
-/// Sends [signal] to [pid], ignoring an already terminated process.
-void _sendSignal(int pid, ProcessSignal signal) {
-  try {
-    Process.killPid(pid, signal);
-  } on ProcessException {
-    // the process is already gone
-  }
-}
-
-/// Returns the pids of all descendants of [pid], empty when [pid] has none
-/// or the process table cannot be read.
-List<int> _descendantsOf(int pid) {
-  final lines = _runPs(['-ax', '-o', 'pid=,ppid=']);
+/// The descendants of [pid] and every process identity, both parsed from the
+/// SAME `ps -o pid=,ppid=,lstart=` snapshot.
+///
+/// Reading the tree and the identities together removes the race window of
+/// two separate snapshots: a process spawned between them used to be killed
+/// without an identity (or identified without being killed).
+({List<int> descendants, Map<int, String> identities}) parseProcessSnapshot(
+  int pid,
+  List<String> lines,
+) {
   final children = <int, List<int>>{};
+  final identities = <int, String>{};
   for (final line in lines) {
-    final parts = line.trim().split(RegExp(r'\s+'));
-    if (parts.length != 2) {
+    final match = _pidParentAndStartTime.firstMatch(line.trim());
+    if (match == null) {
       continue;
     }
-    final child = int.tryParse(parts[0]);
-    final parent = int.tryParse(parts[1]);
-    if (child == null || parent == null) {
+    final processPid = int.tryParse(match.group(1)!);
+    final parentPid = int.tryParse(match.group(2)!);
+    final startTime = match.group(3)!.trim();
+    if (processPid == null || parentPid == null || startTime.isEmpty) {
       continue;
     }
-    children.putIfAbsent(parent, () => <int>[]).add(child);
+    children.putIfAbsent(parentPid, () => <int>[]).add(processPid);
+    identities[processPid] = startTime;
   }
   final descendants = <int>[];
   final queue = <int>[pid];
@@ -277,7 +292,25 @@ List<int> _descendantsOf(int pid) {
       }
     }
   }
-  return descendants;
+  return (descendants: descendants, identities: identities);
+}
+
+Map<int, String> _processIdentities() =>
+    parseProcessIdentities(_runPs(['-ax', '-o', 'pid=,lstart=']));
+
+/// Captures the descendants of [pid] and every process identity from one
+/// `ps` snapshot.
+({List<int> descendants, Map<int, String> identities}) _processSnapshot(
+  int pid,
+) => parseProcessSnapshot(pid, _runPs(['-ax', '-o', 'pid=,ppid=,lstart=']));
+
+/// Sends [signal] to [pid], ignoring an already terminated process.
+void _sendSignal(int pid, ProcessSignal signal) {
+  try {
+    Process.killPid(pid, signal);
+  } on ProcessException {
+    // the process is already gone
+  }
 }
 
 /// Runs `ps` with [arguments] and returns its output lines, empty when the
