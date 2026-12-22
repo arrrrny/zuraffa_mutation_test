@@ -33,11 +33,20 @@ void main() {
 
     test('--quiet suppresses the markdown deprecation warning', () {
       final data = createTestData();
+      final out = StringBuffer();
 
-      expect(
-        () => createMarkdownReport(data, SystemInteractions(false, true)),
-        prints(isEmpty),
-      );
+      createMarkdownReport(data, SystemInteractions(false, true, out: out));
+
+      expect(out.toString(), isEmpty);
+    });
+
+    test('without --quiet the markdown deprecation warning is written', () {
+      final data = createTestData();
+      final out = StringBuffer();
+
+      createMarkdownReport(data, SystemInteractions(false, false, out: out));
+
+      expect(out.toString(), contains('Markdown reports are deprecated'));
     });
 
     test('the XML warning goes through the injected SystemInteractions', () {
@@ -55,11 +64,20 @@ void main() {
 
     test('--quiet suppresses the XML deprecation warning', () {
       final data = createTestData();
+      final out = StringBuffer();
 
-      expect(
-        () => createXMLReport(data, SystemInteractions(false, true)),
-        prints(isEmpty),
-      );
+      createXMLReport(data, SystemInteractions(false, true, out: out));
+
+      expect(out.toString(), isEmpty);
+    });
+
+    test('without --quiet the XML deprecation warning is written', () {
+      final data = createTestData();
+      final out = StringBuffer();
+
+      createXMLReport(data, SystemInteractions(false, false, out: out));
+
+      expect(out.toString(), contains('XML reports are deprecated'));
     });
   });
 }

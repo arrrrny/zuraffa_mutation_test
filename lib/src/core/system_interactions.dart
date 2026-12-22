@@ -10,7 +10,14 @@ import 'package:zuraffa_mutation_test/src/reports/string_helpers.dart';
 /// be injected to other functions to e.g. write to the file system, while
 /// a different class inheriting from this can be used for the unit tests.
 class SystemInteractions {
-  SystemInteractions(this.verbose, this.quiet);
+  /// Creates the system interactions.
+  ///
+  /// [out] is the sink terminal output is written to, defaulting to
+  /// [stdout]; tests inject a buffer here to assert what was written.
+  SystemInteractions(this.verbose, this.quiet, {StringSink? out})
+    : _out = out ?? stdout;
+
+  final StringSink _out;
 
   /// Creates all directories in [path] that do not exist
   /// and then writes a file named [path] with [text] as its contents.
@@ -49,9 +56,9 @@ class SystemInteractions {
       return;
     }
     if (line) {
-      stdout.writeln(text);
+      _out.writeln(text);
     } else {
-      stdout.write(text);
+      _out.write(text);
     }
   }
 
