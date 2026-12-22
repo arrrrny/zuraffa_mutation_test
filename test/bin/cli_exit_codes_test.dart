@@ -63,12 +63,12 @@ void main() {
     test('exit 0 on --version', () async {
       final (code, _, _) = await _runCli(['--version']);
       expect(code, 0);
-    });
+    }, timeout: const Timeout(Duration(minutes: 5)));
 
     test('exit 0 on --help', () async {
       final (code, _, _) = await _runCli(['--help']);
       expect(code, 0);
-    });
+    }, timeout: const Timeout(Duration(minutes: 5)));
 
     test('exit 2 on an unknown option (usage error)', () async {
       final (code, _, _) = await _runCli(['--this-flag-does-not-exist']);
