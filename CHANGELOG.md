@@ -1,3 +1,7 @@
+## 2.0.5
+
+- The local scope policy test passes its fixture paths as arguments (#61).
+
 ## 2.0.4
 
 - The `dart.yml` CI matrix is green on Windows (#57).
