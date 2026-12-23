@@ -133,7 +133,7 @@ class MockSystemInteractions extends SystemInteractions {
     if (useRealFileSystem) {
       return super.fileExists(path);
     }
-    return rvFileContents.containsKey(path);
+    return rvFileContents.containsKey(path) || rvFileBytes.containsKey(path);
   }
 
   @override

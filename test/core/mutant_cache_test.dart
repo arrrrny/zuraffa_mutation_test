@@ -440,6 +440,24 @@ void main() {
       File(golden).writeAsBytesSync([...png, 0x01]);
       expect(scopedFilesDigest(system, [golden]), isNot(before));
     });
+
+    test('the coverage input and environment files hash bytes', () {
+      final binary = File('${dir.path}/coverage.bin')..writeAsBytesSync(png);
+      final system = SystemInteractions(false, false);
+      CacheEnvironment env() => createCacheEnvironment(
+        system: system,
+        configuration: Configuration(system, false),
+        coveragePath: binary.path,
+        dependencyRoots: const [],
+        testRoots: const [],
+        environmentFiles: [binary.path],
+        sdkVersion: 'sdk-1',
+        toolVersion: 'tool-1',
+      );
+      final before = env().digest;
+      binary.writeAsBytesSync([...png, 0x01]);
+      expect(env().digest, isNot(before));
+    });
   });
 
   group('scopedFilesDigest', () {
