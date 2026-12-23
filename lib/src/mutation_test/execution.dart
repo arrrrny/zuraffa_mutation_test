@@ -262,7 +262,7 @@ String _rootRelativeTestPath(
   }
   final directory = command?.directory;
   if (directory == null || directory.isEmpty || directory == '.') {
-    return reportedPath;
+    return canonicalPath(reportedPath);
   }
   return canonicalPath(p.join(directory, reportedPath));
 }

@@ -13,7 +13,7 @@ import 'package:path/path.dart' as p;
 /// function so the behavior is identical on every platform - the native file
 /// APIs accept `/` on Windows as well.
 String canonicalPath(String path) {
-  var normalized = p.normalize(path).replaceAll('\\', '/');
+  var normalized = p.posix.normalize(path.replaceAll('\\', '/'));
   while (normalized.startsWith('./')) {
     normalized = normalized.substring(2);
   }

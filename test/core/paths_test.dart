@@ -29,6 +29,10 @@ void main() {
       expect(canonicalPath('a//b/./c/../d.dart'), 'a/b/d.dart');
     });
 
+    test('collapses dot segments in a backslash path on every host', () {
+      expect(canonicalPath(r'.\lib\..\test\x_test.dart'), 'test/x_test.dart');
+    });
+
     test('strips a leading dot segment', () {
       expect(canonicalPath('./lib/a.dart'), 'lib/a.dart');
       expect(canonicalPath(r'.\lib\a.dart'), 'lib/a.dart');
