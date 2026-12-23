@@ -1,3 +1,7 @@
+## 2.0.4
+
+- The `dart.yml` CI matrix is green on Windows (#57).
+
 ## 2.0.3
 
 - Decomposed the 1,714-LOC runner monolith into cohesive part modules.
