@@ -12,9 +12,14 @@ import 'package:zuraffa_mutation_test/src/core/mutation.dart';
 import 'package:zuraffa_mutation_test/src/core/system_interactions.dart';
 import 'package:zuraffa_mutation_test/src/version.dart';
 
+/// Computes the hex encoded SHA-256 hash of [bytes].
+String sha256Bytes(List<int> bytes) {
+  return sha256.convert(bytes).toString();
+}
+
 /// Computes the hex encoded SHA-256 hash of [text].
 String sha256Hex(String text) {
-  return sha256.convert(utf8.encode(text)).toString();
+  return sha256Bytes(utf8.encode(text));
 }
 
 String _normalizedPath(String path) => path.replaceAll('\\', '/');
@@ -121,7 +126,9 @@ String scopedFilesDigest(SystemInteractions system, Iterable<String> files) {
   for (final file in sorted) {
     buffer.writeln('file:$file');
     buffer.writeln(
-      system.fileExists(file) ? sha256Hex(system.readFile(file)) : 'absent',
+      system.fileExists(file)
+          ? sha256Bytes(system.readFileBytes(file))
+          : 'absent',
     );
   }
   return sha256Hex(buffer.toString());
@@ -163,7 +170,7 @@ String _rootsDigest(SystemInteractions system, List<String> roots) {
     files.sort();
     for (final file in files) {
       buffer.writeln(_normalizedPath(file));
-      buffer.writeln(sha256Hex(system.readFile(file)));
+      buffer.writeln(sha256Bytes(system.readFileBytes(file)));
     }
   }
   return sha256Hex(buffer.toString());
@@ -212,7 +219,7 @@ String _filesDigest(SystemInteractions system, List<String> files) {
       buffer.writeln('absent');
       continue;
     }
-    buffer.writeln(sha256Hex(system.readFile(file)));
+    buffer.writeln(sha256Bytes(system.readFileBytes(file)));
   }
   return sha256Hex(buffer.toString());
 }
@@ -243,7 +250,7 @@ CacheEnvironment createCacheEnvironment({
 }) {
   var coverage = 'none';
   if (coveragePath != null && system.fileExists(coveragePath)) {
-    coverage = sha256Hex(system.readFile(coveragePath));
+    coverage = sha256Bytes(system.readFileBytes(coveragePath));
   }
   return CacheEnvironment(
     commands: _commandDigest(configuration),

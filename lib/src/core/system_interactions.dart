@@ -107,6 +107,14 @@ class SystemInteractions {
     return File(path).readAsStringSync();
   }
 
+  /// Synchronously reads the entire file in [path] as bytes.
+  ///
+  /// Unlike [readFile] this never decodes the content, so it is safe for
+  /// binary assets (golden images, fonts, archives) that are not valid UTF-8.
+  List<int> readFileBytes(String path) {
+    return File(path).readAsBytesSync();
+  }
+
   /// Synchronously writes the entire [text] to a file called [path]
   void writeFile(String path, String text) {
     File(path).writeAsStringSync(text);
