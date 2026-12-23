@@ -5,6 +5,7 @@
 import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
 import 'package:zuraffa_mutation_test/src/core/commands.dart';
 import 'package:zuraffa_mutation_test/src/core/import_graph.dart';
+import 'package:zuraffa_mutation_test/src/core/paths.dart';
 import 'package:zuraffa_mutation_test/src/core/system_interactions.dart';
 import 'package:path/path.dart' as p;
 
@@ -315,11 +316,5 @@ class TestSelectionEngine {
     return command.copyWithArguments(arguments);
   }
 
-  String _normalize(String path) {
-    var normalized = p.normalize(path);
-    while (normalized.startsWith('.${p.separator}')) {
-      normalized = normalized.substring(2);
-    }
-    return normalized;
-  }
+  String _normalize(String path) => canonicalPath(path);
 }

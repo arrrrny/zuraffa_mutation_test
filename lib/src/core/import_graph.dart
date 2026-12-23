@@ -3,6 +3,7 @@
 // See LICENSE for the full text of the license
 
 import 'package:zuraffa_mutation_test/src/configuration/path_matcher.dart';
+import 'package:zuraffa_mutation_test/src/core/paths.dart';
 import 'package:zuraffa_mutation_test/src/core/system_interactions.dart';
 import 'package:path/path.dart' as p;
 
@@ -458,13 +459,7 @@ class ImportGraph {
     return _normalize(p.join(p.dirname(fromFile), trimmed));
   }
 
-  String _normalize(String path) {
-    var normalized = p.normalize(path);
-    while (normalized.startsWith('.${p.separator}')) {
-      normalized = normalized.substring(2);
-    }
-    return normalized;
-  }
+  String _normalize(String path) => canonicalPath(path);
 
   bool _isFile(String path) => system.fileExists(path);
 

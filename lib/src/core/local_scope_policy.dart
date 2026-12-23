@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 
 import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
 import 'package:zuraffa_mutation_test/src/core/errors.dart';
+import 'package:zuraffa_mutation_test/src/core/paths.dart';
 
 /// The execution context one invocation declares for this run only.
 enum MutationRunContext { local, hosted }
@@ -172,13 +173,4 @@ Future<ProcessResult> _git(List<String> arguments, String projectRoot) async {
   }
 }
 
-String _normalizeRepoPath(String path) {
-  var normalized = path.replaceAll('\\', '/');
-  while (normalized.contains('//')) {
-    normalized = normalized.replaceAll('//', '/');
-  }
-  while (normalized.startsWith('./')) {
-    normalized = normalized.substring(2);
-  }
-  return normalized;
-}
+String _normalizeRepoPath(String path) => canonicalPath(path);

@@ -10,6 +10,7 @@ import 'package:zuraffa_mutation_test/src/core/commands.dart';
 import 'package:zuraffa_mutation_test/src/core/mutant_cache.dart';
 import 'package:zuraffa_mutation_test/src/core/mutation.dart';
 import 'package:zuraffa_mutation_test/src/core/replacements.dart';
+import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import 'mock_system_interactions.dart';
@@ -283,7 +284,7 @@ void main() {
       cache.store('key1', MutantVerdict(TestResult.Undetected));
       final names = dir
           .listSync()
-          .map((entry) => entry.path.split('/').last)
+          .map((entry) => p.basename(entry.path))
           .toList();
       expect(names.where((name) => name.endsWith('.tmp')), isEmpty);
       expect(names, contains('key1.json'));
