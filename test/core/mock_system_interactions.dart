@@ -2,6 +2,8 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
+import 'dart:convert';
+
 import 'package:zuraffa_mutation_test/src/core/system_interactions.dart';
 
 class MockSystemInteractions extends SystemInteractions {
@@ -40,6 +42,7 @@ class MockSystemInteractions extends SystemInteractions {
     argLine.clear();
     argverboseLine.clear();
     rvFileContents.clear();
+    rvFileBytes.clear();
     rvFiles = [];
     rvDirectoryContents.clear();
     rvDirectories.clear();
@@ -68,6 +71,25 @@ class MockSystemInteractions extends SystemInteractions {
       return rvFileContents[path]!;
     }
     return '';
+  }
+
+  /// binary file contents for readFileBytes when [useRealFileSystem] is false
+  Map<String, List<int>> rvFileBytes = {};
+
+  @override
+  List<int> readFileBytes(String path) {
+    ++reads;
+    argPaths.add(path);
+    if (useRealFileSystem) {
+      return super.readFileBytes(path);
+    }
+    if (rvFileBytes.containsKey(path)) {
+      return rvFileBytes[path]!;
+    }
+    if (rvFileContents.containsKey(path)) {
+      return utf8.encode(rvFileContents[path]!);
+    }
+    return const [];
   }
 
   @override

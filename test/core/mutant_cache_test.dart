@@ -10,6 +10,7 @@ import 'package:zuraffa_mutation_test/src/core/commands.dart';
 import 'package:zuraffa_mutation_test/src/core/mutant_cache.dart';
 import 'package:zuraffa_mutation_test/src/core/mutation.dart';
 import 'package:zuraffa_mutation_test/src/core/replacements.dart';
+import 'package:zuraffa_mutation_test/src/core/system_interactions.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -375,6 +376,69 @@ void main() {
       journal.close();
       final entries = ResumeJournal.readEntries(path);
       expect(entries['a']!.verdict.result, TestResult.Detected);
+    });
+  });
+
+  group('binary files', () {
+    late Directory dir;
+    setUp(() => dir = Directory.systemTemp.createTempSync('mutant-binary-'));
+    tearDown(() => dir.deleteSync(recursive: true));
+
+    /// A PNG signature followed by bytes that are not valid UTF-8: the shape
+    /// of a golden image under test/.
+    const png = <int>[
+      0x89,
+      0x50,
+      0x4E,
+      0x47,
+      0x0D,
+      0x0A,
+      0x1A,
+      0x0A,
+      0x00,
+      0xFF,
+    ];
+
+    String writeTree({List<int> binary = png}) {
+      Directory('${dir.path}/lib').createSync();
+      final golden = '${dir.path}/test/src/components/goldens/accordion.png';
+      Directory(p.dirname(golden)).createSync(recursive: true);
+      File('${dir.path}/lib/a.dart').writeAsStringSync('int a() => 1;');
+      File(golden).writeAsBytesSync(binary);
+      return golden;
+    }
+
+    CacheEnvironment environment() {
+      final system = SystemInteractions(false, false);
+      return createCacheEnvironment(
+        system: system,
+        configuration: Configuration(system, false),
+        dependencyRoots: ['${dir.path}/lib'],
+        testRoots: ['${dir.path}/test'],
+        environmentFiles: const [],
+        sdkVersion: 'sdk-1',
+        toolVersion: 'tool-1',
+      );
+    }
+
+    test('the tree digest hashes them instead of crashing', () {
+      writeTree();
+      expect(environment().digest, isNotEmpty);
+    });
+
+    test('their content contributes to the tree digest', () {
+      final golden = writeTree();
+      final before = environment().digest;
+      File(golden).writeAsBytesSync([...png, 0x01]);
+      expect(environment().digest, isNot(before));
+    });
+
+    test('scopedFilesDigest hashes them instead of crashing', () {
+      final golden = writeTree();
+      final system = SystemInteractions(false, false);
+      final before = scopedFilesDigest(system, [golden]);
+      File(golden).writeAsBytesSync([...png, 0x01]);
+      expect(scopedFilesDigest(system, [golden]), isNot(before));
     });
   });
 

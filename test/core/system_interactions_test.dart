@@ -18,6 +18,16 @@ void main() {
     expect(writer.readFile(path), data);
   });
 
+  test('Read a binary file as bytes', () {
+    final dir = Directory.systemTemp.createTempSync('system-interactions-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final path = p.join(dir.path, 'golden.png');
+    final bytes = <int>[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0xFF];
+    File(path).writeAsBytesSync(bytes);
+    final system = SystemInteractions(false, false);
+    expect(system.readFileBytes(path), bytes);
+  });
+
   test('print to terminal - normal', () {
     // more or less a manual test to check if output is visible and no exception is thrown ...
     final writer = SystemInteractions(false, false);
