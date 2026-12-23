@@ -37,8 +37,8 @@ void main() {
     final probe = File('${fixture.path}/probe.dart')
       ..writeAsStringSync('''
 import 'dart:io';
-void main() {
-  File('${marker.path}').writeAsStringSync('spawned');
+void main(List<String> arguments) {
+  File(arguments[0]).writeAsStringSync('spawned');
   final first = File('lib/first.dart').readAsStringSync();
   final second = File('lib/second.dart').readAsStringSync();
   final expectedFirst = File('expected-first.txt').readAsStringSync();
@@ -53,7 +53,7 @@ void main() {
     <file>lib/second.dart</file>
   </files>
   <commands>
-    <command group="test" expected-return="0" working-directory=".">${Platform.resolvedExecutable} ${probe.path}</command>
+    <command group="test" expected-return="0" working-directory=".">${Platform.resolvedExecutable} ${probe.path} ${marker.path}</command>
   </commands>
 </mutations>
 ''');
@@ -228,10 +228,10 @@ void main() {
       final subProbe = File('${sub.path}/probe.dart')
         ..writeAsStringSync('''
 import 'dart:io';
-void main() {
+void main(List<String> arguments) {
   final source = File('lib/first.dart').readAsStringSync().trim();
   if (source != 'int first() => 10;') exit(1);
-  File('${marker.path}').writeAsStringSync('spawned');
+  File(arguments[0]).writeAsStringSync('spawned');
 }
 ''');
       File('${subLib.path}/first.dart')
@@ -245,7 +245,7 @@ void main() {
     <file>lib/second.dart</file>
   </files>
   <commands>
-    <command group="test" expected-return="0" working-directory=".">${Platform.resolvedExecutable} ${subProbe.path}</command>
+    <command group="test" expected-return="0" working-directory=".">${Platform.resolvedExecutable} ${subProbe.path} ${marker.path}</command>
   </commands>
 </mutations>
 ''');
