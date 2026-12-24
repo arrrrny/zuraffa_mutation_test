@@ -1,3 +1,7 @@
+## 2.0.6
+
+- Hash file bytes in the mutant cache digest (#64).
+
 ## 2.0.5
 
 - The local scope policy test passes its fixture paths as arguments (#61).
