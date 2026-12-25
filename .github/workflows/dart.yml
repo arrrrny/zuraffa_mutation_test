@@ -59,6 +59,38 @@ jobs:
           dart pub global activate coverage
           dart pub global run coverage:test_with_coverage
 
+      - name: Check coverage floor
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          set -euo pipefail
+          lcov=coverage/lcov.info
+          floor_file=coverage-floor.txt
+          if [ ! -s "$lcov" ]; then
+            echo "FAIL coverage floor: $lcov is missing or empty"
+            exit 1
+          fi
+          if [ ! -s "$floor_file" ]; then
+            echo "FAIL coverage floor: $floor_file is missing or empty"
+            exit 1
+          fi
+          floor="$(tr -d '[:space:]' < "$floor_file")"
+          read -r covered total pct <<< "$(awk '
+            /^SF:/ { file = substr($0, 4) }
+            /^LH:/ { if (file !~ /oss_licenses\.dart$/) { split($0, a, ":"); covered += a[2] + 0 } }
+            /^LF:/ { if (file !~ /oss_licenses\.dart$/) { split($0, a, ":"); total += a[2] + 0 } }
+            END {
+              if (total <= 0) { print "0 0 0.00"; exit }
+              pct = int(covered * 10000 / total) / 100
+              printf "%d %d %.2f\n", covered, total, pct
+            }
+          ' "$lcov")"
+          echo "$covered / $total (${pct}%) >= ${floor}%"
+          if [ "$total" -le 0 ]; then
+            echo "FAIL coverage floor: no coverage data"
+            exit 1
+          fi
+          awk -v p="$pct" -v f="$floor" 'BEGIN { exit !(p + 0 >= f + 0) }'
+
       - name: Upload coverage to Codecov
         if: matrix.os == 'ubuntu-latest'
         uses: codecov/codecov-action@v6
