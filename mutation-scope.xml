@@ -66,6 +66,8 @@
     <file>lib/src/reports/create_report.dart</file>
     <file>lib/src/reports/file_mutation_results.dart</file>
     <file>lib/src/reports/html_report.dart</file>
+    <file>lib/src/reports/html_report/html_body.dart</file>
+    <file>lib/src/reports/html_report/html_header.dart</file>
     <file>lib/src/reports/json_report.dart</file>
     <file>lib/src/reports/markdown_report.dart</file>
     <file>lib/src/reports/ratings.dart</file>
