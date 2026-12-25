@@ -4,6 +4,7 @@
 
 part of '../mutant_cache.dart';
 
+/// One completed mutant in the checkpoint journal.
 class ResumeEntry {
   ResumeEntry({
     required this.id,

@@ -4,6 +4,7 @@
 
 part of '../mutant_cache.dart';
 
+/// The replayed verdict of a mutant.
 class MutantVerdict {
   MutantVerdict(
     this.result, {
