@@ -48,7 +48,9 @@ lib/src/mutation_test/schemata_execution.dart 73
 lib/src/reports/command_line_report.dart 12
 lib/src/reports/create_report.dart 26
 lib/src/reports/file_mutation_results.dart 22
-lib/src/reports/html_report.dart 380
+lib/src/reports/html_report.dart 0
+lib/src/reports/html_report/html_body.dart 153
+lib/src/reports/html_report/html_header.dart 227
 lib/src/reports/json_report.dart 23
 lib/src/reports/markdown_report.dart 31
 lib/src/reports/ratings.dart 26
