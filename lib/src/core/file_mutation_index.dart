@@ -136,20 +136,11 @@ class FileMutationIndex {
     Range range,
     String text,
     LineIndex lineIndex,
-  ) {
-    if (range is RegexRange) {
-      return _fromMatches(range.pattern.allMatches(text));
-    }
-    if (range is LineRange) {
-      return _fromLineRange(range, lineIndex);
-    }
-    if (range is TokenRange) {
-      return _fromTokenRange(range, text);
-    }
-    // A new Range kind must provide its interval builder: silently excluding
-    // nothing would flip the exclusion/whitelist semantics.
-    throw UnsupportedError('No interval builder for ${range.runtimeType}');
-  }
+  ) => switch (range) {
+    RegexRange() => _fromMatches(range.pattern.allMatches(text)),
+    LineRange() => _fromLineRange(range, lineIndex),
+    TokenRange() => _fromTokenRange(range, text),
+  };
 
   static _Intervals _fromMatches(Iterable<Match> matches) {
     final starts = <int>[];

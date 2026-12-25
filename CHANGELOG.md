@@ -1,3 +1,12 @@
+## Unreleased
+
+- `Range` is now a `sealed class` with `TokenRange`/`LineRange`/`RegexRange` as
+  `final class` variants, and `FileMutationIndex._buildIntervals` uses an
+  exhaustive `switch` instead of an `if`-chain with an `UnsupportedError`
+  fallback. Behavior is unchanged for all three variants. **Breaking for any
+  external code that extends/implements `Range`** — sealing forbids subtypes
+  outside this library; coordinate a major version if you rely on that.
+
 ## 2.0.6
 
 - Hash file bytes in the mutant cache digest (#64).
