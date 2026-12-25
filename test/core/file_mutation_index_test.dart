@@ -164,4 +164,35 @@ void main() {
       );
     },
   );
+
+  test(
+    'every Range variant builds correct intervals alone (exhaustive dispatch)',
+    () {
+      final texts = <String>[
+        'aaa\nbbb\nccc\nddd\n',
+        'x = 1; /* block */ y = 2; // trailing\n',
+        File('example/source2.dart').readAsStringSync().replaceAll('\r', ''),
+      ];
+      final variants = <Range>[
+        TokenRange('/*', '*/'),
+        TokenRange('//', '\n'),
+        LineRange(2, 3),
+        RegexRange(RegExp(r'\bc\+\+')),
+        RegexRange(RegExp(r'\d+')),
+      ];
+      for (final text in texts) {
+        final naive = NaiveIndex(text, const [], const []);
+        for (final r in variants) {
+          final index = FileMutationIndex(text, const [], [r]);
+          for (var offset = 0; offset <= text.length; offset++) {
+            expect(
+              index.positionOk(offset, offset),
+              !naive.isInRangeNaive([r], offset),
+              reason: '${r.runtimeType} offset $offset',
+            );
+          }
+        }
+      }
+    },
+  );
 }

@@ -4,14 +4,14 @@
 import 'package:zuraffa_mutation_test/src/reports/string_helpers.dart';
 
 /// A range in the source files.
-abstract class Range {
+sealed class Range {
   /// Checks if [position] in [text] is inside an exclusion range
   /// defined by the start and end token in this instance.
   bool isInRange(String text, int position);
 }
 
 /// A range in the source file delimited by tokens.
-class TokenRange extends Range {
+final class TokenRange extends Range {
   final String startToken;
   final String endToken;
 
@@ -43,7 +43,7 @@ class TokenRange extends Range {
 }
 
 /// A range in the source file delimited by line numbers.
-class LineRange extends Range {
+final class LineRange extends Range {
   final int start;
   final int end;
 
@@ -59,7 +59,7 @@ class LineRange extends Range {
 }
 
 /// A range in the source file defined by a regex (anything matching the regex is excluded).
-class RegexRange extends Range {
+final class RegexRange extends Range {
   final RegExp pattern;
 
   RegexRange(this.pattern);
