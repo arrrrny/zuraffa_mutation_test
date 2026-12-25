@@ -3,5 +3,5 @@
 // See LICENSE for the full text of the license
 
 part 'schema/schema_engine.dart';
-part 'schema/schema_guard.dart';
 part 'schema/schema_scan.dart';
+part 'schema/schema_guard.dart';
