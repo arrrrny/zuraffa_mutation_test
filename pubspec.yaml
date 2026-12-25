@@ -24,6 +24,7 @@ dev_dependencies:
   flutter_oss_licenses: ^3.0.0
   test: ^1.16.0
   yaml: ^3.1.0
+  zuraffa_ci: ^1.5.7
 
 platforms:
   linux:
