@@ -24,6 +24,8 @@
   <files>
     <file>lib/src/configuration/builtin_rules.dart</file>
     <file>lib/src/configuration/configuration.dart</file>
+    <file>lib/src/configuration/configuration/command_line.dart</file>
+    <file>lib/src/configuration/configuration/configuration_class.dart</file>
     <file>lib/src/configuration/coverage.dart</file>
     <file>lib/src/configuration/path_matcher.dart</file>
     <file>lib/src/configuration/per_test_coverage.dart</file>
@@ -48,6 +50,9 @@
     <file>lib/src/core/range.dart</file>
     <file>lib/src/core/replacements.dart</file>
     <file>lib/src/core/schema.dart</file>
+    <file>lib/src/core/schema/schema_engine.dart</file>
+    <file>lib/src/core/schema/schema_guard.dart</file>
+    <file>lib/src/core/schema/schema_scan.dart</file>
     <file>lib/src/core/shard.dart</file>
     <file>lib/src/core/system_interactions.dart</file>
     <file>lib/src/core/test_events.dart</file>

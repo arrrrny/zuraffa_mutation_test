@@ -1,4 +1,4 @@
-## Unreleased
+## 2.0.7
 
 - `Range` is now a `sealed class` with `TokenRange`/`LineRange`/`RegexRange` as
   `final class` variants, and `FileMutationIndex._buildIntervals` uses an
@@ -6,6 +6,10 @@
   fallback. Behavior is unchanged for all three variants. **Breaking for any
   external code that extends/implements `Range`** — sealing forbids subtypes
   outside this library; coordinate a major version if you rely on that.
+- Mutation self-gate: scope, weights, coverage-floor step and inventory test
+  (#67), with `coverage-floor.txt` measured from the full suite.
+- Split `configuration.dart` (680 LOC) into cohesive <=600-LOC part files (#73).
+- Standardized on `zuraffa_ci ^1.5.7` (#75).
 
 ## 2.0.6
 
