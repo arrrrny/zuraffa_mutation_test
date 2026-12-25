@@ -39,6 +39,9 @@
     <file>lib/src/core/import_graph.dart</file>
     <file>lib/src/core/local_scope_policy.dart</file>
     <file>lib/src/core/mutant_cache.dart</file>
+    <file>lib/src/core/mutant_cache/cache_environment.dart</file>
+    <file>lib/src/core/mutant_cache/verdict_and_cache.dart</file>
+    <file>lib/src/core/mutant_cache/resume.dart</file>
     <file>lib/src/core/mutant_plan.dart</file>
     <file>lib/src/core/mutated_line.dart</file>
     <file>lib/src/core/mutation.dart</file>

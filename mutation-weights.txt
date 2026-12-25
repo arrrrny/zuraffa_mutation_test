@@ -16,7 +16,10 @@ lib/src/core/errors.dart 1
 lib/src/core/file_mutation_index.dart 91
 lib/src/core/import_graph.dart 247
 lib/src/core/local_scope_policy.dart 38
-lib/src/core/mutant_cache.dart 108
+lib/src/core/mutant_cache.dart 0
+lib/src/core/mutant_cache/cache_environment.dart 36
+lib/src/core/mutant_cache/resume.dart 38
+lib/src/core/mutant_cache/verdict_and_cache.dart 34
 lib/src/core/mutant_plan.dart 1
 lib/src/core/mutated_line.dart 95
 lib/src/core/mutation.dart 10
