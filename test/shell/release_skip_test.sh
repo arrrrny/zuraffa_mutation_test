@@ -146,6 +146,7 @@ for pat in "${SKIP_GATE_DARTS[@]}"; do lacks "$CALLS" "$pat" "gate step skipped:
 check_prod_steps
 out_has "SKIPPED" "prints SKIPPED where steps would run"
 out_has "SKIPPED CHECKS" "summary repeats the skipped checks"
+out_has "SKIPPED (--skip): pristine clone of" "flag run labels the skip mechanism (--skip)"
 
 echo "== 2. without --skip the full gate runs exactly as today =="
 setup_fixture
@@ -163,6 +164,8 @@ run_prod SKIP_LOCAL_CHECKS=1 -- production || rc=$?
 if [ "$rc" -eq 0 ]; then ok "exit 0"; else ng "exit 0" "exit $rc"; cat "$WORK/out.log"; fi
 for pat in "${SKIP_GATE_DARTS[@]}"; do lacks "$CALLS" "$pat" "gate step skipped: $pat"; done
 check_prod_steps
+out_has "SKIPPED (SKIP_LOCAL_CHECKS=1): pristine clone of" "env-only run labels the skip mechanism (SKIP_LOCAL_CHECKS=1)"
+out_has "SKIPPED CHECKS (SKIP_LOCAL_CHECKS=1 was set" "env-only summary labels the mechanism"
 
 echo "== 4. preflight: dirty tree still aborts under --skip =="
 setup_fixture
@@ -172,6 +175,7 @@ run_prod -- production --skip || rc=$?
 if [ "$rc" -ne 0 ]; then ok "aborts on dirty tree"; else ng "aborts on dirty tree" "exit 0"; fi
 out_has "working tree is dirty" "dirty-tree message"
 lacks "$CALLS" "dart pub publish --force" "no publish after dirty-tree abort"
+out_lacks "unbound variable" "no unbound-variable noise on the skip-mode preflight abort"
 
 echo "== 5. preflight: existing tag still aborts under --skip (unused tag enforced) =="
 setup_fixture

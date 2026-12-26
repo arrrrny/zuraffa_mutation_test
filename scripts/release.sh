@@ -64,9 +64,10 @@ USAGE
 # Argument parsing: one positional <environment> plus the explicit --skip flag.
 # --skip is never implied; SKIP_LOCAL_CHECKS=1 is the environment equivalent.
 SKIP=false
+SKIP_FROM_FLAG=false
 while [ $# -gt 0 ]; do
   case "$1" in
-    --skip) SKIP=true; shift ;;
+    --skip) SKIP_FROM_FLAG=true; SKIP=true; shift ;;
     -h|--help) usage; exit 0 ;;
     -*) die "unknown option: $1 (see --help)" ;;
     *)
@@ -76,18 +77,30 @@ while [ $# -gt 0 ]; do
 done
 if [ "${SKIP_LOCAL_CHECKS:-0}" = "1" ]; then SKIP=true; fi
 
+# The printed label names the mechanism that was actually used: the explicit
+# --skip flag, or the SKIP_LOCAL_CHECKS=1 environment equivalent. Deriving it
+# once here (review finding 1) keeps print_skipped_steps/skip_summary honest
+# when only the env var is set.
+if [ "$SKIP_FROM_FLAG" = true ]; then
+  SKIP_LABEL="(--skip)"
+  SKIP_SUMMARY_LABEL="(--skip was explicit; a release without it runs every one)"
+else
+  SKIP_LABEL="(SKIP_LOCAL_CHECKS=1)"
+  SKIP_SUMMARY_LABEL="(SKIP_LOCAL_CHECKS=1 was set; a release without it runs every one)"
+fi
+
 print_skipped_steps() {
-  printf '  SKIPPED (--skip): pristine clone of %s\n' "$RELEASE_COMMIT"
-  printf '  SKIPPED (--skip): dart pub get --enforce-lockfile\n'
-  printf '  SKIPPED (--skip): dart format --output=none --set-exit-if-changed .\n'
-  printf '  SKIPPED (--skip): dart analyze\n'
-  printf '  SKIPPED (--skip): dart test (full suite + flake retry)\n'
-  printf '  SKIPPED (--skip): dart compile exe (both binaries) + --version/--help\n'
-  printf '  SKIPPED (--skip): dart pub publish --dry-run\n'
+  printf '  SKIPPED %s: pristine clone of %s\n' "$SKIP_LABEL" "$RELEASE_COMMIT"
+  printf '  SKIPPED %s: dart pub get --enforce-lockfile\n' "$SKIP_LABEL"
+  printf '  SKIPPED %s: dart format --output=none --set-exit-if-changed .\n' "$SKIP_LABEL"
+  printf '  SKIPPED %s: dart analyze\n' "$SKIP_LABEL"
+  printf '  SKIPPED %s: dart test (full suite + flake retry)\n' "$SKIP_LABEL"
+  printf '  SKIPPED %s: dart compile exe (both binaries) + --version/--help\n' "$SKIP_LABEL"
+  printf '  SKIPPED %s: dart pub publish --dry-run\n' "$SKIP_LABEL"
 }
 skip_summary() {
   printf '\nsummary:\n'
-  printf '  SKIPPED CHECKS (--skip was explicit; a release without it runs every one):\n'
+  printf '  SKIPPED CHECKS %s:\n' "$SKIP_SUMMARY_LABEL"
   print_skipped_steps
 }
 
@@ -152,6 +165,9 @@ fi
 # where it would run — and the production preflight plus the publish/tag/
 # push/release/verify steps still run. Without --skip this block is unchanged.
 # ---------------------------------------------------------------------------
+# NOTES_FILE is declared before the gate so the EXIT trap below can never read
+# it unbound on a skip-mode preflight abort (review finding 2).
+NOTES_FILE=""
 if [ "$SKIP" = true ]; then
   log "Release gate: SKIPPED (--skip / SKIP_LOCAL_CHECKS=1)"
   print_skipped_steps
@@ -243,7 +259,7 @@ if [ -n "${GATE_ROOT:-}" ]; then
   NOTES_FILE="$GATE_ROOT/notes.md"
 else
   NOTES_FILE="$(mktemp "${TMPDIR:-/tmp}/release-notes.XXXXXX")"
-  trap 'rm -f "$NOTES_FILE"' EXIT
+  trap 'rm -f "${NOTES_FILE:-}"' EXIT
 fi
 
 if [ "$ENVIRONMENT" != production ]; then
