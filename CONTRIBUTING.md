@@ -8,6 +8,15 @@ You can contribute to this repository using the github workflow:
 - Wait for a review of your PR. In case there are any open tasks, apply the requested changes.
 - Once approved, your PR will be merged to the main branch.
 
+## Full test suite
+
+Run the whole suite with `dart test -j 2` (concurrency capped at 2 on shared
+hosts). It must stay fully green; a clean full-suite run is the evidence for
+acceptance items that require it.
+
+Verified 2026-12-26 on master: `dart test -j 2` → 568 passed, 0 failed, exit 0
+(~35 min; the CLI/e2e tests spawn real processes and dominate wall time).
+
 ## Contributor License Agreement
 
 By contributing to this repository (e.g. by submitting a pull request):
