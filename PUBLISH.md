@@ -11,6 +11,7 @@ GitHub release that the script creates.
 scripts/release.sh development   # rehearsal: release gate + pub dry-run, ships nothing
 scripts/release.sh staging       # same as development (pub.dev has no staging tier)
 scripts/release.sh production    # release gate, then publish, tag, GitHub release, verify
+scripts/release.sh production --skip   # fast path: skip the gate, keep preflight + publish/tag/release/verify
 ```
 
 The forklift publish lane runs the same script from a task clone:
@@ -47,6 +48,18 @@ Flaky tests: the suite has timing- and process-kill tests that flake under
 host load. When the full run is red, the script re-runs ONLY the failing
 files once, in isolation, and prints them under `FLAKY:`. A second failure
 aborts. `FLAKE_RETRY=0` disables the retry.
+
+### Fast path: `--skip` / `SKIP_LOCAL_CHECKS=1`
+
+`scripts/release.sh production --skip` (or `SKIP_LOCAL_CHECKS=1`) skips the
+release-gate steps — the pristine clone and `pub get --enforce-lockfile`,
+format, analyze, test, compile, and `pub publish --dry-run` — and prints each
+where it would run plus a summary. The production preflight (clean tree, unused
+tag, release commit on the default branch) and every publish / tag / push-tag /
+GitHub release / post-publish verify step still run, so the release still ships
+and verifies. It is intended for the development line: a release without
+`--skip` runs the full gate exactly as today, and CI grades every commit either
+way. `--help` lists the flag.
 
 ### Production, after a green gate
 
