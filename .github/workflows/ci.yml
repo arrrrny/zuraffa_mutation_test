@@ -11,7 +11,18 @@ concurrency:
   cancel-in-progress: true
 jobs:
   ci:
-    uses: arrrrny/zuraffa_ci/.github/workflows/reusable-dart.yml@b104cb46db9ba942a1c5b1728276f7532f0b2d0f
+    # Pin to a zuraffa_ci workflow that exposes test-timeout (added in
+    # ef65d52f9b). The previous pin b104cb46 hardcoded the test job to 20
+    # minutes, so the ci__test job was cap-killed at 1200s on every merge
+    # while the build job passed (issue #96).
+    uses: arrrrny/zuraffa_ci/.github/workflows/reusable-dart.yml@ef65d52f9b1a9ceda73068a7b5f3379364b0be61
     with:
       test-concurrency: 2
       manifest-profile: kernel
+      # The full suite needs ~35m on the shared host; the default 20 (1200s)
+      # cap-killed ci__test. 60 gives the job a 3600s budget / per-step ceiling.
+      test-timeout: 60
+      # Keep today's gate: b104cb46 had no file-length-check, and this repo has
+      # generated/large files (oss_licenses.dart, mutant_cache_test.dart) the
+      # new 600-LOC check would flag. Off = behavior unchanged vs today.
+      max-file-lines: 0
