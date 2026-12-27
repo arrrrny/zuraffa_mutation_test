@@ -1,0 +1,15 @@
+name: zuraffa_mutation_test_example
+description: Self-verifying runnable example for zuraffa_mutation_test.
+publish_to: none
+
+environment:
+  sdk: '>=3.13.0 <4.0.0'
+
+dependencies:
+  path: ^1.8.3
+  xml: ^7.0.0
+  zuraffa_mutation_test:
+    path: ../
+
+dev_dependencies:
+  lints: ^6.0.0
