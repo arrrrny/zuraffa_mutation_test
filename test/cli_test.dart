@@ -118,4 +118,36 @@ void main() {
     expect(await run(['--engine=ast']), 0);
     expect(source.readAsStringSync(), "String f() => 'webview-session';\n");
   }, timeout: const Timeout(Duration(minutes: 5)));
+
+  test('dry census exits 0 when it plans more than zero mutations', () async {
+    final dir = Directory.systemTemp.createTempSync('dry-census-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final source = File('${dir.path}/source.dart')
+      ..writeAsStringSync(_source);
+    final config = File('${dir.path}/config.xml')
+      ..writeAsStringSync('''<?xml version="1.0" encoding="UTF-8"?>
+<mutations version="1.0">
+  <files>
+    <file>${source.path}</file>
+  </files>
+  <commands>
+    <command group="test" expected-return="0">true</command>
+  </commands>
+</mutations>''');
+    final result = await Process.run(Platform.resolvedExecutable, [
+      'run',
+      'bin/mutation_test.dart',
+      '--dry',
+      '-f',
+      'none',
+      config.path,
+    ]);
+    final stdout = result.stdout as String;
+    expect(result.exitCode, 0, reason: '$stdout${result.stderr}');
+    // Self-guard: the fixture must plan more than zero mutations, otherwise
+    // this would pass on a 0-mutation fixture like BE-05 (issue #91).
+    final planned = RegExp(r'Planned (\d+) mutations!').firstMatch(stdout);
+    expect(planned, isNotNull, reason: 'dry census must report a planned count');
+    expect(int.parse(planned!.group(1)!), greaterThan(0));
+  }, timeout: const Timeout(Duration(minutes: 5)));
 }

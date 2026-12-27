@@ -410,6 +410,13 @@ void main(List<String> arguments) async {
   } catch (e, stackTrace) {
     handleProcessingError('$e\n$stackTrace');
   }
+  if (argResults[dry] as bool) {
+    // --dry is a read-only census: it executes no tests, so every planned
+    // mutant reports Undetected by construction and foundAll is false by
+    // design. A census that completes is success; the quality gate must not
+    // apply to it (issue #91).
+    exit(0);
+  }
   if (!foundAll) {
     exit(1);
   }
