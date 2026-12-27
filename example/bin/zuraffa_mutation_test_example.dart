@@ -393,6 +393,10 @@ int compute(int a, int b, int c) {
     'Disabled opEq rule still present',
   );
 
+  _check(
+    !touchedInterpolatedString,
+    'REQ-05 mutated inside interpolated string',
+  );
   stdout.writeln(
     '  note: interpolated string expression mutated=$touchedInterpolatedString',
   );
@@ -1433,6 +1437,27 @@ Future<String> _prepareCliKernel(
   return snapshotPath;
 }
 
+/// Reads a shard JSON report and returns the set of mutant identity keys
+/// (`file`, `line`, `startOffset`, `endOffset`, `ruleId`, `replacementIndex`).
+Set<String> _shardMutantKeys(String rootPath, String outDir) {
+  final report = File(p.join(rootPath, outDir, 'mutation-test-report.json'));
+  _check(report.existsSync(), 'shard report missing: ${report.path}');
+  final doc = jsonDecode(report.readAsStringSync()) as Map<String, dynamic>;
+  final mutants = doc['mutants'] as List<dynamic>;
+  return {
+    for (final m in mutants)
+      [
+        (m as Map<String, dynamic>)['file'] as String,
+        (m['line'] as int).toString(),
+        (m['startOffset'] as int).toString(),
+        (m['endOffset'] as int).toString(),
+        (m['ruleId'] as String),
+        (m['original'] as String),
+        (m['mutated'] as String),
+      ].join('\u0001'),
+  };
+}
+
 Future<void> _runReq11(
   _TempSampleProject project,
   String repoRoot,
@@ -1571,6 +1596,31 @@ Future<void> _runReq11(
   _check(
     shard2Res.exitCode == 0,
     'REQ-11 --shard 2/2 exit=${shard2Res.exitCode} stderr=${shard2Res.stderr}',
+  );
+
+  // Partition check: the two shards must together cover the full planned set
+  // with no overlap. dryRes is the unsharded ast dry census (same engine as
+  // the shards above); its "Planned N mutations!" line is N. A shard
+  // regression (empty or duplicated slice) would leave the union != N or
+  // introduce overlap, and would otherwise pass silently.
+  final censusMatch =
+      RegExp(r'Planned (\d+) mutations!').firstMatch(dryRes.stdout as String);
+  _check(
+    censusMatch != null,
+    'REQ-11 dry census missing planned count: ${dryRes.stdout}',
+  );
+  final censusTotal = int.parse(censusMatch!.group(1)!);
+  final shard1Keys = _shardMutantKeys(project.root.path, 'out_req11_s1');
+  final shard2Keys = _shardMutantKeys(project.root.path, 'out_req11_s2');
+  _check(
+    shard1Keys.intersection(shard2Keys).isEmpty,
+    'REQ-11 shards overlap on '
+        '${shard1Keys.intersection(shard2Keys).length} mutant(s)',
+  );
+  final shardUnion = {...shard1Keys, ...shard2Keys};
+  _check(
+    shardUnion.length == censusTotal,
+    'REQ-11 shard union ${shardUnion.length} != census $censusTotal',
   );
 
   // Weak suite -> exit 1 (survivor).
