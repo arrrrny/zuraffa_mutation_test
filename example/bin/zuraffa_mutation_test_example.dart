@@ -487,10 +487,26 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
+/// Expands a test root directory to its `_*_test.dart` files, sorted for a
+/// deterministic order. Returns an empty list when the root does not exist or
+/// holds no test files (issue #100: the fixture runner must resolve directory
+/// roots and the {tests} placeholder to concrete files, so the #90-expanded
+/// directory root runs instead of aborting the baseline).
+List<String> _testFilesIn(String root) {
+  final dir = Directory(root);
+  if (!dir.existsSync()) return const <String>[];
+  return dir
+      .listSync()
+      .where((e) => e is File && e.path.endsWith('_test.dart'))
+      .map((e) => e.path)
+      .toList()
+    ..sort();
+}
+
 Future<void> main(List<String> args) async {
   var jsonMode = false;
   String? logFile;
-  final targets = <String>[];
+  final rawTargets = <String>[];
   for (var i = 0; i < args.length; i++) {
     final arg = args[i];
     if (arg == '--reporter' && i + 1 < args.length) {
@@ -499,25 +515,31 @@ Future<void> main(List<String> args) async {
       continue;
     } else if (arg.startsWith('--log=')) {
       logFile = arg.substring('--log='.length);
-    } else if (arg == '{tests}') {
-      // WORKAROUND(baseline-tests-placeholder): https://github.com/arrrrny/zuraffa_mutation_test/issues/90 — .workarounds/baseline-tests-placeholder/workaround.md
-      // Baseline checkTests() passes literal "{tests}" without expanding test roots.
-      if (logFile != null) {
-        targets.add(arg);
-      }
-      continue;
     } else {
-      targets.add(arg);
+      rawTargets.add(arg);
     }
   }
+  // Resolve every target to concrete test files (issue #100): a directory root
+  // (what #90's {tests} expansion produces) and the {tests} placeholder both
+  // expand to the root's *_test.dart files, so the literal placeholder never
+  // reaches the test process and a directory root runs its test files.
+  final files = <String>[];
+  for (final t in rawTargets) {
+    if (t == '{tests}') {
+      files.addAll(_testFilesIn('test'));
+    } else {
+      final dir = Directory(t);
+      files.addAll(dir.existsSync() ? _testFilesIn(t) : [t]);
+    }
+  }
+  if (files.isEmpty) files.addAll(_testFilesIn('test'));
+  if (files.isEmpty) files.add('test/calc_test.dart');
   if (logFile != null) {
     File(logFile).writeAsStringSync(
-      '\${targets.join(",")}\\n',
+      '\${files.join(",")}\\n',
       mode: FileMode.append,
     );
   }
-  final concreteTargets = targets.where((t) => t != '{tests}').toList();
-  final files = concreteTargets.isEmpty ? ['test/calc_test.dart'] : concreteTargets;
   var failed = false;
   for (var i = 0; i < files.length; i++) {
     final testFile = files[i];
@@ -977,19 +999,22 @@ Future<void> _runReq08(_TempSampleProject project) async {
           skipRun.reporter.totalNotCovered == skipRun.reporter.totalMutations,
       'REQ-08 UntestedPolicy.skip did not mark all mutants not-covered (${skipRun.reporter.totalNotCovered}/${skipRun.reporter.totalMutations})',
     );
-    // WORKAROUND(baseline-tests-placeholder): https://github.com/arrrrny/zuraffa_mutation_test/issues/90 — .workarounds/baseline-tests-placeholder/workaround.md
-    // Baseline checkTests() runs once with literal "{tests}"; assert zero mutant executions followed.
+    // #90 expands {tests} on the baseline; the fixture runner resolves it to
+    // concrete test files. UntestedPolicy.skip must run the baseline exactly
+    // once (expanded, no literal placeholder) and never re-run the suite
+    // per-mutant for the untested file; all its mutants stay not-covered
+    // (asserted above via totalNotCovered == totalMutations).
     final skipLines = project
         ._readFile(skipLog)
         .split('\n')
         .where((line) => line.trim().isNotEmpty)
         .toList();
     _check(
-      skipLines.every((line) => line == '{tests}'),
-      'REQ-08 UntestedPolicy.skip unexpectedly ran mutant tests: $skipLines',
-    );
-    stdout.writeln(
-      '[WORKAROUND arrrrny/zuraffa_mutation_test#90] REQ-08 baseline {tests} placeholder bypassed in fixture runner',
+      skipLines.length == 1 &&
+          skipLines[0] != '{tests}' &&
+          !skipLines[0].contains('{tests}') &&
+          skipLines[0].contains('_test.dart'),
+      'REQ-08 UntestedPolicy.skip baseline did not run once expanded to test files without per-mutant runs: $skipLines',
     );
 
     final fullLog = 'req08_full.log';
@@ -1603,8 +1628,8 @@ Future<void> _runReq11(
   // the shards above); its "Planned N mutations!" line is N. A shard
   // regression (empty or duplicated slice) would leave the union != N or
   // introduce overlap, and would otherwise pass silently.
-  final censusMatch =
-      RegExp(r'Planned (\d+) mutations!').firstMatch(dryRes.stdout as String);
+  final censusMatch = RegExp(r'Planned (\d+) mutations!')
+      .firstMatch(dryRes.stdout as String);
   _check(
     censusMatch != null,
     'REQ-11 dry census missing planned count: ${dryRes.stdout}',
@@ -1615,7 +1640,7 @@ Future<void> _runReq11(
   _check(
     shard1Keys.intersection(shard2Keys).isEmpty,
     'REQ-11 shards overlap on '
-        '${shard1Keys.intersection(shard2Keys).length} mutant(s)',
+    '${shard1Keys.intersection(shard2Keys).length} mutant(s)',
   );
   final shardUnion = {...shard1Keys, ...shard2Keys};
   _check(
