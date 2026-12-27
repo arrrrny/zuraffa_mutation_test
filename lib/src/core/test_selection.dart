@@ -161,18 +161,36 @@ class TestSelectionEngine {
         'select-tests: no test imports "$targetFile" - running the full test suite (untested-policy=full-suite)',
       );
       if (command.hasTestsPlaceholder) {
-        if (roots.isNotEmpty) {
-          return _rewrite(command, roots);
-        }
-        return command.copyWithArguments(
-          command.arguments
-              .where((argument) => !argument.contains(Command.testsPlaceholder))
-              .toList(),
-        );
+        return _commandForFullSuite(command);
       }
       return command;
     }
     return _rewrite(command, tests);
+  }
+
+  /// The command for a baseline run (no mutation target): expands `{tests}`
+  /// to the command's configured/discovered test roots so the literal
+  /// placeholder never reaches the test process, or removes the placeholder
+  /// when the command declares no roots (the runner then discovers them).
+  /// Without this, a baseline `checkTests()`/full run would pass the literal
+  /// placeholder to the test command and abort with a false failure.
+  Command commandForFullSuite(Command command) {
+    if (!command.hasTestsPlaceholder || !_isTestCommand(command)) {
+      return command;
+    }
+    return _commandForFullSuite(command);
+  }
+
+  Command _commandForFullSuite(Command command) {
+    final roots = _testArguments(command).roots;
+    if (roots.isEmpty) {
+      return command.copyWithArguments(
+        command.arguments
+            .where((argument) => !argument.contains(Command.testsPlaceholder))
+            .toList(),
+      );
+    }
+    return _rewrite(command, roots);
   }
 
   ImportGraph _graphFor() {

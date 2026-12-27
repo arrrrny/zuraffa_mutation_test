@@ -113,6 +113,12 @@ class TestRunner {
           return TestReport(TestResult.NotCovered, command: cmd);
         }
         effective = selected;
+      } else if (cmd.hasTestsPlaceholder) {
+        // Baseline run (no target file / test targets): expand the `{tests}`
+        // placeholder to the command's roots so the literal never reaches the
+        // test process (issue #90). `checkTests()` and any full run go
+        // through here with targetFile/testTargets null.
+        effective = _selectionEngine(config, system).commandForFullSuite(cmd);
       }
       final monitorJson =
           allowEarlyKill && effective.resolvesJsonMonitor(config.failFastTests);
