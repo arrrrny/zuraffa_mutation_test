@@ -326,10 +326,10 @@ void main(List<String> arguments) async {
 
   final concurrencyValue = parseConcurrency(argResults[concurrency] as String);
   if (concurrencyValue == null) {
-    print(
-      'Error while parsing command line arguments:\n  Invalid value for --concurrency: "${argResults[concurrency]}" (expected an integer >= 1 or "auto")',
+    handleCommandLineError(
+      parser,
+      'Invalid value for --concurrency: "${argResults[concurrency]}" (expected an integer >= 1 or "auto")',
     );
-    printUsage(parser, 2);
     return;
   }
 

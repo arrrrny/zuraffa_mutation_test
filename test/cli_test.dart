@@ -118,4 +118,27 @@ void main() {
     expect(await run(['--engine=ast']), 0);
     expect(source.readAsStringSync(), "String f() => 'webview-session';\n");
   }, timeout: const Timeout(Duration(minutes: 5)));
+
+  test('invalid --concurrency exits 2 with the diagnostic on stderr and empty stdout', () async {
+    for (final value in ['0', 'abc']) {
+      final result = await Process.run(Platform.resolvedExecutable, [
+        'run',
+        'bin/mutation_test.dart',
+        '--concurrency',
+        value,
+      ]);
+      expect(result.exitCode, 2, reason: '--concurrency $value');
+      expect(result.stdout, isEmpty, reason: '--concurrency $value');
+      expect(
+        result.stderr,
+        contains('Invalid value for --concurrency: "$value"'),
+        reason: '--concurrency $value',
+      );
+      expect(
+        result.stderr,
+        contains('Usage : mutation-test'),
+        reason: '--concurrency $value',
+      );
+    }
+  }, timeout: const Timeout(Duration(minutes: 2)));
 }
