@@ -1,3 +1,20 @@
+## 2.0.8
+
+### Added
+
+- `#91` — a dry census now exits 0 and reports the planned mutations.
+- `#90` — baseline runs expand the `{tests}` placeholder across the selected suite.
+- `#86` — `release.sh` fast path: `production --skip` / `SKIP_LOCAL_CHECKS=1`
+  skips the release gate and keeps preflight, publish, tag, push-tag and verify.
+
+### Fixed
+
+- `#92` — an invalid `--concurrency` writes its diagnostic to stderr, not
+  stdout, so machine-readable output stays clean.
+- Split `lib/src/core/schema.dart`, `mutant_cache.dart` and `html_report.dart`
+  into cohesive <=600-LOC part files (#71, #74); no behavior change.
+- Restored master green after a flaky failure (#84).
+
 ## 2.0.7
 
 - `Range` is now a `sealed class` with `TokenRange`/`LineRange`/`RegexRange` as
