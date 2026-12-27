@@ -1,0 +1,25 @@
+include: package:lints/recommended.yaml
+
+analyzer:
+  language:
+    strict-casts: true
+    strict-inference: true
+    strict-raw-types: true
+  errors:
+    unused_import: error
+    dead_code: error
+  exclude:
+    # Legacy mutation-target fixture files preserved for docs/tests.
+    - source.dart
+    - source2.dart
+    - source3.dart
+    - data/**
+
+linter:
+  rules:
+    always_declare_return_types: true
+    prefer_single_quotes: true
+    unawaited_futures: true
+    discarded_futures: true
+    prefer_final_locals: true
+    constant_identifier_names: false
