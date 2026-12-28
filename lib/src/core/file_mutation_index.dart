@@ -140,6 +140,7 @@ class FileMutationIndex {
     RegexRange() => _fromMatches(range.pattern.allMatches(text)),
     LineRange() => _fromLineRange(range, lineIndex),
     TokenRange() => _fromTokenRange(range, text),
+    CharRange() => _Intervals._(<int>[range.start], <int>[range.end]),
   };
 
   static _Intervals _fromMatches(Iterable<Match> matches) {

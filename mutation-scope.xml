@@ -61,6 +61,7 @@
     <file>lib/src/core/test_events.dart</file>
     <file>lib/src/core/test_runner.dart</file>
     <file>lib/src/core/test_selection.dart</file>
+    <file>lib/src/core/text_literal_ranges.dart</file>
     <file>lib/src/core/worker_workspace.dart</file>
     <file>lib/src/create_license_text.dart</file>
     <file>lib/src/mutation_test.dart</file>
