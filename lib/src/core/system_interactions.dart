@@ -201,6 +201,14 @@ class SystemInteractions {
     }
     final deadline = DateTime.now().add(grace);
     var survivors = await _survivorsAsync(targets, identities);
+    if (survivors == null) {
+      // The process table went unreadable on the first check: escalate what
+      // we know and return instead of leaving the tree unreaped.
+      for (final target in targets) {
+        _sendSignal(target, ProcessSignal.sigkill);
+      }
+      return;
+    }
     while (survivors != null &&
         survivors.isNotEmpty &&
         DateTime.now().isBefore(deadline)) {
