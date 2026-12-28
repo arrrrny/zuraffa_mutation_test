@@ -71,7 +71,7 @@ void main() {
   test('list directory', () {
     final sys = SystemInteractions(true, false);
     final list = sys.listDirectoryContents(dir, false, []);
-    expect(list.length, 12);
+    expect(list.length, 15);
   });
 
   test('list directory with pattern', () {
@@ -83,7 +83,7 @@ void main() {
   test('list directory recursive with pattern', () {
     final sys = SystemInteractions(true, false);
     final list = sys.listDirectoryContents(dir, true, [RegExp(r'.*\.dart$')]);
-    expect(list.length, 4);
+    expect(list.length, 6);
   });
 
   group('killProcessTree', () {

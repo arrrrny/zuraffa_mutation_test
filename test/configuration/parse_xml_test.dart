@@ -198,7 +198,7 @@ void main() {
       mock,
       true,
     );
-    expect(configuration.files.length, 4);
+    expect(configuration.files.length, 6);
   });
 
   test('Dart default rules', () {
