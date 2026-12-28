@@ -1,3 +1,9 @@
+## 2.0.10
+
+### Fixed
+
+- `#105` — bound commands that omit a timeout (no more unbounded 0-CPU wait): a command without `timeout` now gets a 600s default (overridable via the root `default-timeout-seconds` attribute) so a hung test process is killed and the sweep continues instead of stalling forever (PR #106).
+
 ## 2.0.9
 
 ### Fixed
