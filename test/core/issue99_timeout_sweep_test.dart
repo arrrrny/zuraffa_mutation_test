@@ -1,0 +1,484 @@
+// Regression test for issue #99: a test command that hits its per-command
+// timeout must never freeze the mutation sweep, and the killed process tree
+// must be reaped even when it resists SIGTERM.
+//
+// Faithful to the report: a mutant introduces a hang, the test command runs
+// past its timeout, the engine kills the tree and must continue with the next
+// mutant instead of freezing at 0 CPU with the counter stuck.
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+import 'package:zuraffa_mutation_test/zuraffa_mutation_test.dart';
+import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
+import 'package:zuraffa_mutation_test/src/core/core.dart';
+
+const _source = '''
+String alpha() => 'one';
+String beta() => 'two';
+String gamma() => 'three';
+''';
+
+// $1 = mode ("always" hangs; "watch" hangs only when the cwd lib/a.dart
+// contains a mutant marker - mutation-induced hang). $2 = pid dir.
+// The hung process ignores SIGTERM so the tree killer must escalate to
+// SIGKILL, exactly like the reported dart_web_scraper freeze.
+const _hangScript = r'''#!/bin/sh
+MODE="$1"
+PIDDIR="$2"
+if [ "$MODE" = "watch" ]; then
+  if ! grep -qE 'uno|dos|tres' lib/a.dart; then
+    exit 0
+  fi
+fi
+trap "" TERM
+echo $$ > "$PIDDIR/sh.pid"
+sleep 300 &
+echo $! > "$PIDDIR/sleep.pid"
+wait
+''';
+
+const _configTemplate = r'''<?xml version="1.0" encoding="UTF-8"?>
+<mutations version="1.0">
+  <files>
+    <file>${PROJECT}/lib/a.dart</file>
+  </files>
+  <commands>
+    <command group="test" expected="0" working-directory="." timeout="2">sh ${PROJECT}/hang.sh watch ${PROJECT}/pids</command>
+  </commands>
+  <rules>
+    <literal text="one"><mutation text="uno"/></literal>
+    <literal text="two"><mutation text="dos"/></literal>
+    <literal text="three"><mutation text="tres"/></literal>
+  </rules>
+</mutations>
+''';
+
+bool _alive(String pidFile) {
+  final pid = int.tryParse(File(pidFile).readAsStringSync().trim());
+  if (pid == null) {
+    return false;
+  }
+  return Process.runSync('ps', ['-p', '$pid']).exitCode == 0;
+}
+
+void main() {
+  late Directory project;
+  late String hangScript;
+
+  Future<void> killLeftovers() async {
+    for (final dir in [project.path, p.join(project.path, 'pids')]) {
+      for (final suffix in ['sh.pid', 'sleep.pid']) {
+        final pidFile = p.join(dir, suffix);
+        if (File(pidFile).existsSync()) {
+          final pid = int.tryParse(File(pidFile).readAsStringSync().trim());
+          if (pid != null) {
+            Process.runSync('kill', ['-KILL', '$pid']);
+          }
+        }
+      }
+    }
+  }
+
+  setUp(() {
+    project = Directory.systemTemp.createTempSync('zmt_issue99_');
+    hangScript = p.join(project.path, 'hang.sh');
+    Directory(p.join(project.path, 'lib')).createSync(recursive: true);
+    Directory(p.join(project.path, 'pids')).createSync();
+    File(p.join(project.path, 'lib', 'a.dart')).writeAsStringSync(_source);
+    File(hangScript).writeAsStringSync(_hangScript);
+    File(p.join(project.path, 'config.xml')).writeAsStringSync(
+      _configTemplate.replaceAll(r'${PROJECT}', project.path),
+    );
+    File(p.join(project.path, 'pubspec.yaml'))
+        .writeAsStringSync('name: fixture\n');
+    Directory(p.join(project.path, '.dart_tool')).createSync();
+    File(p.join(project.path, '.dart_tool', 'package_config.json'))
+        .writeAsStringSync(
+          '{"configVersion":2,"packages":[{"name":"fixture","rootUri":"../",'
+          '"packageUri":"lib/","languageVersion":"3.0"}]}',
+        );
+  });
+
+  tearDown(() async {
+    await killLeftovers();
+    if (project.existsSync()) {
+      project.deleteSync(recursive: true);
+    }
+  });
+
+  test('U99: a mutant-induced timeout does not freeze the sweep and reaps the tree', () async {
+    final mutations = MutationTest(
+      [p.join(project.path, 'config.xml')],
+      p.join(project.path, 'out'),
+      false,
+      false,
+      ReportFormat.ALL,
+      ruleFiles: [],
+      builtinRules: false,
+      quiet: true,
+      allowLocalFull: true,
+      concurrency: 2,
+      projectRoot: project.path,
+      sandboxBasePath: p.join(project.path, 'sandbox'),
+      useCopyOnWrite: true,
+    );
+    final stopwatch = Stopwatch()..start();
+    await mutations.runMutationTest();
+    stopwatch.stop();
+    // The sweep must complete instead of freezing on the first timeout.
+    expect(
+      stopwatch.elapsed,
+      lessThan(const Duration(seconds: 120)),
+      reason: 'the sweep must finish after a timeout instead of freezing',
+    );
+    // The killed trees must be reaped: nothing from the hang script survived.
+    final survivors =
+        Process.runSync('pgrep', ['-f', hangScript]).exitCode == 0;
+    expect(
+      survivors,
+      isFalse,
+      reason: 'the killed process trees must not survive the timeout',
+    );
+  }, timeout: const Timeout(Duration(seconds: 180)));
+
+  test(
+    'U99c: an escaped stdout holder under a timeout does not freeze the drain',
+    () async {
+      final system = SystemInteractions(false, false);
+      final dir = Directory.systemTemp.createTempSync('zmt_issue99c_');
+      // The script spawns a detached holder that reparents to init (escaping
+      // the process tree) but inherits the engine's stdout pipe and loops
+      // forever, while the direct child stays alive until the timeout kills
+      // it. If the drain grace did not cap the pipe, the sweep would freeze
+      // here with 0 CPU.
+      final hold = p.join(dir.path, 'hold.sh');
+      File(hold).writeAsStringSync(r'''#!/bin/sh
+( setsid bash -c 'trap "" TERM; while :; do sleep 1; done # zmt99c' >&1 2>&1 & )
+sleep 300
+''');
+      addTearDown(() {
+        Process.runSync('pkill', ['-f', 'zmt99c']);
+        if (dir.existsSync()) {
+          dir.deleteSync(recursive: true);
+        }
+      });
+      final config = Configuration(system, false);
+      final cmd = Command('hold', 'sh', [hold]);
+      cmd.timeout = const Duration(seconds: 2);
+      config.commands.add(cmd);
+      final stopwatch = Stopwatch()..start();
+      final report = await (TestRunner()..allowLocalFull = true).run(
+        config,
+        system,
+        outputOnFailure: false,
+      );
+      stopwatch.stop();
+      expect(report.result, TestResult.Timeout);
+      expect(
+        stopwatch.elapsed,
+        lessThan(const Duration(seconds: 30)),
+        reason:
+            'the drain must be bounded by the grace, not blocked by the '
+            'escaped holder',
+      );
+    },
+    timeout: const Timeout(Duration(seconds: 60)),
+  );
+
+  test(
+    'U99d: the serial (non-parallel) sweep completes after a timeout',
+    () async {
+      final mutations = MutationTest(
+        [p.join(project.path, 'config.xml')],
+        p.join(project.path, 'out'),
+        false,
+        false,
+        ReportFormat.ALL,
+        ruleFiles: [],
+        builtinRules: false,
+        quiet: true,
+        allowLocalFull: true,
+        concurrency: 1,
+        projectRoot: project.path,
+        useCopyOnWrite: false,
+      );
+      final stopwatch = Stopwatch()..start();
+      await mutations.runMutationTest();
+      stopwatch.stop();
+      expect(
+        stopwatch.elapsed,
+        lessThan(const Duration(seconds: 120)),
+        reason:
+            'the serial sweep must finish after a timeout instead of freezing',
+      );
+      expect(
+        Process.runSync('pgrep', ['-f', hangScript]).exitCode == 0,
+        isFalse,
+        reason: 'no killed tree may survive',
+      );
+    },
+    timeout: const Timeout(Duration(seconds: 180)),
+  );
+
+  test(
+    'U99e: a chatty command that hits its timeout drains and returns Timeout',
+    () async {
+      final system = SystemInteractions(false, false);
+      final dir = Directory.systemTemp.createTempSync('zmt_issue99e_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final chatty = p.join(dir.path, 'chatty.sh');
+      File(chatty).writeAsStringSync(r'''#!/bin/sh
+yes | head -c 20000000
+trap "" TERM
+sleep 300
+''');
+      final config = Configuration(system, false);
+      final cmd = Command('chatty', 'sh', [chatty]);
+      cmd.timeout = const Duration(seconds: 2);
+      config.commands.add(cmd);
+      final stopwatch = Stopwatch()..start();
+      final report = await (TestRunner()..allowLocalFull = true).run(
+        config,
+        system,
+        outputOnFailure: false,
+      );
+      stopwatch.stop();
+      expect(report.result, TestResult.Timeout);
+      expect(
+        stopwatch.elapsed,
+        lessThan(const Duration(seconds: 30)),
+        reason: 'the drain under backpressure must be bounded, not freeze',
+      );
+    },
+    timeout: const Timeout(Duration(seconds: 60)),
+  );
+
+  test(
+    'U99f: the memory watchdog active during a timeout does not freeze',
+    () async {
+      final system = SystemInteractions(false, false);
+      final config = Configuration(system, false);
+      final cmd = Command('hang', 'sh', [hangScript, 'always', project.path]);
+      cmd.timeout = const Duration(seconds: 2);
+      cmd.maxMemoryMb = 100000; // timer active, but the cap never fires
+      config.commands.add(cmd);
+      final stopwatch = Stopwatch()..start();
+      final report = await (TestRunner()..allowLocalFull = true).run(
+        config,
+        system,
+        outputOnFailure: false,
+      );
+      stopwatch.stop();
+      expect(report.result, TestResult.Timeout);
+      expect(
+        stopwatch.elapsed,
+        lessThan(const Duration(seconds: 30)),
+        reason: 'the memory watchdog must not delay or block the timeout path',
+      );
+      expect(
+        _alive(p.join(project.path, 'sh.pid')),
+        isFalse,
+        reason: 'the killed tree must be reaped',
+      );
+    },
+    timeout: const Timeout(Duration(seconds: 60)),
+  );
+
+  test(
+    'U99h: a hung process-table read does not freeze the tree kill',
+    () async {
+      final dir = Directory.systemTemp.createTempSync('zmt_issue99h_');
+      addTearDown(() {
+        // Clean up a fake ps/driver orphaned by a wedged (unfixed) run.
+        Process.runSync('pkill', ['-f', p.join(dir.path, 'fakebin')]);
+        Process.runSync('pkill', ['-f', p.join(dir.path, 'driver.dart')]);
+        if (dir.existsSync()) {
+          dir.deleteSync(recursive: true);
+        }
+      });
+      final fakeBin = p.join(dir.path, 'fakebin');
+      Directory(fakeBin).createSync();
+      // A ps that hangs, simulating the frozen CI process-table read.
+      File(p.join(fakeBin, 'ps')).writeAsStringSync('#!/bin/sh\nsleep 300\n');
+      Process.runSync('chmod', ['+x', p.join(fakeBin, 'ps')]);
+      final driver = r'''
+import 'dart:io';
+import 'package:zuraffa_mutation_test/src/core/system_interactions.dart';
+
+void main() async {
+  final target = await Process.start('sleep', ['300']);
+  await Future<void>.delayed(const Duration(milliseconds: 300));
+  final system = SystemInteractions(false, false);
+  await system.killProcessTree(target.pid);
+  await Future<void>.delayed(const Duration(seconds: 1));
+  final alive = Process.runSync('kill', ['-0', '${target.pid}']).exitCode == 0;
+  print(alive ? 'STILL_ALIVE' : 'DONE_KILLED');
+  exit(alive ? 1 : 0);
+}
+''';
+      final driverPath = p.join(dir.path, 'driver.dart');
+      File(driverPath).writeAsStringSync(driver);
+      final pkgConfig = p.join(
+        Directory.current.path,
+        '.dart_tool',
+        'package_config.json',
+      );
+      // The subprocess gets the hung ps first on PATH and runs the real kill
+      // path against it. The fixed kill path returns in ~3s (ps read timeout,
+      // then kills the direct child); unfixed code blocks in the synchronous
+      // ps read and never finishes within the bound.
+      final proc = await Process.start('bash', [
+        '-c',
+        'PATH=$fakeBin:\$PATH dart --packages=$pkgConfig run "$driverPath"',
+      ]);
+      final outBytes = <int>[];
+      proc.stdout.listen((d) => outBytes.addAll(d));
+      proc.stderr.listen((d) => outBytes.addAll(d));
+      final completed = await proc.exitCode.timeout(
+        const Duration(seconds: 15),
+        onTimeout: () {
+          proc.kill();
+          return -1;
+        },
+      );
+      expect(
+        completed,
+        0,
+        reason:
+            'killProcessTree must return and kill the target even when ps '
+            'hangs; unfixed code freezes in the synchronous ps read',
+      );
+      expect(
+        String.fromCharCodes(outBytes),
+        contains('DONE_KILLED'),
+        reason: 'the killed process must actually die',
+      );
+    },
+    timeout: const Timeout(Duration(seconds: 40)),
+  );
+
+  test('U99b: a SIGTERM-resisting command that times out returns Timeout and reaps the tree', () async {
+    final system = SystemInteractions(false, false);
+    final config = Configuration(system, false);
+    final cmd = Command('hang', 'sh', [hangScript, 'always', project.path]);
+    cmd.timeout = const Duration(seconds: 2);
+    config.commands.add(cmd);
+    final stopwatch = Stopwatch()..start();
+    final report = await (TestRunner()..allowLocalFull = true).run(
+      config,
+      system,
+      outputOnFailure: false,
+    );
+    stopwatch.stop();
+    expect(report.result, TestResult.Timeout);
+    expect(
+      stopwatch.elapsed,
+      lessThan(const Duration(seconds: 30)),
+      reason: 'the timeout path must return within a bound instead of hanging',
+    );
+    expect(
+      _alive(p.join(project.path, 'sh.pid')),
+      isFalse,
+      reason: 'the SIGTERM-resisting direct child must be killed',
+    );
+    expect(
+      _alive(p.join(project.path, 'sleep.pid')),
+      isFalse,
+      reason: 'the descendant must be killed too',
+    );
+  }, timeout: const Timeout(Duration(seconds: 60)));
+
+  test('U99i: a null survivors read on the first check escalates to SIGKILL '
+      'instead of leaking the tree', () async {
+    final dir = Directory.systemTemp.createTempSync('zmt_issue99i_');
+    addTearDown(() {
+      // Clean up a wedged (unfixed) run's leftovers.
+      Process.runSync('pkill', ['-f', p.join(dir.path, 'hang.sh')]);
+      Process.runSync('pkill', ['-f', p.join(dir.path, 'driver99i.dart')]);
+      if (dir.existsSync()) {
+        dir.deleteSync(recursive: true);
+      }
+    });
+    final fakeBin = p.join(dir.path, 'fakebin');
+    Directory(fakeBin).createSync();
+    // The snapshot read (`-o pid=,ppid=,lstart=`) works; the identities read
+    // (`-o pid=,lstart=`) fails immediately after it — the exact window the
+    // review finding describes: the tree is SIGTERM'd but the escalation
+    // never runs and the survivors leak.
+    final realPs = Process.runSync('which', ['ps']).stdout.trim();
+    File(p.join(fakeBin, 'ps')).writeAsStringSync(
+      '#!/bin/sh\n'
+      'for arg in "\$@"; do\n'
+      '  case "\$arg" in\n'
+      '    *ppid=*) exec $realPs "\$@" ;;\n'
+      '  esac\n'
+      'done\n'
+      'exit 1\n',
+    );
+    Process.runSync('chmod', ['+x', p.join(fakeBin, 'ps')]);
+    final driver = r"""
+import 'dart:io';
+import 'package:zuraffa_mutation_test/src/core/system_interactions.dart';
+
+void main() async {
+  final dir = Directory.systemTemp.createTempSync('zmt99i_');
+  final script = '${dir.path}/hang.sh';
+  File(script).writeAsStringSync(r'''#!/bin/sh
+trap "" TERM
+echo $$ > "$1/sh.pid"
+sleep 300 &
+echo $! > "$1/sleep.pid"
+wait
+''');
+  Process.runSync('chmod', ['+x', script]);
+  final target = await Process.start('sh', [script, dir.path]);
+  await Future<void>.delayed(const Duration(milliseconds: 300));
+  final system = SystemInteractions(false, false);
+  await system.killProcessTree(target.pid);
+  await Future<void>.delayed(const Duration(seconds: 1));
+  final alive = Process.runSync('kill', ['-0', '${target.pid}']).exitCode == 0;
+  print(alive ? 'STILL_ALIVE' : 'DONE_KILLED');
+  exit(alive ? 1 : 0);
+}
+""";
+    final driverPath = p.join(dir.path, 'driver99i.dart');
+    File(driverPath).writeAsStringSync(driver);
+    final pkgConfig = p.join(
+      Directory.current.path,
+      '.dart_tool',
+      'package_config.json',
+    );
+    // The subprocess gets the fake ps first on PATH and runs the real kill
+    // path against it: the snapshot succeeds, the identities read fails, so
+    // the first survivors read returns null. The fixed kill path must
+    // SIGKILL the known targets then; unfixed code leaks the tree.
+    final proc = await Process.start('bash', [
+      '-c',
+      'PATH=$fakeBin:\$PATH dart --packages=$pkgConfig run "$driverPath"',
+    ]);
+    final outBytes = <int>[];
+    proc.stdout.listen((d) => outBytes.addAll(d));
+    proc.stderr.listen((d) => outBytes.addAll(d));
+    final completed = await proc.exitCode.timeout(
+      const Duration(seconds: 20),
+      onTimeout: () {
+        proc.kill();
+        return -1;
+      },
+    );
+    expect(
+      completed,
+      0,
+      reason:
+          'killProcessTree must escalate to SIGKILL when the first '
+          'survivors read returns null; without the fix the '
+          'SIGTERM-resisting tree leaks',
+    );
+    expect(
+      String.fromCharCodes(outBytes),
+      contains('DONE_KILLED'),
+      reason: 'the killed tree must actually die',
+    );
+  }, timeout: const Timeout(Duration(seconds: 60)));
+}

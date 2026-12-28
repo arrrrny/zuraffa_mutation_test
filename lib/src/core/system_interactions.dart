@@ -2,6 +2,8 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:zuraffa_mutation_test/src/reports/string_helpers.dart';
@@ -181,7 +183,14 @@ class SystemInteractions {
       }
       return;
     }
-    final snapshot = _processSnapshot(pid);
+    final snapshot = await _processSnapshotAsync(pid);
+    if (snapshot == null) {
+      // The process table could not be read in time (ps hung): we cannot
+      // enumerate the tree, but the sweep must never freeze on a stuck `ps`
+      // (issue #99) — kill the direct child and return.
+      _sendSignal(pid, ProcessSignal.sigkill);
+      return;
+    }
     final targets = <int>[...snapshot.descendants, pid];
     // The start time identifies a process beyond its pid: once a target
     // exits its pid may be reused by an unrelated process, and only the
@@ -191,16 +200,37 @@ class SystemInteractions {
       _sendSignal(target, ProcessSignal.sigterm);
     }
     final deadline = DateTime.now().add(grace);
-    var survivors = _survivors(targets, identities);
-    while (survivors.isNotEmpty && DateTime.now().isBefore(deadline)) {
+    var survivors = await _survivorsAsync(targets, identities);
+    if (survivors == null) {
+      // The process table went unreadable on the first check: escalate what
+      // we know and return instead of leaving the tree unreaped.
+      for (final target in targets) {
+        _sendSignal(target, ProcessSignal.sigkill);
+      }
+      return;
+    }
+    while (survivors != null &&
+        survivors.isNotEmpty &&
+        DateTime.now().isBefore(deadline)) {
       final remaining = deadline.difference(DateTime.now());
       await Future<void>.delayed(
         remaining < _killPollInterval ? remaining : _killPollInterval,
       );
-      survivors = _survivors(targets, identities);
+      final next = await _survivorsAsync(targets, identities);
+      if (next == null) {
+        // The process table went unreadable mid-kill: escalate what we know
+        // and stop polling instead of blocking on a stuck `ps`.
+        for (final target in targets) {
+          _sendSignal(target, ProcessSignal.sigkill);
+        }
+        return;
+      }
+      survivors = next;
     }
-    for (final survivor in survivors) {
-      _sendSignal(survivor, ProcessSignal.sigkill);
+    if (survivors != null) {
+      for (final survivor in survivors) {
+        _sendSignal(survivor, ProcessSignal.sigkill);
+      }
     }
   }
 }
@@ -210,9 +240,13 @@ class SystemInteractions {
 const _killPollInterval = Duration(milliseconds: 100);
 
 /// The pids of [targets] that are still the same process as when [captured]
-/// was read: a pid with a different start time was recycled and is skipped.
-List<int> _survivors(List<int> targets, Map<int, String> captured) {
-  final alive = _processIdentities();
+/// was read, using an already-read [alive] map: a pid with a different start
+/// time was recycled and is skipped.
+List<int> _survivors(
+  List<int> targets,
+  Map<int, String> captured,
+  Map<int, String> alive,
+) {
   return targets.where((target) {
     final identity = captured[target];
     if (identity == null) {
@@ -221,6 +255,20 @@ List<int> _survivors(List<int> targets, Map<int, String> captured) {
     }
     return alive[target] == identity;
   }).toList();
+}
+
+/// Reads the process table and returns the targets still alive, or null when
+/// `ps` could not be read in time — the caller must not block on that, or a
+/// hung `ps` would freeze the sweep (issue #99).
+Future<List<int>?> _survivorsAsync(
+  List<int> targets,
+  Map<int, String> captured,
+) async {
+  final alive = await _processIdentitiesAsync();
+  if (alive == null) {
+    return null;
+  }
+  return _survivors(targets, captured, alive);
 }
 
 /// Parses `ps -o pid=,lstart=` output into a map from pid to start time.
@@ -310,14 +358,26 @@ Map<int, ({int ppid, int rssKb})> parseProcessTable(List<String> lines) {
   return (descendants: descendants, identities: identities);
 }
 
-Map<int, String> _processIdentities() =>
-    parseProcessIdentities(_runPs(['-ax', '-o', 'pid=,lstart=']));
+/// Reads every process identity, or null when `ps` could not be read in time
+/// (the caller must not block on that, or a hung `ps` would freeze the sweep).
+Future<Map<int, String>?> _processIdentitiesAsync() async {
+  final lines = await _runPsAsync(['-ax', '-o', 'pid=,lstart=']);
+  if (lines == null) {
+    return null;
+  }
+  return parseProcessIdentities(lines);
+}
 
 /// Captures the descendants of [pid] and every process identity from one
-/// `ps` snapshot.
-({List<int> descendants, Map<int, String> identities}) _processSnapshot(
-  int pid,
-) => parseProcessSnapshot(pid, _runPs(['-ax', '-o', 'pid=,ppid=,lstart=']));
+/// `ps` snapshot, or null when the table could not be read in time.
+Future<({List<int> descendants, Map<int, String> identities})?>
+_processSnapshotAsync(int pid) async {
+  final lines = await _runPsAsync(['-ax', '-o', 'pid=,ppid=,lstart=']);
+  if (lines == null) {
+    return null;
+  }
+  return parseProcessSnapshot(pid, lines);
+}
 
 /// Sends [signal] to [pid], ignoring an already terminated process.
 void _sendSignal(int pid, ProcessSignal signal) {
@@ -339,5 +399,55 @@ List<String> _runPs(List<String> arguments) {
     return (result.stdout as String).split('\n');
   } on ProcessException {
     return const [];
+  }
+}
+
+/// How long a single `ps` read may take before the kill gives up on reading
+/// the process table and falls back to killing what it already knows (issue
+/// #99): a hung `ps` must never block the isolate and freeze the sweep.
+const _psReadTimeout = Duration(seconds: 3);
+
+/// Runs `ps` with [arguments] asynchronously and returns its output lines, or
+/// null when the process table could not be read within [timeout] (ps hung or
+/// failed).
+///
+/// The synchronous [Process.runSync] used by [_runPs] blocks the isolate; if
+/// `ps` hung, that froze the whole sweep at 0 CPU (issue #99). This variant
+/// never blocks and always returns within [timeout], killing a stuck `ps`.
+Future<List<String>?> _runPsAsync(
+  List<String> arguments, {
+  Duration timeout = _psReadTimeout,
+}) async {
+  final Process process;
+  try {
+    process = await Process.start('ps', arguments);
+  } on ProcessException {
+    return null;
+  }
+  final output = process.stdout
+      .transform(Utf8Decoder(allowMalformed: true))
+      .toList()
+      .then((parts) => parts.join());
+  final both = Future.wait<Object?>([output, process.exitCode])
+      .catchError((Object _) => <Object?>[null, -1]);
+  try {
+    final values = await both.timeout(timeout);
+    final text = values[0];
+    final code = values[1];
+    if (text is String && code is int && code == 0) {
+      return text.split('\n');
+    }
+    return null;
+  } catch (_) {
+    _killQuietly(process);
+    return null;
+  }
+}
+
+void _killQuietly(Process process) {
+  try {
+    process.kill(ProcessSignal.sigkill);
+  } on Exception {
+    // already gone
   }
 }
