@@ -40,6 +40,41 @@ void main() {
     expect(configuration.engine, MutationEngine.regex);
   });
 
+  test('a command without a timeout gets the default command timeout', () {
+    final configuration = Configuration(mock, true);
+    configuration.parseXMLString('''
+<mutations version="1.2">
+  <files><file>example/source.dart</file></files>
+  <commands>
+    <command group="test">dart test</command>
+  </commands>
+  <rules>
+    <literal text="one"><mutation text="uno"/></literal>
+  </rules>
+</mutations>''');
+    // Before the fix this stayed null and the engine waited forever for a
+    // hung test (issue #105).
+    expect(configuration.commands.single.timeout, const Duration(seconds: 600));
+  });
+
+  test('default-timeout-seconds overrides the default for commands without a '
+      'timeout, while an explicit timeout wins', () {
+    final configuration = Configuration(mock, true);
+    configuration.parseXMLString('''
+<mutations version="1.2" default-timeout-seconds="7">
+  <files><file>example/source.dart</file></files>
+  <commands>
+    <command group="test">dart test</command>
+    <command group="test" timeout="11">dart test extra</command>
+  </commands>
+  <rules>
+    <literal text="one"><mutation text="uno"/></literal>
+  </rules>
+</mutations>''');
+    expect(configuration.commands[0].timeout, const Duration(seconds: 7));
+    expect(configuration.commands[1].timeout, const Duration(seconds: 11));
+  });
+
   test('unsupported engine mode is rejected', () {
     final configuration = Configuration(mock, true);
     expect(() {

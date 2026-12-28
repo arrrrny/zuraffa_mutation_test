@@ -2,6 +2,15 @@ part of '../configuration.dart';
 
 /// Reads the xml configuration file
 class Configuration {
+  /// Fallback per-command timeout for `<command>` entries that omit the
+  /// `timeout` attribute. Without it `cmd.timeout` stays null and the engine
+  /// waits forever for a hung test — an unbounded 0-CPU stall (issue #105).
+  static const Duration _defaultCommandTimeout = Duration(seconds: 600);
+
+  /// Timeout applied to commands that omit the `timeout` attribute. Overridable
+  /// via the root `default-timeout-seconds` attribute.
+  Duration defaultCommandTimeout = _defaultCommandTimeout;
+
   /// The list of source files that will be mutated
   List<TargetFile> files;
 
@@ -185,6 +194,18 @@ class Configuration {
       );
     }
     system.verboseWriteLine('- configuration file version $str');
+
+    final defaultTimeout = root.getAttribute('default-timeout-seconds');
+    if (defaultTimeout != null) {
+      final parsed = int.tryParse(defaultTimeout);
+      if (parsed == null || parsed <= 0) {
+        throw MutationError(
+          'The default-timeout-seconds attribute of <mutations> must be a '
+          'positive integer, got "$defaultTimeout"!',
+        );
+      }
+      defaultCommandTimeout = Duration(seconds: parsed);
+    }
 
     _processXMLNode(root, 'files', (xml.XmlElement el) {
       _processXMLNode(el, 'file', _addFile);
@@ -447,6 +468,10 @@ class Configuration {
     final timeout = element.getAttribute('timeout');
     if (timeout != null) {
       cmd.timeout = Duration(seconds: int.parse(timeout));
+    } else {
+      // Bound commands that omit `timeout`: leaving it null made the engine
+      // wait forever for a hung test (unbounded 0-CPU stall, issue #105).
+      cmd.timeout = defaultCommandTimeout;
     }
     final maxMemory = element.getAttribute('max-memory-mb');
     if (maxMemory != null) {

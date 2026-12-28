@@ -481,4 +481,92 @@ wait
       reason: 'the killed tree must actually die',
     );
   }, timeout: const Timeout(Duration(seconds: 60)));
+
+  test('U105: a command without a timeout is bounded by the default and the '
+      'sweep completes instead of waiting forever', () async {
+    final dir = Directory.systemTemp.createTempSync('zmt_issue105_');
+    addTearDown(() {
+      Process.runSync('pkill', ['-f', p.join(dir.path, 'hang105.sh')]);
+      if (dir.existsSync()) {
+        dir.deleteSync(recursive: true);
+      }
+    });
+    final hang = p.join(dir.path, 'hang105.sh');
+    // Hangs only when the (absolute) source carries a mutant marker; the
+    // baseline passes, mutants hang and must be killed by the default timeout.
+    File(hang).writeAsStringSync(r'''#!/bin/sh
+SRC="$2"
+PIDDIR="$3"
+if ! grep -qE 'uno|dos|tres' "$SRC"; then
+  exit 0
+fi
+trap "" TERM
+echo $$ > "$PIDDIR/sh.pid"
+sleep 300 &
+echo $! > "$PIDDIR/sleep.pid"
+wait
+''');
+    Directory(p.join(dir.path, 'lib')).createSync(recursive: true);
+    Directory(p.join(dir.path, 'pids')).createSync();
+    File(p.join(dir.path, 'lib', 'a.dart')).writeAsStringSync(_source);
+    // The hang command OMITS the per-command timeout; the root
+    // default-timeout-seconds bounds it. Before the fix the command had no
+    // effective timeout, so the first hanging mutant stalled the sweep
+    // forever (unbounded 0-CPU stall, issue #105).
+    File(p.join(dir.path, 'config.xml')).writeAsStringSync('''
+<?xml version="1.0" encoding="UTF-8"?>
+<mutations version="1.2" default-timeout-seconds="5">
+  <files>
+    <file>${p.join(dir.path, 'lib', 'a.dart')}</file>
+  </files>
+  <commands>
+    <command group="test" expected-return="0" working-directory=".">sh $hang watch ${p.join(dir.path, 'lib', 'a.dart')} ${p.join(dir.path, 'pids')}</command>
+  </commands>
+  <rules>
+    <literal text="one"><mutation text="uno"/></literal>
+    <literal text="two"><mutation text="dos"/></literal>
+    <literal text="three"><mutation text="tres"/></literal>
+  </rules>
+</mutations>
+''');
+    File(p.join(dir.path, 'pubspec.yaml')).writeAsStringSync('name: fixture\n');
+    Directory(p.join(dir.path, '.dart_tool')).createSync();
+    File(p.join(dir.path, '.dart_tool', 'package_config.json'))
+        .writeAsStringSync(
+          '{"configVersion":2,"packages":[{"name":"fixture","rootUri":"../",'
+          '"packageUri":"lib/","languageVersion":"3.0"}]}',
+        );
+
+    final mutations = MutationTest(
+      [p.join(dir.path, 'config.xml')],
+      p.join(dir.path, 'out'),
+      false,
+      false,
+      ReportFormat.ALL,
+      ruleFiles: [],
+      builtinRules: false,
+      quiet: true,
+      allowLocalFull: true,
+      concurrency: 1,
+      projectRoot: dir.path,
+      useCopyOnWrite: false,
+    );
+    final stopwatch = Stopwatch()..start();
+    await mutations.runMutationTest();
+    stopwatch.stop();
+    // The no-timeout command must be killed by the 5s default and the sweep
+    // must complete; before the fix it waited forever and this test hung.
+    expect(
+      stopwatch.elapsed,
+      lessThan(const Duration(seconds: 60)),
+      reason:
+          'a command without a timeout must be bounded by the default, not '
+          'wait forever',
+    );
+    expect(
+      Process.runSync('pgrep', ['-f', hang]).exitCode == 0,
+      isFalse,
+      reason: 'the killed tree must be reaped',
+    );
+  }, timeout: const Timeout(Duration(seconds: 120)));
 }
