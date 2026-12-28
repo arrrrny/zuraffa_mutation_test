@@ -1,3 +1,9 @@
+## 2.0.9
+
+### Fixed
+
+- `#99` — bound the process-table reads in the kill path so a hung process-table read can not freeze the sweep (PR #101); fixes the dws_engine.dart mutation gate stalling at ~0% CPU.
+
 ## 2.0.8
 
 ### Added
