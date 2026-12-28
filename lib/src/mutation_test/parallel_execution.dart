@@ -27,16 +27,21 @@ extension _MutationTestParallel on MutationTest {
 
   /// Runs the mutants of [data] on the workers of [pool].
   ///
-  /// The test results are applied to the report in canonical order after all
-  /// workers finished, so the generated reports do not depend on the order in
-  /// which the workers complete.
+  /// When [planned] is given (the filtered plan — string-literal exclusions
+  /// applied), the tasks are replayed from it so the pool path executes
+  /// exactly the mutants the sequential path runs; otherwise the mutants are
+  /// materialized from the raw exclusions.
   Future<int> _runParallel(
     MutationData data,
     _WorkerPool pool, {
     int skip = 0,
     int? limit,
+    List<_PlannedMutant>? planned,
+    LineIndex? lineIndex,
   }) async {
-    final tasks = _materializeMutations(data, skip: skip, limit: limit);
+    final tasks = planned != null
+        ? _plannedTasks(data, planned, lineIndex, skip: skip, limit: limit)
+        : _materializeMutations(data, skip: skip, limit: limit);
     if (tasks.isEmpty) {
       return 0;
     }
