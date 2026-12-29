@@ -280,16 +280,18 @@ class Configuration {
     final mode = element.getAttribute('mode');
     if (mode == null) {
       throw MutationError(
-        '<engine> needs a mode attribute ("regex" or "ast")!',
+        '<engine> needs a mode attribute ("regex", "ast" or "ast-resolved")!',
       );
     }
     if (mode == 'regex') {
       engine = MutationEngine.regex;
     } else if (mode == 'ast') {
       engine = MutationEngine.ast;
+    } else if (mode == 'ast-resolved') {
+      engine = MutationEngine.astResolved;
     } else {
       throw MutationError(
-        'Unsupported <engine> mode "$mode"! Use "regex" or "ast".',
+        'Unsupported <engine> mode "$mode"! Use "regex", "ast" or "ast-resolved".',
       );
     }
     _processXMLNode(element, 'rule', _parseAstRuleToggle);

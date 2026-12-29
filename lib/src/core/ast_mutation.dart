@@ -18,6 +18,15 @@ enum MutationEngine {
 
   /// Dart AST aware mutations driven by the rules in [astRuleDefinitions].
   ast,
+
+  /// AST aware mutations resolved with static types via an
+  /// [AnalysisContextCollection] (`package:analyzer`).
+  ///
+  /// Uncompilable mutants are filtered before they are produced: `String + String`,
+  /// `List + List` and mismatched argument swaps are skipped, `*` only becomes
+  /// `/` where the context accepts a `double`, and collection literals are
+  /// cleared to an empty literal carrying the resolved element type.
+  astResolved,
 }
 
 /// Stable identifiers of the AST mutation rules.

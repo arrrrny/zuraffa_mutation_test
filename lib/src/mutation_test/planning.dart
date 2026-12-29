@@ -9,11 +9,11 @@ extension _MutationTestPlanning on MutationTest {
   ///
   /// [skip] and [limit] select the slice of this file's mutations to run
   /// (shard support); the default materializes all.
-  List<_MutantTask> _materializeMutations(
+  Future<List<_MutantTask>> _materializeMutations(
     MutationData data, {
     int skip = 0,
     int? limit,
-  }) {
+  }) async {
     final tasks = <_MutantTask>[];
     var seen = 0;
     final end = limit == null ? null : skip + limit;
@@ -22,7 +22,7 @@ extension _MutationTestPlanning on MutationTest {
       data.filename.whitelist,
       data.configuration.exclusions,
     );
-    for (final mutation in _activeMutations(data)) {
+    for (final mutation in await _activeMutations(data)) {
       data.results.system.verboseWriteLine('Pattern: ${mutation.pattern}');
       try {
         for (final mutated in mutation.allMutations(
@@ -75,11 +75,11 @@ extension _MutationTestPlanning on MutationTest {
 
   /// Collects every mutant of the current file, in the same deterministic
   /// order the classic path visits them.
-  List<MutatedCode> _collectMutants(
+  Future<List<MutatedCode>> _collectMutants(
     MutationData data, [
     List<_PlannedMutant>? planned,
     LineIndex? lineIndex,
-  ]) {
+  ]) async {
     if (planned != null) {
       return [for (final p in planned) p.replay(data.contents, lineIndex)];
     }
@@ -89,7 +89,7 @@ extension _MutationTestPlanning on MutationTest {
       data.configuration.exclusions,
     );
     final mutants = <MutatedCode>[];
-    for (final mutation in _activeMutations(data)) {
+    for (final mutation in await _activeMutations(data)) {
       data.results.system.verboseWriteLine('Pattern: ${mutation.pattern}');
       try {
         for (final m in mutation.allMutations(
