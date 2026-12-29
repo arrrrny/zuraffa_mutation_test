@@ -240,13 +240,69 @@ class TestSelectionEngine {
     if (cached != null) {
       return cached;
     }
+    // Value-taking Dart/Flutter VM and test-runner options: the NEXT token is
+    // their value, not a test root, unless the value is inline (`=value`).
+    const valueTakingOptions = <String>{
+      // VM options
+      '--packages',
+      '--define',
+      '-D',
+      '--observe',
+      '--enable-vm-service',
+      '--root-certs-file',
+      '--root-certs-cache',
+      '--verbosity',
+      // test-runner options
+      '-r',
+      '--reporter',
+      '-j',
+      '--concurrency',
+      '-n',
+      '--name',
+      '-N',
+      '--plain-name',
+      '-p',
+      '--platform',
+      '-t',
+      '--tags',
+      '-x',
+      '--exclude-tags',
+      '--timeout',
+      '--test-randomize-ordering-seed',
+      '--file-reporter',
+      '--preset',
+      '--shard-index',
+      '--total-shards',
+      '--coverage',
+      '--dart-define',
+      '--dart-define-from-file',
+      '--flavor',
+      '--target',
+    };
     final roots = <String>[];
     final rootIndexes = <int>{};
     final workingDirectory = command.directory ?? '.';
     final needsSubcommand = _isDartOrFlutter(command.command);
     var skippedSubcommand = false;
+    var skipValue = false;
     for (var i = 0; i < command.arguments.length; i += 1) {
       final argument = command.arguments[i];
+      if (skipValue) {
+        // The separate value token of a value-taking option.
+        skipValue = false;
+        continue;
+      }
+      if (argument == '--') {
+        // Everything after `--` is handed to the runner, not a test root.
+        break;
+      }
+      if (valueTakingOptions.contains(argument)) {
+        // Skip the separate value token; an inline `=value` needs none.
+        if (!argument.contains('=')) {
+          skipValue = true;
+        }
+        continue;
+      }
       if (argument.startsWith('-') ||
           argument.contains(Command.testsPlaceholder)) {
         continue;

@@ -111,7 +111,46 @@ class Command {
     final name = executable.endsWith('.exe')
         ? executable.substring(0, executable.length - 4)
         : executable;
-    return (name == 'dart' || name == 'flutter') && arguments.contains('test');
+    return (name == 'dart' || name == 'flutter') &&
+        _dartSubcommand(arguments) == 'test';
+  }
+
+  /// The first positional subcommand of a dart/flutter invocation, or null
+  /// when there is none or scanning stopped at `--`.
+  ///
+  /// Value tokens of value-taking VM options are skipped so an option value is
+  /// not mistaken for the subcommand, and scanning stops at `--`. Without
+  /// this, `dart analyze test` and `dart run tool/x.dart test` would be
+  /// mistaken for `dart test`, and the json reporter / fail-fast injected
+  /// into them.
+  String? _dartSubcommand(List<String> arguments) {
+    const valueTakingOptions = <String>{
+      '--packages',
+      '--define',
+      '-D',
+      '--observe',
+      '--enable-vm-service',
+      '--root-certs-file',
+      '--root-certs-cache',
+      '--verbosity',
+    };
+    for (var i = 0; i < arguments.length; i += 1) {
+      final argument = arguments[i];
+      if (argument == '--') {
+        return null;
+      }
+      if (valueTakingOptions.contains(argument)) {
+        if (!argument.contains('=')) {
+          i += 1; // skip the separate value token
+        }
+        continue;
+      }
+      if (argument.startsWith('-')) {
+        continue;
+      }
+      return argument;
+    }
+    return null;
   }
 
   /// The reporter configured in [arguments], if any.
