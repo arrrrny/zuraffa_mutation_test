@@ -74,5 +74,56 @@ void main() {
       final ranges = dartNonCodeRanges(source);
       expect(ranges, isEmpty);
     });
+
+    test('covers operators inside adjacent plain strings', () {
+      const source = "final s = 'a+b' 'c-d';\n";
+      final ranges = dartNonCodeRanges(source);
+      final plus = source.indexOf('+', source.indexOf("'a+b'"));
+      final minus = source.indexOf('-', source.indexOf("'c-d'"));
+      expect(
+        covered(ranges, source, plus),
+        isTrue,
+        reason: 'the + inside an adjacent plain string must be excluded',
+      );
+      expect(
+        covered(ranges, source, minus),
+        isTrue,
+        reason: 'the - inside an adjacent plain string must be excluded',
+      );
+    });
+
+    test('keeps interpolation expressions mutable inside adjacent strings', () {
+      const source = "final s = 'a=\${a + b}' ' b=\${c - d}';\n";
+      final ranges = dartNonCodeRanges(source);
+      final plus = source.indexOf('+', source.indexOf('a + b'));
+      final minus = source.indexOf('-', source.indexOf('c - d'));
+      expect(
+        covered(ranges, source, plus),
+        isFalse,
+        reason: 'arithmetic inside an interpolation of an adjacent string must stay mutable',
+      );
+      expect(
+        covered(ranges, source, minus),
+        isFalse,
+        reason: 'arithmetic inside an interpolation of an adjacent string must stay mutable',
+      );
+    });
+
+    test('covers literal text around interpolations in adjacent strings', () {
+      const source = "final s = 'x+y=\${a + b}' ' z-w=\${c - d}';\n";
+      final ranges = dartNonCodeRanges(source);
+      final litPlus = source.indexOf('+', source.indexOf('x+y'));
+      final litMinus = source.indexOf('-', source.indexOf('z-w'));
+      expect(
+        covered(ranges, source, litPlus),
+        isTrue,
+        reason: 'literal text around an interpolation in an adjacent string must be excluded',
+      );
+      expect(
+        covered(ranges, source, litMinus),
+        isTrue,
+        reason: 'literal text around an interpolation in an adjacent string must be excluded',
+      );
+    });
   });
 }

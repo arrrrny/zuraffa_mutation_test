@@ -2,10 +2,12 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
+import 'package:analyzer/dart/analysis/utilities.dart';
+import 'package:analyzer/dart/ast/ast.dart';
+import 'package:path/path.dart' as p;
 import 'package:zuraffa_mutation_test/src/configuration/path_matcher.dart';
 import 'package:zuraffa_mutation_test/src/core/paths.dart';
 import 'package:zuraffa_mutation_test/src/core/system_interactions.dart';
-import 'package:path/path.dart' as p;
 
 /// The Dart directives of a single file that matter for the import graph.
 class DartDirectives {
@@ -28,200 +30,52 @@ class DartDirectives {
 /// Parses the import, export, part and part of directives of a Dart file
 /// without executing it.
 ///
-/// Comments and string literals are tokenized away first, so an `import`
-/// inside a comment or a string never becomes a dependency. Conditional
-/// imports (`import 'a.dart' if (dart.library.io) 'b.dart';`) contribute every
-/// candidate uri. Multi-line directives are collected up to their `;`.
+/// Delegates to `package:analyzer`'s `parseString`, so string literals and
+/// their `${...}` interpolation nesting are handled by the real Dart parser:
+/// an `import` inside a comment, a string or an annotation never becomes a
+/// dependency, and a conditional import contributes only its candidate uris,
+/// never the comparison literal in its `if` condition.
 DartDirectives parseDartDirectives(String contents) {
   final result = DartDirectives();
-  final tokens = _tokenize(contents);
-  var braces = 0;
-  var statementStart = true;
-  var i = 0;
-  bool hasNext() => i < tokens.length;
-  while (hasNext()) {
-    final token = tokens[i];
-    if (token.type == _TokenType.punctuation) {
-      if (token.text == '{') {
-        braces += 1;
-        statementStart = false;
-      } else if (token.text == '}') {
-        braces = braces > 0 ? braces - 1 : 0;
-        statementStart = true;
-      } else if (token.text == ';') {
-        statementStart = true;
-      } else if (token.text != '@') {
-        statementStart = false;
+  final unit = parseString(content: contents, throwIfDiagnostics: false).unit;
+  for (final directive in unit.directives) {
+    if (directive is ImportDirective) {
+      _addNamespaceUris(directive, result.dependencies);
+    } else if (directive is ExportDirective) {
+      _addNamespaceUris(directive, result.dependencies);
+    } else if (directive is LibraryDirective) {
+      result.libraryName = directive.name?.toSource();
+    } else if (directive is PartDirective) {
+      final uri = directive.uri.stringValue;
+      if (uri != null) {
+        result.parts.add(uri);
+        result.dependencies.add(uri);
       }
-      i += 1;
-      continue;
+    } else if (directive is PartOfDirective) {
+      result.partOfUri = directive.uri?.stringValue;
+      result.partOfName = directive.libraryName?.toSource();
     }
-    if (braces == 0 && token.type == _TokenType.identifier) {
-      final word = token.text;
-      if (word == 'import' || word == 'export') {
-        i += 1;
-        i = _collectUris(tokens, i, result.dependencies);
-        statementStart = true;
-        continue;
-      }
-      if (word == 'part' && statementStart) {
-        i += 1;
-        if (hasNext() &&
-            tokens[i].type == _TokenType.identifier &&
-            tokens[i].text == 'of') {
-          i += 1;
-          if (hasNext() && tokens[i].type == _TokenType.string) {
-            result.partOfUri = tokens[i].text;
-            i += 1;
-          } else if (hasNext() && tokens[i].type == _TokenType.identifier) {
-            result.partOfName = tokens[i].text;
-            i += 1;
-          }
-          i = _skipToSemicolon(tokens, i);
-        } else {
-          final uris = <String>[];
-          i = _collectUris(tokens, i, uris);
-          result.parts.addAll(uris);
-          result.dependencies.addAll(uris);
-        }
-        statementStart = true;
-        continue;
-      }
-      if (word == 'library' && statementStart) {
-        i += 1;
-        if (hasNext() && tokens[i].type == _TokenType.identifier) {
-          result.libraryName = tokens[i].text;
-          i += 1;
-        }
-        i = _skipToSemicolon(tokens, i);
-        statementStart = true;
-        continue;
-      }
-    }
-    statementStart = false;
-    i += 1;
   }
   return result;
 }
 
-int _collectUris(List<_Token> tokens, int index, List<String> uris) {
-  while (index < tokens.length) {
-    final token = tokens[index];
-    if (token.type == _TokenType.punctuation && token.text == ';') {
-      return index + 1;
-    }
-    if (token.type == _TokenType.string) {
-      uris.add(token.text);
-    }
-    index += 1;
+/// Adds the uri of [directive] and every conditional-import/export candidate
+/// uri to [dependencies]. The comparison literal in a condition
+/// (`Configuration.value`) is deliberately never collected.
+void _addNamespaceUris(
+  NamespaceDirective directive,
+  List<String> dependencies,
+) {
+  final uri = directive.uri.stringValue;
+  if (uri != null) {
+    dependencies.add(uri);
   }
-  return index;
-}
-
-int _skipToSemicolon(List<_Token> tokens, int index) {
-  while (index < tokens.length) {
-    final token = tokens[index];
-    index += 1;
-    if (token.type == _TokenType.punctuation && token.text == ';') {
-      return index;
+  for (final config in directive.configurations) {
+    final configUri = config.uri.stringValue;
+    if (configUri != null) {
+      dependencies.add(configUri);
     }
   }
-  return index;
-}
-
-enum _TokenType { identifier, string, punctuation }
-
-class _Token {
-  final _TokenType type;
-  final String text;
-  const _Token(this.type, this.text);
-}
-
-bool _isIdentifierStart(String c) {
-  final code = c.codeUnitAt(0);
-  return (code >= 65 && code <= 90) ||
-      (code >= 97 && code <= 122) ||
-      c == '_' ||
-      c == r'$';
-}
-
-bool _isIdentifierPart(String c) {
-  final code = c.codeUnitAt(0);
-  return _isIdentifierStart(c) || (code >= 48 && code <= 57);
-}
-
-List<_Token> _tokenize(String source) {
-  final tokens = <_Token>[];
-  var i = 0;
-  final length = source.length;
-  while (i < length) {
-    final c = source[i];
-    if (c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f') {
-      i += 1;
-      continue;
-    }
-    if (c == '/' && i + 1 < length && source[i + 1] == '/') {
-      final end = source.indexOf('\n', i);
-      i = end < 0 ? length : end;
-      continue;
-    }
-    if (c == '/' && i + 1 < length && source[i + 1] == '*') {
-      var depth = 1;
-      i += 2;
-      while (i < length && depth > 0) {
-        if (source.startsWith('/*', i)) {
-          depth += 1;
-          i += 2;
-        } else if (source.startsWith('*/', i)) {
-          depth -= 1;
-          i += 2;
-        } else {
-          i += 1;
-        }
-      }
-      continue;
-    }
-    final raw =
-        c == 'r' &&
-        i + 1 < length &&
-        (source[i + 1] == "'" || source[i + 1] == '"');
-    if (c == "'" || c == '"' || raw) {
-      final start = raw ? i + 1 : i;
-      final quote = source[start];
-      final triple = source.startsWith(quote * 3, start);
-      final delimiter = triple ? quote * 3 : quote;
-      var j = start + delimiter.length;
-      final buffer = StringBuffer();
-      while (j < length) {
-        if (!raw && source[j] == r'\' && j + 1 < length) {
-          buffer.write(source[j + 1]);
-          j += 2;
-          continue;
-        }
-        if (source.startsWith(delimiter, j)) {
-          j += delimiter.length;
-          break;
-        }
-        buffer.write(source[j]);
-        j += 1;
-      }
-      tokens.add(_Token(_TokenType.string, buffer.toString()));
-      i = j;
-      continue;
-    }
-    if (_isIdentifierStart(c)) {
-      final start = i;
-      i += 1;
-      while (i < length && _isIdentifierPart(source[i])) {
-        i += 1;
-      }
-      tokens.add(_Token(_TokenType.identifier, source.substring(start, i)));
-      continue;
-    }
-    tokens.add(_Token(_TokenType.punctuation, c));
-    i += 1;
-  }
-  return tokens;
 }
 
 /// A static import graph of a Dart package.
