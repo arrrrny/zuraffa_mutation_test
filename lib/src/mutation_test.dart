@@ -433,7 +433,7 @@ class MutationTest {
       _journal = null;
       _cache = null;
       _resumedEntries = const {};
-final resolved = _resolvedEngine;
+      final resolved = _resolvedEngine;
       _resolvedEngine = null;
       if (resolved != null) await resolved.dispose();
       clearAstParseCache();
