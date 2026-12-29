@@ -437,5 +437,40 @@ void main() {
         'test/domain/x_test.dart',
       ]);
     });
+
+    test('collects the root after a boolean VM flag that takes no value', () {
+      final mock = mockWithUnit();
+      final config = _config(mock);
+      final cmd = Command('dart --observe test test/unit', 'dart', [
+        '--observe',
+        'test',
+        'test/unit',
+      ]);
+      config.commands.add(cmd);
+      final engine = TestSelectionEngine(mock, config);
+      final rewritten = engine.commandForTests(cmd, ['test/a_test.dart']);
+      expect(rewritten.arguments, ['--observe', 'test', 'test/a_test.dart']);
+    });
+
+    test('keeps a value option\'s value out of the roots and collects the '
+        'root after it', () {
+      final mock = mockWithUnit();
+      final config = _config(mock);
+      final cmd = Command('dart --packages relpkg test test/unit', 'dart', [
+        '--packages',
+        'relpkg',
+        'test',
+        'test/unit',
+      ]);
+      config.commands.add(cmd);
+      final engine = TestSelectionEngine(mock, config);
+      final rewritten = engine.commandForTests(cmd, ['test/a_test.dart']);
+      expect(rewritten.arguments, [
+        '--packages',
+        'relpkg',
+        'test',
+        'test/a_test.dart',
+      ]);
+    });
   });
 }

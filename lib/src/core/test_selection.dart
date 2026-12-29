@@ -240,45 +240,8 @@ class TestSelectionEngine {
     if (cached != null) {
       return cached;
     }
-    // Value-taking Dart/Flutter VM and test-runner options: the NEXT token is
-    // their value, not a test root, unless the value is inline (`=value`).
-    const valueTakingOptions = <String>{
-      // VM options
-      '--packages',
-      '--define',
-      '-D',
-      '--observe',
-      '--enable-vm-service',
-      '--root-certs-file',
-      '--root-certs-cache',
-      '--verbosity',
-      // test-runner options
-      '-r',
-      '--reporter',
-      '-j',
-      '--concurrency',
-      '-n',
-      '--name',
-      '-N',
-      '--plain-name',
-      '-p',
-      '--platform',
-      '-t',
-      '--tags',
-      '-x',
-      '--exclude-tags',
-      '--timeout',
-      '--test-randomize-ordering-seed',
-      '--file-reporter',
-      '--preset',
-      '--shard-index',
-      '--total-shards',
-      '--coverage',
-      '--dart-define',
-      '--dart-define-from-file',
-      '--flavor',
-      '--target',
-    };
+    // Value-taking options live in one shared, SDK-verified list so the two
+    // scanners cannot drift (commands.dart.valueTakingDartOptions).
     final roots = <String>[];
     final rootIndexes = <int>{};
     final workingDirectory = command.directory ?? '.';
@@ -296,7 +259,7 @@ class TestSelectionEngine {
         // Everything after `--` is handed to the runner, not a test root.
         break;
       }
-      if (valueTakingOptions.contains(argument)) {
+      if (valueTakingDartOptions.contains(argument)) {
         // Skip the separate value token; an inline `=value` needs none.
         if (!argument.contains('=')) {
           skipValue = true;

@@ -20,6 +20,53 @@ enum UntestedPolicy {
   skip,
 }
 
+/// Value-taking Dart/Flutter VM, test-runner and coverage options: the token
+/// after such a flag is its value, not a test root or subcommand, unless the
+/// value is inline (`=value`).
+///
+/// Shared by [Command._dartSubcommand] and `TestSelectionEngine._testArguments`
+/// so the two scanners cannot drift. Boolean VM flags (`--observe`,
+/// `--enable-vm-service`) are deliberately absent — they take no separate value
+/// and must not swallow the next token.
+const valueTakingDartOptions = <String>{
+  // VM options
+  '--packages',
+  '--define',
+  '-D',
+  '--root-certs-file',
+  '--root-certs-cache',
+  '--verbosity',
+  // test-runner options
+  '-r',
+  '--reporter',
+  '-j',
+  '--concurrency',
+  '-n',
+  '--name',
+  '-N',
+  '--plain-name',
+  '-p',
+  '--platform',
+  '-t',
+  '--tags',
+  '-x',
+  '--exclude-tags',
+  '--timeout',
+  '--test-randomize-ordering-seed',
+  '--file-reporter',
+  '--preset',
+  '--shard-index',
+  '--total-shards',
+  '--coverage',
+  '--dart-define',
+  '--dart-define-from-file',
+  '--flavor',
+  '--target',
+  // coverage options (previously missing from both lists)
+  '--coverage-path',
+  '--coverage-package',
+};
+
 /// A command to check if a mutation survives your tests.
 ///
 /// The return value of the command is checked against the expectedReturnValue to determine success.
@@ -124,22 +171,12 @@ class Command {
   /// mistaken for `dart test`, and the json reporter / fail-fast injected
   /// into them.
   String? _dartSubcommand(List<String> arguments) {
-    const valueTakingOptions = <String>{
-      '--packages',
-      '--define',
-      '-D',
-      '--observe',
-      '--enable-vm-service',
-      '--root-certs-file',
-      '--root-certs-cache',
-      '--verbosity',
-    };
     for (var i = 0; i < arguments.length; i += 1) {
       final argument = arguments[i];
       if (argument == '--') {
         return null;
       }
-      if (valueTakingOptions.contains(argument)) {
+      if (valueTakingDartOptions.contains(argument)) {
         if (!argument.contains('=')) {
           i += 1; // skip the separate value token
         }

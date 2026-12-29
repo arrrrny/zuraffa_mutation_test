@@ -202,6 +202,16 @@ void main() {
           true,
         );
       });
+
+      test('dart --observe test is still a test command', () {
+        expect(
+          Command('dart --observe test', 'dart', [
+            '--observe',
+            'test',
+          ]).runsDartOrFlutterTests,
+          true,
+        );
+      });
     });
   });
 }
