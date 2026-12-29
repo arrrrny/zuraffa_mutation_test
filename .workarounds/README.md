@@ -19,10 +19,10 @@ Each workaround lives in its own subdirectory:
 └── pr.md           # pull request record
 ```
 
-Every workaround site in code MUST carry an inline comment:
+Every workaround site in code MUST carry an inline comment — the token `WORKAROUND` followed by the issue slug wrapped in parentheses directly after it, then a colon, the issue link, an em dash, and the workaround record path:
 
 ```text
-WORKAROUND(<slug>): <issue-url> — .workarounds/<slug>/workaround.md
+WORKAROUND <slug>: <issue-url> — .workarounds/<slug>/workaround.md
 ```
 
 ## Commands
