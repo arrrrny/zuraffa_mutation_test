@@ -399,6 +399,7 @@ void main(List<String> arguments) async {
       engine: argResults[engine] == 'ast'
           ? MutationEngine.ast
           : MutationEngine.regex,
+      engineExplicit: argResults.wasParsed(engine),
       failFastTests: argResults[failFastTests] as bool,
       maxSurvivors: survivorLimit,
       cacheDirectory: (argResults[noCache] as bool)

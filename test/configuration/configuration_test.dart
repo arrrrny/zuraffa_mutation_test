@@ -248,7 +248,7 @@ void main() {
     // engine won. The resolved Configuration is library-private with no public
     // accessor, so the engine is asserted through this observable effect (the
     // same public plan() seam the core tests use).
-    Future<int> _plannedMutantCount({
+    Future<int> plannedMutantCount({
       required String engineMode, // '' => the config has no <engine> element
       required bool engineExplicit,
       required MutationEngine cliEngine,
@@ -300,19 +300,20 @@ void main() {
     test('explicit --engine regex wins over <engine mode="ast"> in the XML', () async {
       // Regression: before the fix the XML <engine mode="ast"> wins -> 0 mutants.
       expect(
-        await _plannedMutantCount(
+        await plannedMutantCount(
           engineMode: 'ast',
           engineExplicit: true,
           cliEngine: MutationEngine.regex,
         ),
         1,
-        reason: 'explicit --engine regex must override the XML <engine mode="ast">',
+        reason:
+            'explicit --engine regex must override the XML <engine mode="ast">',
       );
     });
 
     test('negative control: engineExplicit:false lets the XML <engine mode="ast"> win (unchanged)', () async {
       expect(
-        await _plannedMutantCount(
+        await plannedMutantCount(
           engineMode: 'ast',
           engineExplicit: false,
           cliEngine: MutationEngine.regex,
@@ -322,16 +323,19 @@ void main() {
       );
     });
 
-    test('negative control: no <engine> element uses the CLI value (regex)', () async {
-      expect(
-        await _plannedMutantCount(
-          engineMode: '',
-          engineExplicit: true,
-          cliEngine: MutationEngine.regex,
-        ),
-        1,
-        reason: 'with no <engine> element the CLI --engine regex must apply',
-      );
-    });
+    test(
+      'negative control: no <engine> element uses the CLI value (regex)',
+      () async {
+        expect(
+          await plannedMutantCount(
+            engineMode: '',
+            engineExplicit: true,
+            cliEngine: MutationEngine.regex,
+          ),
+          1,
+          reason: 'with no <engine> element the CLI --engine regex must apply',
+        );
+      },
+    );
   });
 }
