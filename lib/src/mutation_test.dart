@@ -285,10 +285,10 @@ class MutationTest {
         reporter,
         outputPath,
         format,
-        coverageData,
-        shard,
-        deterministic,
-        0,
+        coverage: coverageData,
+        shard: shard,
+        deterministic: deterministic,
+        planTotal: 0,
       );
       return true;
     }
