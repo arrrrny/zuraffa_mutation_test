@@ -3,8 +3,6 @@
 // See LICENSE for the full text of the license
 
 import 'package:zuraffa_mutation_test/zuraffa_mutation_test.dart';
-import 'package:zuraffa_mutation_test/src/core/errors.dart';
-import 'package:zuraffa_mutation_test/src/core/shard.dart';
 import 'package:args/args.dart';
 
 import 'dart:io';
