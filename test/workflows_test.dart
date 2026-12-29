@@ -82,5 +82,34 @@ void main() {
       expect(run, contains('Copy-Item "bin/mutation_test.exe"'));
       expect(run, contains('Copy-Item "bin/zuraffa_mutation_test.exe"'));
     });
+
+    test('resolves RELEASE_VERSION from the tag on every OS and checks it against pubspec', () {
+      final step = _step(_workflow('release.yml'), 'Get Tag');
+      expect(
+        step['if'],
+        isNull,
+        reason: 'Get Tag must run on every OS (no windows-only skip)',
+      );
+      final run = step['run'] as String;
+      expect(run, contains(r'RELEASE_VERSION=${GITHUB_REF_NAME}'));
+      expect(run, contains(r"grep -m1 '^version:' pubspec.yaml"));
+      expect(run, contains('exit 1'));
+      expect(
+        run,
+        isNot(contains(r'git describe')),
+        reason: 'no deprecated backtick/ describe resolution',
+      );
+    });
+
+    test('names the Windows archive with the release version', () {
+      final run =
+          _step(_workflow('release.yml'), 'Package windows')['run'] as String;
+      expect(
+        run,
+        contains(
+          r'mutation-test-${{ matrix.package_arch }}-${{ env.RELEASE_VERSION }}.zip',
+        ),
+      );
+    });
   });
 }
