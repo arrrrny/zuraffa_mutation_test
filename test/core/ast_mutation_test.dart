@@ -90,7 +90,10 @@ final joined = 'a=${a + b}' 'b=${c - d}';
         // the add rule must also mutate the second adjacent string; the
         // generic list above would pass via the sub rule's text instead
         final add = _mutatedBy('builtin.ast.arith.add', source);
-        expect(add, contains(contains(r'b=${c - d}'))); // second expression, add rule
+        expect(
+          add,
+          contains(contains(r'b=${c - d}')),
+        ); // second expression, add rule
         expect(
           mutated,
           contains(contains(r'a=${')),
