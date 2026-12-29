@@ -46,6 +46,18 @@ jobs:
       # want to change this to 'flutter test'.
       - name: Run tests
         run: dart test
+      - name: Run release.sh skip regression test
+        if: matrix.os == 'ubuntu-latest'
+        run: bash test/shell/release_skip_test.sh
+
+      - name: Verify runnable example
+        if: matrix.os == 'ubuntu-latest'
+        working-directory: example
+        run: |
+          dart pub get
+          dart format --output=none --set-exit-if-changed .
+          dart analyze --fatal-infos
+          dart run bin/zuraffa_mutation_test_example.dart
       - name: Compile binary
         run: |
           dart compile exe bin/mutation_test.dart
