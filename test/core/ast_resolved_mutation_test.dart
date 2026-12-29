@@ -142,6 +142,25 @@ void main() {
     );
 
     test(
+      'named argument between swapped positionals is not dropped and compiles',
+      () async {
+        final result = await _runResolvedCase(
+          'void g(int a, int b, {required String key}) {}\n'
+              'void f() { g(1, key: "x", 2); }\n',
+          'named_arg_between_swaps',
+        );
+        expect(
+          result.mutantsByRule['builtin.ast.function.arg2'] ?? const [],
+          isEmpty,
+          reason:
+              'a named argument between the swapped positionals must not '
+              'be dropped from the mutant (uncompilable)',
+        );
+        expect(result.errors, isEmpty, reason: 'all mutants must compile');
+      },
+    );
+
+    test(
       'inferred Set<int> literal is cleared type-safely and compiles',
       () async {
         final result = await _runResolvedCase(

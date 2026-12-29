@@ -466,6 +466,7 @@ class _ResolvedCollector extends RecursiveAstVisitor<void> {
     final positional = node.argumentList.arguments
         .where((argument) => argument is! NamedArgument)
         .toList();
+    final arguments = node.argumentList.arguments;
     final functionType = node.staticInvokeType;
     if (functionType is! FunctionType) return;
     final parameters = functionType.formalParameters
@@ -477,6 +478,14 @@ class _ResolvedCollector extends RecursiveAstVisitor<void> {
     for (var index = 0; index + 1 < positional.length; index++) {
       final first = positional[index];
       final second = positional[index + 1];
+      // A named argument between the two swapped positionals would fall inside
+      // the replacement range first.offset..second.end and be dropped, which
+      // emits an uncompilable mutant — skip the pair (#190 review finding).
+      if (arguments
+          .sublist(arguments.indexOf(first) + 1, arguments.indexOf(second))
+          .any((argument) => argument is NamedArgument)) {
+        continue;
+      }
       final firstType = first.argumentExpression.staticType;
       final secondType = second.argumentExpression.staticType;
       if (firstType == null || secondType == null) continue;
