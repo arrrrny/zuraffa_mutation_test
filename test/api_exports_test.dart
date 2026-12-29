@@ -36,89 +36,45 @@ const List<Type> contractTypes = [
   Ratings,
 ];
 
+/// The same 22 contract types reached through the compatibility shim, so the
+/// shim barrel's exports are compared against the single canonical list above
+/// instead of being restated as a second literal.
+const List<Type> shimTypes = [
+  shim.Shard,
+  shim.MutationError,
+  shim.PlatformFactory,
+  shim.SystemInteractions,
+  shim.TestRunner,
+  shim.Command,
+  shim.TestReport,
+  shim.TestResult,
+  shim.ReportData,
+  shim.FileMutationResults,
+  shim.MutatedLine,
+  shim.Mutation,
+  shim.MutantPlan,
+  shim.MutantDescriptor,
+  shim.Configuration,
+  shim.TargetFile,
+  shim.ProjectLineCoverage,
+  shim.FileCoverage,
+  shim.PerTestCoverageIndex,
+  shim.TestTarget,
+  shim.AppProgressBar,
+  shim.Ratings,
+];
+
 void main() {
   test('main barrel exports every contract type', () {
     expect(contractTypes, hasLength(22));
   });
 
   test('mutation_test.dart shim re-exports every contract type', () {
-    final fromShim = <Type>[
-      shim.Shard,
-      shim.MutationError,
-      shim.PlatformFactory,
-      shim.SystemInteractions,
-      shim.TestRunner,
-      shim.Command,
-      shim.TestReport,
-      shim.TestResult,
-      shim.ReportData,
-      shim.FileMutationResults,
-      shim.MutatedLine,
-      shim.Mutation,
-      shim.MutantPlan,
-      shim.MutantDescriptor,
-      shim.Configuration,
-      shim.TargetFile,
-      shim.ProjectLineCoverage,
-      shim.FileCoverage,
-      shim.PerTestCoverageIndex,
-      shim.TestTarget,
-      shim.AppProgressBar,
-      shim.Ratings,
-    ];
-    expect(fromShim, hasLength(22));
+    expect(shimTypes, hasLength(22));
   });
 
   test('both barrels re-export the identical symbols', () {
-    final fromBarrel = <Type>[
-      Shard,
-      MutationError,
-      PlatformFactory,
-      SystemInteractions,
-      TestRunner,
-      Command,
-      TestReport,
-      TestResult,
-      ReportData,
-      FileMutationResults,
-      MutatedLine,
-      Mutation,
-      MutantPlan,
-      MutantDescriptor,
-      Configuration,
-      TargetFile,
-      ProjectLineCoverage,
-      FileCoverage,
-      PerTestCoverageIndex,
-      TestTarget,
-      AppProgressBar,
-      Ratings,
-    ];
-    expect(fromBarrel, equals(contractTypes));
-    expect(<Type>[
-      shim.Shard,
-      shim.MutationError,
-      shim.PlatformFactory,
-      shim.SystemInteractions,
-      shim.TestRunner,
-      shim.Command,
-      shim.TestReport,
-      shim.TestResult,
-      shim.ReportData,
-      shim.FileMutationResults,
-      shim.MutatedLine,
-      shim.Mutation,
-      shim.MutantPlan,
-      shim.MutantDescriptor,
-      shim.Configuration,
-      shim.TargetFile,
-      shim.ProjectLineCoverage,
-      shim.FileCoverage,
-      shim.PerTestCoverageIndex,
-      shim.TestTarget,
-      shim.AppProgressBar,
-      shim.Ratings,
-    ], equals(fromBarrel));
+    expect(shimTypes, equals(contractTypes));
   });
 
   test('contract types are usable programmatically', () {
