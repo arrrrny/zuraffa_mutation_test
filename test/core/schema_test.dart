@@ -321,6 +321,19 @@ void main() {
       expect(ioImport, lessThan(rendered.indexOf('int f()')));
     });
 
+    test('annotated import inserts helpers after it', () {
+      const source =
+          "library foo;\n@Deprecated('x')\nimport 'dart:core';\nint f() => 1 + 2;\n";
+      final plan = SchemaEngine.plan(source, [
+        mutantAt('m0', source, '1 + 2', '1 * 2'),
+      ]);
+      expect(plan.fallbacks, isEmpty);
+      final rendered = SchemaEngine.render(source, plan.batches.first);
+      final ioImport = rendered.indexOf("import 'dart:io' as _mtIo;");
+      expect(ioImport, greaterThan(rendered.indexOf("import 'dart:core';")));
+      expect(ioImport, lessThan(rendered.indexOf('int f()')));
+    });
+
     test('annotated part of returns -1 from directiveInsertOffset', () {
       const source = "@Deprecated('x')\npart of 'main.dart';\nvoid f() {}\n";
       expect(SchemaEngine.directiveInsertOffset(source), -1);
