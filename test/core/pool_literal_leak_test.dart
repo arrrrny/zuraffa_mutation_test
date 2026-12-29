@@ -24,8 +24,9 @@ const dash = '-';
 /// runner actually evaluated.
 Future<Set<String>> _run(int concurrency) async {
   final project = Directory.systemTemp.createTempSync('pool_literal_leak_');
-  final sandboxBase =
-      Directory.systemTemp.createTempSync('pool_literal_leak_sandbox_');
+  final sandboxBase = Directory.systemTemp.createTempSync(
+    'pool_literal_leak_sandbox_',
+  );
   addTearDown(() {
     if (project.existsSync()) {
       project.deleteSync(recursive: true);
