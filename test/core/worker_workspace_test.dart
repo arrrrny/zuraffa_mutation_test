@@ -200,4 +200,38 @@ void main() {
     );
     workspace.dispose();
   });
+
+  test('copy on write with sandboxBase inside projectRoot does not nest the sandbox', () async {
+    final nestedBase = p.join(project.path, '.sandboxes');
+    final workspace = await WorkerWorkspace.create(
+      projectRoot: project.path,
+      sandboxBase: nestedBase,
+      index: 0,
+      targetFiles: ['lib/a.dart'],
+      useCopyOnWrite: true,
+    );
+    // With the fix, copy-on-write is disabled when sandboxBase is inside
+    // projectRoot and the overlay skips `base`, so the nested sandboxBase
+    // must not be copied into the workspace root (no self-recursion).
+    expect(
+      Directory(p.join(workspace.root, '.sandboxes')).existsSync(),
+      false,
+      reason:
+          'sandboxBase inside projectRoot must not be copied into the clone',
+    );
+    workspace.dispose();
+  });
+
+  test('dispose tolerates a cleanup failure (FileSystemException)', () async {
+    final workspace = await create();
+    final root = Directory(workspace.root);
+    try {
+      // Make the workspace root non-writable so deleteSync(recursive: true)
+      // fails with FileSystemException; dispose() must not propagate it.
+      Process.runSync('chmod', ['0555', root.path]);
+      expect(() => workspace.dispose(), returnsNormally);
+    } finally {
+      Process.runSync('chmod', ['0755', root.path]);
+    }
+  });
 }
