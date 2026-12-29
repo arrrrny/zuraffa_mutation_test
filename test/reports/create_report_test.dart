@@ -7,6 +7,7 @@ import 'package:zuraffa_mutation_test/src/reports/report_formats.dart';
 import 'package:test/test.dart';
 
 import 'create_test_data.dart';
+import 'report_version_helper.dart';
 import '../core/mock_system_interactions.dart';
 
 void main() {
@@ -20,7 +21,7 @@ void main() {
       expect(mock.argPaths.length, 1);
       expect(mock.argPaths[0], 'fake_dir/mutation-test-report.md');
       expect(mock.argTexts.length, 1);
-      expect(mock.argTexts[0].length, 958);
+      expect(mock.argTexts[0].length, versionOffset(958));
     });
 
     test('junit', () {
@@ -56,7 +57,7 @@ void main() {
       expect(mock.argPaths.length, 1);
       expect(mock.argPaths[0], 'fake_dir/mutation-test-report.xml');
       expect(mock.argTexts.length, 1);
-      expect(mock.argTexts[0].length, 398);
+      expect(mock.argTexts[0].length, versionOffset(398));
     });
 
     test('html', () {
@@ -69,8 +70,8 @@ void main() {
       expect(mock.argPaths[0], 'fake_dir/mutation-test-report.html');
       expect(mock.argPaths[1], 'fake_dir/path.dart.html');
       expect(mock.argTexts.length, 2);
-      expect(mock.argTexts[0].length, 8167);
-      expect(mock.argTexts[1].length, 9041);
+      expect(mock.argTexts[0].length, versionOffset(8167));
+      expect(mock.argTexts[1].length, versionOffset(9041));
     });
 
     test('none', () {

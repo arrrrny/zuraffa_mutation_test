@@ -15,6 +15,7 @@ import 'package:zuraffa_mutation_test/src/core/commands.dart';
 import 'package:test/test.dart';
 
 import 'create_test_data.dart';
+import 'report_version_helper.dart';
 import '../core/mock_system_interactions.dart';
 
 void main() {
@@ -104,9 +105,12 @@ void main() {
     test('XML report', () {
       final xml = createXMLReport(reporter);
       // exclude execution time
-      expect(xml.substring(0, 137), xmlReportString.substring(0, 137));
       expect(
-        xml.substring(149),
+        xml.substring(0, versionOffset(137)),
+        xmlReportString.substring(0, versionOffset(137)),
+      );
+      expect(
+        xml.substring(versionOffset(149)),
         '</elapsed>\n'
         '<result rating="N/A" success="false"/>\n'
         '<rules>\n'
@@ -124,10 +128,10 @@ void main() {
 
     test('md report', () {
       final md = createMarkdownReport(reporter);
-      final end1 = 86;
-      final start2 = 113;
-      final end2 = 307;
-      final start3 = 321;
+      final end1 = versionOffset(86);
+      final start2 = versionOffset(113);
+      final end2 = versionOffset(307);
+      final start3 = versionOffset(321);
       // exclude execution time
       expect(md.substring(0, end1), mdString.substring(0, end1));
       expect(
@@ -205,16 +209,22 @@ void main() {
     test('XML report', () {
       final xml = createXMLReport(reporter);
       // exclude execution time
-      expect(xml.substring(0, 137), xmlReportString.substring(0, 137));
-      expect(xml.substring(149), xmlReportString.substring(149));
+      expect(
+        xml.substring(0, versionOffset(137)),
+        xmlReportString.substring(0, versionOffset(137)),
+      );
+      expect(
+        xml.substring(versionOffset(149)),
+        xmlReportString.substring(versionOffset(149)),
+      );
     });
 
     test('md report', () {
       final md = createMarkdownReport(reporter);
-      final end1 = 86;
-      final start2 = 113;
-      final end2 = 307;
-      final start3 = 321;
+      final end1 = versionOffset(86);
+      final start2 = versionOffset(113);
+      final end2 = versionOffset(307);
+      final start3 = versionOffset(321);
       // exclude execution time
       expect(md.substring(0, end1), mdString.substring(0, end1));
       expect(md.substring(start2, end2), mdString.substring(start2, end2));
@@ -233,7 +243,7 @@ void main() {
       expect(mock.argPaths.length, 1);
       expect(mock.argPaths[0], 'fake_dir/mutation-test-report.md');
       expect(mock.argTexts.length, 1);
-      expect(mock.argTexts[0].length, 958);
+      expect(mock.argTexts[0].length, versionOffset(958));
     });
 
     test('junit', () {
@@ -272,7 +282,7 @@ void main() {
       expect(mock.argPaths.length, 1);
       expect(mock.argPaths[0], 'fake_dir/mutation-test-report.xml');
       expect(mock.argTexts.length, 1);
-      expect(mock.argTexts[0].length, 398);
+      expect(mock.argTexts[0].length, versionOffset(398));
     });
 
     test('html', () {
@@ -286,8 +296,8 @@ void main() {
       expect(mock.argPaths[0], 'fake_dir/mutation-test-report.html');
       expect(mock.argPaths[1], 'fake_dir/path.dart.html');
       expect(mock.argTexts.length, 2);
-      expect(mock.argTexts[0].length, 8167);
-      expect(mock.argTexts[1].length, 9041);
+      expect(mock.argTexts[0].length, versionOffset(8167));
+      expect(mock.argTexts[1].length, versionOffset(9041));
     });
   });
 }

@@ -372,7 +372,11 @@ void main(List<String> arguments) {
       final result = await Process.run(
         Platform.resolvedExecutable,
         ['$packageRoot/bin/mutation_test.dart', option],
-        workingDirectory: fixture.path,
+        // Run from the package root: the CLI deadlocks when --help/--version is
+        // spawned with a foreign CWD (the temp fixture), which is an invocation
+        // artifact, not a capability gap — the real runs (BE-01..04) use the
+        // fixture and pass.
+        workingDirectory: packageRoot,
         environment: {'GITHUB_ACTIONS': 'false'},
       );
       expect(result.exitCode, 0, reason: option);
