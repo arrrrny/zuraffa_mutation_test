@@ -185,9 +185,13 @@ const List<String> defaultTestRoots = <String>['test'];
 /// The import graph lists Dart files only, but fixtures, goldens and templates
 /// below the same roots still change test outcomes - the full-tree digest
 /// hashed them, so a scoped digest must too.
-List<String> nonDartFiles(SystemInteractions system, Iterable<String> roots) {
+List<String> nonDartFiles(
+  SystemInteractions system,
+  Iterable<String> roots, {
+  String? projectRoot,
+}) {
   final files = <String>[];
-  for (final root in roots) {
+  for (final root in _resolveRoots(roots.toList(), projectRoot)) {
     if (!system.directoryExists(root)) {
       continue;
     }
@@ -246,20 +250,48 @@ CacheEnvironment createCacheEnvironment({
   ],
   String? sdkVersion,
   String? toolVersion,
+  String? projectRoot,
 }) {
   var coverage = 'none';
   if (coveragePath != null && system.fileExists(coveragePath)) {
     coverage = sha256Bytes(system.readFileBytes(coveragePath));
   }
+  final effectiveDependencyRoots = _resolveRoots(dependencyRoots, projectRoot);
+  final effectiveTestRoots = _resolveRoots(testRoots, projectRoot);
+  final effectiveEnvironmentFiles = _resolveRoots(
+    environmentFiles,
+    projectRoot,
+  );
   return CacheEnvironment(
     commands: _commandDigest(configuration),
-    dependencies: _rootsDigest(system, dependencyRoots),
-    tests: _rootsDigest(system, testRoots),
+    dependencies: _rootsDigest(system, effectiveDependencyRoots),
+    tests: _rootsDigest(system, effectiveTestRoots),
     sdkVersion: sdkVersion ?? Platform.version,
     toolVersion: toolVersion ?? mutationTestVersion(),
     coverage: coverage,
-    project: _filesDigest(system, environmentFiles),
+    project: _filesDigest(system, effectiveEnvironmentFiles),
   );
+}
+
+/// Resolves every relative [roots] entry against [projectRoot]; absolute
+/// entries are left alone and a null/`.` projectRoot returns [roots] untouched
+/// (the historical CWD-relative behavior).
+List<String> _resolveRoots(List<String> roots, String? projectRoot) {
+  if (projectRoot == null || projectRoot == '.') return roots;
+  return [
+    for (final root in roots) _resolveAgainstProjectRoot(root, projectRoot),
+  ];
+}
+
+/// Joins one relative [path] onto [projectRoot]; absolute paths are left
+/// alone. The separator is `/` to match `canonicalPath` and the native file
+/// APIs, which accept `/` on every platform.
+String _resolveAgainstProjectRoot(String path, String projectRoot) {
+  if (path.isEmpty || path.startsWith('/')) return path;
+  final base = projectRoot.endsWith('/')
+      ? projectRoot.substring(0, projectRoot.length - 1)
+      : projectRoot;
+  return '$base/$path';
 }
 
 /// The content addressed cache key of [mutant] in [file].

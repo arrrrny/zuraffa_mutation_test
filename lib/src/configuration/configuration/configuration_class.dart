@@ -68,7 +68,12 @@ class Configuration {
   bool topLevelFound = false;
   SystemInteractions system;
 
-  Configuration(this.system, this.dry)
+  /// When set (and not `.`), [inferCommandsIfEmpty] reads `pubspec.yaml` under
+  /// this root instead of the working directory. Null or `.` keeps the
+  /// historical CWD-relative behavior untouched.
+  String? projectRoot;
+
+  Configuration(this.system, this.dry, {this.projectRoot})
     : files = [],
       excludedPaths = [],
       mutations = [],
@@ -121,6 +126,21 @@ class Configuration {
     _removeExcludedSourceFiles();
   }
 
+  /// `pubspec.yaml` under [projectRoot] when one is set, else the CWD-relative
+  /// default. The separator is `/` to match [canonicalPath] and the native
+  /// file APIs, which accept `/` on every platform.
+  String get _pubspecPath {
+    final root = projectRoot;
+    if (root == null || root == '.') return 'pubspec.yaml';
+    final base = root.endsWith('/') ? root.substring(0, root.length - 1) : root;
+    return '$base/pubspec.yaml';
+  }
+
+  /// Where [_pubspecPath] lives, for the not-found message.
+  String get _location => (projectRoot == null || projectRoot == '.')
+      ? 'the current working directory'
+      : 'the project root';
+
   /// Tries to infer validation commands if no commands are present.
   ///
   /// The method will check if a pubspec.yaml file is found in the current directory.
@@ -131,10 +151,10 @@ class Configuration {
       return;
     }
     system.verboseWriteLine('Trying to detect test commands...');
-    const path = 'pubspec.yaml';
+    final path = _pubspecPath;
     if (!system.fileExists(path)) {
       system.writeLine(
-        'Failed to detect test commands: no "$path" found in the current working directory!',
+        'Failed to detect test commands: no "$path" found in $_location!',
       );
       return;
     }

@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:zuraffa_mutation_test/zuraffa_mutation_test.dart';
 import 'package:zuraffa_mutation_test/src/core/core.dart';
+import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
 import 'package:test/test.dart';
 
 import 'mock_platform_factory.dart';
@@ -263,4 +264,140 @@ void main() {
     expect(secondOnly.reporter.cacheMisses, 0);
     expect(secondOnly.reporter.cacheHits, secondOnly.total);
   });
+
+  group('projectRoot with a foreign Directory.current', () {
+    late Directory project;
+    late Directory decoy;
+    late String original;
+
+    setUp(() {
+      project = Directory.systemTemp.createTempSync('zmt-cs-project-');
+      decoy = Directory.systemTemp.createTempSync('zmt-cs-decoy-');
+      _writeFile('${project.path}/pubspec.yaml', 'name: pkg\n');
+      _writeFile('${project.path}/lib/a.dart', 'int a() => 1;');
+      _writeFile('${project.path}/test/a_test.dart', 'void main() {}');
+      // the decoy is a flutter project: a CWD-relative inference would say
+      // "flutter test", the project is a dart project saying "dart test"
+      _writeFile(
+        '${decoy.path}/pubspec.yaml',
+        'name: decoy\nenvironment:\n  sdk: flutter\n',
+      );
+      _writeFile('${decoy.path}/lib/decoy.dart', 'int decoy() => 0;');
+      _writeFile('${decoy.path}/test/decoy_test.dart', 'void main() {}');
+      original = Directory.current.path;
+      Directory.current = decoy;
+    });
+
+    tearDown(() {
+      Directory.current = original;
+      project.deleteSync(recursive: true);
+      decoy.deleteSync(recursive: true);
+    });
+
+    test(
+      'inferCommandsIfEmpty and createCacheEnvironment read projectRoot',
+      () {
+        final system = SystemInteractions(false, false);
+        final configuration = Configuration(
+          system,
+          false,
+          projectRoot: project.path,
+        );
+        configuration.inferCommandsIfEmpty();
+        expect(configuration.commands, hasLength(1));
+        // inferred from the project's dart pubspec (program 'dart', original
+        // 'dart test'), not the decoy's flutter pubspec
+        expect(configuration.commands.single.original, 'dart test');
+        expect(configuration.commands.single.command, 'dart');
+
+        final digestBefore = createCacheEnvironment(
+          system: system,
+          configuration: configuration,
+          projectRoot: project.path,
+        ).digest;
+        // editing a CWD-relative decoy must not move the digest
+        _writeFile('${decoy.path}/lib/decoy.dart', 'int decoy() => 1;');
+        expect(
+          createCacheEnvironment(
+            system: system,
+            configuration: configuration,
+            projectRoot: project.path,
+          ).digest,
+          digestBefore,
+        );
+        // editing the project must move it
+        _writeFile('${project.path}/lib/a.dart', 'int a() => 2;');
+        expect(
+          createCacheEnvironment(
+            system: system,
+            configuration: configuration,
+            projectRoot: project.path,
+          ).digest,
+          isNot(digestBefore),
+        );
+      },
+    );
+  });
+
+  group('createCacheEnvironment projectRoot', () {
+    test(
+      'hashes projectRoot roots and environment files, not CWD defaults',
+      () {
+        final mock = MockSystemInteractions()..useRealFileSystem = false;
+        mock.rvFileContents.addAll({
+          'proj/pubspec.yaml': 'name: pkg\n',
+          'proj/lib/a.dart': 'int a() => 1;',
+          'proj/test/a_test.dart': 'void main() {}',
+          'pubspec.yaml': 'name: decoy\n',
+          'lib/decoy.dart': 'int decoy() => 0;',
+          'test/decoy_test.dart': 'void main() {}',
+        });
+        mock.rvDirectories.addAll({
+          'proj',
+          'proj/lib',
+          'proj/test',
+          'lib',
+          'test',
+        });
+        mock.rvDirectoryContents.addAll({
+          'proj/lib': ['proj/lib/a.dart'],
+          'proj/test': ['proj/test/a_test.dart'],
+          'lib': ['lib/decoy.dart'],
+          'test': ['test/decoy_test.dart'],
+        });
+        final config = Configuration(mock, false);
+        final digest = createCacheEnvironment(
+          system: mock,
+          configuration: config,
+          projectRoot: 'proj',
+        ).digest;
+        // unprefixed CWD-relative decoy content does not move the digest
+        mock.rvFileContents['lib/decoy.dart'] = 'int decoy() => 1;';
+        expect(
+          createCacheEnvironment(
+            system: mock,
+            configuration: config,
+            projectRoot: 'proj',
+          ).digest,
+          digest,
+        );
+        // project content does
+        mock.rvFileContents['proj/lib/a.dart'] = 'int a() => 2;';
+        expect(
+          createCacheEnvironment(
+            system: mock,
+            configuration: config,
+            projectRoot: 'proj',
+          ).digest,
+          isNot(digest),
+        );
+      },
+    );
+  });
+}
+
+void _writeFile(String path, String text) {
+  final file = File(path);
+  file.parent.createSync(recursive: true);
+  file.writeAsStringSync(text);
 }

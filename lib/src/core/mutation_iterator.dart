@@ -136,9 +136,12 @@ bool _isPositionOk(
       whitelist.isEmpty ||
       (_isInRange(whitelist, text, position.start) &&
           _isInRange(whitelist, text, position.end));
-  final blacklisted =
-      _isInRange(exclusions, text, position.start) ||
-      _isInRange(exclusions, text, position.end);
+  final blacklisted = FileMutationIndex.exclusionsOverlap(
+    exclusions,
+    text,
+    position.start,
+    position.end,
+  );
   return whitelisted && !blacklisted;
 }
 

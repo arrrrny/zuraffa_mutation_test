@@ -50,10 +50,15 @@ bool canScopeCache(Configuration configuration) {
 /// the mutation, applies the configured [UntestedPolicy] when none exist, and
 /// rewrites the command arguments while keeping every runner flag.
 class TestSelectionEngine {
-  TestSelectionEngine(this.system, this.configuration);
+  TestSelectionEngine(this.system, this.configuration, {this.projectRoot});
 
   final SystemInteractions system;
   final Configuration configuration;
+
+  /// When set (and not `.`), the graph, test roots and rewritten paths resolve
+  /// under this root instead of the working directory. Null or `.` keeps the
+  /// historical CWD-relative behavior untouched.
+  final String? projectRoot;
 
   ImportGraph? _graph;
   final Map<Command, _TestArguments> _arguments = {};
@@ -128,6 +133,118 @@ class TestSelectionEngine {
     return _rewrite(command, tests, sort: false);
   }
 
+  /// The command that runs the recorded killers of a mutated line first and
+  /// then every other test that can observe it.
+  ///
+  /// Per-test coverage records the killers of a line, but a mutant can still
+  /// be killed by a different test the index does not know about. Running only
+  /// the recorded killers would report that mutant as undetected, so the
+  /// killers run first in their recorded order and the rest of the eligible
+  /// suite follows in sorted order.
+  ///
+  /// Returns null when the mutation cannot be observed at all and the untested
+  /// policy is [UntestedPolicy.skip]; the caller then reports the mutation as
+  /// not covered.
+  Command? commandForPrioritizedTests(
+    Command command,
+    List<String> preferredTests,
+    String targetFile,
+  ) {
+    if (!_isTestCommand(command)) {
+      return command;
+    }
+    final imports = effectiveSelection(command) == TestSelection.imports;
+    Command? fileSelection;
+    if (imports) {
+      fileSelection = commandFor(command, targetFile);
+      if (fileSelection == null) {
+        return null;
+      }
+    }
+    final roots = _testArguments(command).roots;
+    final alwaysRun = configuration.alwaysRunTests;
+    final eligible = <String>{};
+    if (imports) {
+      final impacted = impactedTests(command, targetFile).where(
+        (file) =>
+            roots.any((root) => file == root || p.isWithin(root, file)) ||
+            alwaysRun.any((matcher) => matcher.matches(file)),
+      );
+      if (impacted.isEmpty &&
+          configuration.untestedPolicy == UntestedPolicy.fullSuite) {
+        for (final file in _testFilesUnder(roots)) {
+          eligible.add(canonicalPath(file));
+        }
+      } else {
+        for (final file in impacted) {
+          eligible.add(canonicalPath(file));
+        }
+      }
+    } else {
+      for (final file in _testFilesUnder(roots)) {
+        eligible.add(canonicalPath(file));
+      }
+      for (final matcher in alwaysRun) {
+        final directory = matcher.directoryBeforeFirstWildcard;
+        if (directory == '.' || !system.directoryExists(directory)) {
+          continue;
+        }
+        for (final file in _testFilesUnder([directory])) {
+          if (matcher.matches(file)) {
+            eligible.add(canonicalPath(file));
+          }
+        }
+      }
+    }
+    final ordered = <String>[];
+    final seen = <String>{};
+    for (final preferred in preferredTests) {
+      final canonical = canonicalPath(preferred);
+      if (!system.fileExists(canonical)) {
+        continue;
+      }
+      if (!eligible.contains(canonical)) {
+        continue;
+      }
+      if (seen.add(canonical)) {
+        ordered.add(canonical);
+      }
+    }
+    for (final file in eligible.toList()..sort()) {
+      if (seen.add(file)) {
+        ordered.add(file);
+      }
+    }
+    if (ordered.isEmpty) {
+      return imports ? fileSelection! : command;
+    }
+    return _rewrite(command, ordered, sort: false);
+  }
+
+  /// Every `*_test.dart` file under [roots] (recursively), as canonical paths.
+  List<String> _testFilesUnder(List<String> roots) {
+    final found = <String>{};
+    for (final root in roots) {
+      if (system.fileExists(root)) {
+        if (root.endsWith('_test.dart')) {
+          found.add(canonicalPath(root));
+        }
+        continue;
+      }
+      if (!system.directoryExists(root)) {
+        continue;
+      }
+      for (final file in system.listDirectoryContents(root, true, [
+        RegExp(r'_test\.dart$'),
+      ])) {
+        if (file.endsWith('_test.dart')) {
+          found.add(canonicalPath(file));
+        }
+      }
+    }
+    return found.toList();
+  }
+
   /// The command to run for a mutation in [targetFile].
   ///
   /// Returns null if the mutation cannot be observed by any test and the
@@ -198,7 +315,13 @@ class TestSelectionEngine {
     if (existing != null) {
       return existing;
     }
-    final graph = ImportGraph(system, packageName: _packageName());
+    final effectiveRoot = _effectivePackageRoot();
+    final graph = ImportGraph(
+      system,
+      packageName: _packageName(effectiveRoot),
+      // `.` (the CWD case) keeps the original null projectRoot exactly
+      projectRoot: effectiveRoot == '.' ? null : effectiveRoot,
+    );
     for (final command in configuration.commands) {
       if (effectiveSelection(command) != TestSelection.imports) {
         continue;
@@ -223,8 +346,10 @@ class TestSelectionEngine {
     return _graph = graph;
   }
 
-  String _packageName() {
-    const pubspec = 'pubspec.yaml';
+  String _packageName(String root) {
+    // canonicalize so a `.` root reads the same key as the historical
+    // literal 'pubspec.yaml' (mock tests and CWD callers depend on it)
+    final pubspec = canonicalPath(p.join(root, 'pubspec.yaml'));
     if (!system.fileExists(pubspec)) {
       return '';
     }
@@ -233,6 +358,35 @@ class TestSelectionEngine {
       multiLine: true,
     ).firstMatch(system.readFile(pubspec));
     return match?.group(1) ?? '';
+  }
+
+  /// The directory [command] executes in, expressed in the [projectRoot]
+  /// coordinate when one is set, so graph roots and rewritten paths stay in
+  /// one coordinate system. Null or `.` projectRoot returns the command
+  /// directory untouched - the historical CWD-relative behavior.
+  String _workingDirectory(Command command) {
+    final base = command.directory ?? '.';
+    final root = projectRoot;
+    if (root == null || root == '.') return base;
+    return p.join(root, base);
+  }
+
+  /// The package root the import graph serves: the single test command
+  /// working directory holding its own pubspec.yaml (a monorepo subdir) when
+  /// there is exactly one, else the project root. Null or `.` projectRoot is
+  /// the working directory.
+  String _effectivePackageRoot() {
+    if (projectRoot == null || projectRoot == '.') return '.';
+    final roots = <String>{};
+    for (final command in configuration.commands) {
+      if (effectiveSelection(command) != TestSelection.imports) continue;
+      if (!_isTestCommand(command)) continue;
+      final candidate = p.join(projectRoot!, command.directory ?? '.');
+      if (system.fileExists(p.join(candidate, 'pubspec.yaml'))) {
+        roots.add(candidate);
+      }
+    }
+    return roots.length == 1 ? roots.first : projectRoot!;
   }
 
   _TestArguments _testArguments(Command command) {
@@ -244,7 +398,7 @@ class TestSelectionEngine {
     // scanners cannot drift (commands.dart.valueTakingDartOptions).
     final roots = <String>[];
     final rootIndexes = <int>{};
-    final workingDirectory = command.directory ?? '.';
+    final workingDirectory = _workingDirectory(command);
     final needsSubcommand = _isDartOrFlutter(command.command);
     var skippedSubcommand = false;
     var skipValue = false;
@@ -319,7 +473,7 @@ class TestSelectionEngine {
   }
 
   Command _rewrite(Command command, List<String> tests, {bool sort = true}) {
-    final workingDirectory = command.directory ?? '.';
+    final workingDirectory = _workingDirectory(command);
     final relative = tests
         .map((test) => _normalize(p.relative(test, from: workingDirectory)))
         .toList();
