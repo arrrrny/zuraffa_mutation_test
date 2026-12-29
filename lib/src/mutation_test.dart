@@ -233,6 +233,11 @@ class MutationTest {
     if (concurrency < 1) {
       throw ArgumentError.value(concurrency, 'concurrency', 'must be >= 1');
     }
+    if (schemata && (concurrency > 1 || sandbox)) {
+      throw MutationError(
+        'schemata mode cannot be combined with concurrency > 1 or sandbox',
+      );
+    }
     platformFactory = platform ?? PlatformFactory();
     system = platformFactory.createSystemInteractions(
       verbose: verbose,

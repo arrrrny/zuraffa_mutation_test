@@ -354,6 +354,12 @@ void main(List<String> arguments) async {
   final alwaysRun = argResults[alwaysRunTests] as List<String>;
   final useSchemata =
       (argResults[schemata] as bool) || argResults[mode] == 'schemata';
+  if (useSchemata && (concurrencyValue > 1 || (argResults[sandbox] as bool))) {
+    handleCommandLineError(
+      parser,
+      '--schemata / --mode=schemata cannot be combined with --concurrency > 1 or --sandbox',
+    );
+  }
   int? survivorLimit;
   final maxSurvivorsValue = argResults[maxSurvivors] as String?;
   if (maxSurvivorsValue != null) {
