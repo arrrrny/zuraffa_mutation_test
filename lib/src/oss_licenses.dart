@@ -75,7 +75,8 @@ const allDependencies = <Package>[
   _web_socket_channel,
   _webkit_inspection_protocol,
   _xml,
-  _yaml
+  _yaml,
+  _zuraffa_ci
 ];
 
 /// Direct `dependencies`.
@@ -91,7 +92,9 @@ const dependencies = <Package>[
 const devDependencies = <Package>[
   _lints,
   _flutter_oss_licenses,
-  _test
+  _test,
+  _yaml,
+  _zuraffa_ci
 ];
 
 /// Package license definition.
@@ -949,18 +952,18 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.''',
   );
 
-/// http 1.6.0
+/// http 1.7.0
 const _http = Package(
     name: 'http',
     description: 'A composable, multi-platform, Future-based API for HTTP requests.',
     repository: 'https://github.com/dart-lang/http/tree/master/pkgs/http',
     authors: [],
-    version: '1.6.0',
+    version: '1.7.0',
     spdxIdentifiers: ['BSD-3-Clause'],
     isMarkdown: false,
     isSdk: false,
     dependencies: [PackageRef('async'), PackageRef('http_parser'), PackageRef('meta'), PackageRef('web')],
-    devDependencies: [PackageRef('shelf'), PackageRef('stream_channel'), PackageRef('test')],
+    devDependencies: [PackageRef('stream_channel'), PackageRef('test')],
     license: '''Copyright 2014, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
@@ -3110,19 +3113,54 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.''',
   );
 
-/// zuraffa_mutation_test 2.0.1
+/// zuraffa_ci 1.5.7
+const _zuraffa_ci = Package(
+    name: 'zuraffa_ci',
+    description: "Reproduce a repository's GitHub Actions pull-request CI locally: parse the workflows, run the same commands in the same directories, and report a per-job verdict with timings.",
+    repository: 'https://github.com/arrrrny/zuraffa_ci',
+    authors: [],
+    version: '1.5.7',
+    spdxIdentifiers: ['MIT'],
+    isMarkdown: false,
+    isSdk: false,
+    dependencies: [PackageRef('args'), PackageRef('http'), PackageRef('path'), PackageRef('pub_semver'), PackageRef('yaml')],
+    devDependencies: [PackageRef('lints'), PackageRef('test')],
+    license: '''MIT License
+
+Copyright (c) 2026 Ahmet TOK
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.''',
+  );
+
+/// zuraffa_mutation_test 2.0.10
 const _zuraffa_mutation_test = Package(
     name: 'zuraffa_mutation_test',
     description: 'A command line application to measure the quality of your test cases by mutating your code and checking if your tests detect the changes. Maintained fork of mutation_test with fail-fast runs, test selection, schemata, parallel workers, caching and an AST-aware engine.',
     homepage: 'https://github.com/arrrrny/zuraffa_mutation_test',
     repository: 'https://github.com/arrrrny/zuraffa_mutation_test',
     authors: [],
-    version: '2.0.1',
+    version: '2.0.10',
     spdxIdentifiers: ['BSD-3-Clause'],
     isMarkdown: false,
     isSdk: false,
     dependencies: [PackageRef('args'), PackageRef('crypto'), PackageRef('xml'), PackageRef('path'), PackageRef('analyzer')],
-    devDependencies: [PackageRef('lints'), PackageRef('flutter_oss_licenses'), PackageRef('test')],
+    devDependencies: [PackageRef('lints'), PackageRef('flutter_oss_licenses'), PackageRef('test'), PackageRef('yaml'), PackageRef('zuraffa_ci')],
     license: '''Copyright 2021, domohuhn.
 
 Redistribution and use in source and binary forms, with or without
@@ -3151,3 +3189,4 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''',
   );
+
