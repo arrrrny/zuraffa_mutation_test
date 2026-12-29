@@ -241,6 +241,7 @@ void main() {
     expect(
       xml,
       '<?xml version="1.0" encoding="UTF-8"?>\n'
+      '<!-- default-timeout-seconds: root default for the per-command timeout, in seconds; defaults to 600 when omitted. -->\n'
       '<mutations version="1.2">\n'
       '  <directories>\n'
       '    <directory recursive="true">lib\n'

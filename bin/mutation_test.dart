@@ -507,6 +507,17 @@ The rules documents and the input xml files use the same syntax, so both
 files may define mutation rules, inputs, exclusions or test commands.
 However, a quality threshold may only be defined once. 
 
+The engine can be selected per run with `--engine=ast` (AST aware, skips
+comments, annotations and string literals) or the default `--engine=regex`.
+By default a local run without a scope is refused: pass `--changed-since <ref>`
+to run only files changed since a Git ref, or `--allow-local-full` for one
+deliberate full run; both are required for local automation, and GitHub Actions
+is exempted automatically.
+
+Exit codes: `0` all mutations were detected (threshold met), `1` the quality
+gate failed (a mutation survived or the rating is below threshold), `2` usage,
+configuration or processing error.
+
 
 Options:''');
   print(parser.usage);
