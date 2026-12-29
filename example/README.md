@@ -51,7 +51,7 @@ subprocess checks run deterministically and fast without mutating the repo.
 
 ## Known Gaps
 
-None. #90 (resolved by #100), #91 (fixed by PR #95) and #92 (fixed by PR #94) are closed on `master`; the example asserts strict exit `0` for `--dry` and empty `stdout` with the diagnostic on `stderr` for invalid `--concurrency`, so no known gaps or workarounds remain.
+None. #90 (resolved by PR #93), #91 (fixed by PR #95) and #92 (fixed by PR #94) are closed on `master`; the example asserts strict exit `0` for `--dry` and empty `stdout` with the diagnostic on `stderr` for invalid `--concurrency`, so no known gaps or workarounds remain.
 
 ## Legacy Fixture Files
 
