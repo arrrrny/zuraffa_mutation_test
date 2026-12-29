@@ -11,13 +11,25 @@ extension _MutationTestConfiguration on MutationTest {
   /// the text based rules. Every run path (classic, parallel, schemata, plan)
   /// must select its rules here, so the planned and executed mutants always
   /// agree.
-  List<Mutation> _activeMutations(MutationData data) {
-    final useAst =
-        data.configuration.engine == MutationEngine.ast &&
-        data.filename.path.endsWith('.dart');
-    if (useAst) {
+  ///
+  /// `ast-resolved` resolves each file through the run's [ResolvedAstEngine]
+  /// (one [AnalysisContextCollection] per run) and returns type-filtered
+  /// mutants; the syntactic `ast` engine keeps its current behavior untouched.
+  Future<List<Mutation>> _activeMutations(MutationData data) async {
+    final engineType = data.configuration.engine;
+    final isDart = data.filename.path.endsWith('.dart');
+    if ((engineType == MutationEngine.ast ||
+            engineType == MutationEngine.astResolved) &&
+        isDart) {
       validateDartSource(data.filename.path, data.contents);
-      return data.configuration.astMutations;
+      if (engineType == MutationEngine.ast) {
+        return data.configuration.astMutations;
+      }
+      final resolved = _resolvedEngine ??= ResolvedAstEngine(projectRoot);
+      return resolved.mutationsForFile(
+        data.filename.path,
+        disabledRules: data.configuration.disabledAstRules,
+      );
     }
     return data.configuration.mutations;
   }
@@ -118,7 +130,8 @@ extension _MutationTestConfiguration on MutationTest {
       configuration.parseXMLString(dartExcludeStringsConfiguration());
     }
     if (addBuiltin) {
-      if (configuration.engine == MutationEngine.ast) {
+      if (configuration.engine == MutationEngine.ast ||
+          configuration.engine == MutationEngine.astResolved) {
         system.verboseWriteLine('Adding the builtin AST mutation rules!');
         configuration.addAstBuiltinRules();
       }
@@ -199,7 +212,7 @@ extension _MutationTestConfiguration on MutationTest {
       exclusions,
     );
     var count = 0;
-    for (final mutation in _activeMutations(data)) {
+    for (final mutation in await _activeMutations(data)) {
       count += countMutationsFor(
         mutation,
         data.contents,

@@ -38,7 +38,7 @@ extension _MutationTestExecution on MutationTest {
       );
     }
     if (schemata && !data.configuration.dry) {
-      final mutants = _collectMutants(data, planned, lineIndex);
+      final mutants = await _collectMutants(data, planned, lineIndex);
       final end = limit == null ? mutants.length : skip + limit;
       return _doSchemataTests(
         data,
@@ -66,7 +66,7 @@ extension _MutationTestExecution on MutationTest {
       data.filename.whitelist,
       data.configuration.exclusions,
     );
-    for (final mutation in _activeMutations(data)) {
+    for (final mutation in await _activeMutations(data)) {
       data.results.system.verboseWriteLine('Pattern: ${mutation.pattern}');
       try {
         for (final m in mutation.allMutations(

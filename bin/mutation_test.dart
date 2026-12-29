@@ -223,8 +223,8 @@ void main(List<String> arguments) async {
     )
     ..addOption(
       engine,
-      help: 'Selects the mutation engine for Dart source files: regex (text replacements, default) or ast (AST aware mutations that skip comments, annotations and string literals)',
-      allowed: ['regex', 'ast'],
+      help: 'Selects the mutation engine for Dart source files: regex (text replacements, default) or ast (AST aware mutations that skip comments, annotations and string literals) or ast-resolved (AST mutations filtered with static types via AnalysisContextCollection so uncompilable mutants are not produced)',
+      allowed: ['regex', 'ast', 'ast-resolved'],
       defaultsTo: 'regex',
     )
     ..addOption(
@@ -394,9 +394,11 @@ void main(List<String> arguments) async {
       schemata: useSchemata,
       shard: shardSelection,
       deterministic: argResults[deterministic] as bool,
-      engine: argResults[engine] == 'ast'
-          ? MutationEngine.ast
-          : MutationEngine.regex,
+      engine: switch (argResults[engine] as String?) {
+        'ast' => MutationEngine.ast,
+        'ast-resolved' => MutationEngine.astResolved,
+        _ => MutationEngine.regex,
+      },
       failFastTests: argResults[failFastTests] as bool,
       maxSurvivors: survivorLimit,
       cacheDirectory: (argResults[noCache] as bool)

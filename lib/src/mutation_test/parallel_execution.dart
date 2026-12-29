@@ -41,7 +41,7 @@ extension _MutationTestParallel on MutationTest {
   }) async {
     final tasks = planned != null
         ? _plannedTasks(data, planned, lineIndex, skip: skip, limit: limit)
-        : _materializeMutations(data, skip: skip, limit: limit);
+        : await _materializeMutations(data, skip: skip, limit: limit);
     if (tasks.isEmpty) {
       return 0;
     }
