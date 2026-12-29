@@ -389,6 +389,40 @@ export 'c.dart';
       }
     });
   });
+
+  group('regression: analyzer directive parsing (issue 124)', () {
+    test('conditional import drops the comparison literal', () {
+      final directives = parseDartDirectives(
+        "import 'a.dart' if (dart.library.io == 'true') 'b.dart';\n",
+      );
+      expect(directives.dependencies, ['a.dart', 'b.dart']);
+    });
+
+    test(
+      'annotation with nested interpolation quotes invents no directives',
+      () {
+        final directives = parseDartDirectives(
+          "@Meta('\${'import 'fake.dart''}');\nimport 'real.dart';\n",
+        );
+        expect(directives.dependencies, ['real.dart']);
+      },
+    );
+
+    test('annotation with nested interpolation quotes drops no directives', () {
+      final directives = parseDartDirectives(
+        "@Meta('\${foo('bar')}')\npart 'p.dart';\n",
+      );
+      expect(directives.parts, ['p.dart']);
+      expect(directives.dependencies, ['p.dart']);
+    });
+
+    test('non-directive import inside an interpolation yields no edge', () {
+      final directives = parseDartDirectives(
+        "final s = '\${foo('import \\'fake.dart\\'')}';\n",
+      );
+      expect(directives.dependencies, isEmpty);
+    });
+  });
 }
 
 void _writeFile(String path, String text) {

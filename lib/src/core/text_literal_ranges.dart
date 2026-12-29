@@ -44,8 +44,11 @@ class _NonCodeCollector extends RecursiveAstVisitor<void> {
       _add(node.offset, node.end);
 
   @override
-  void visitAdjacentStrings(AdjacentStrings node) =>
-      _add(node.offset, node.end);
+  void visitAdjacentStrings(AdjacentStrings node) {
+    for (final string in node.strings) {
+      string.accept(this);
+    }
+  }
 
   @override
   void visitStringInterpolation(StringInterpolation node) {
