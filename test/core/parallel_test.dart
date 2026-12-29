@@ -3,6 +3,7 @@
 // See LICENSE for the full text of the license
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:zuraffa_mutation_test/zuraffa_mutation_test.dart';
@@ -110,6 +111,9 @@ void main() {
     RecordingSystemInteractions system, {
     int concurrency = 1,
     bool sandbox = false,
+    String? cacheDirectory,
+    String? resumeFile,
+    int? maxSurvivors,
   }) {
     return MutationTest(
       [configPath],
@@ -127,22 +131,64 @@ void main() {
       projectRoot: project.path,
       sandboxBasePath: sandboxBase.path,
       useCopyOnWrite: false,
+      cacheDirectory: cacheDirectory,
+      resumeFile: resumeFile,
+      maxSurvivors: maxSurvivors,
     );
   }
 
-  Future<_Run> runFixture(int concurrency, {bool sandbox = false}) async {
+  Future<_Run> runFixture(
+    int concurrency, {
+    bool sandbox = false,
+    String? cacheDirectory,
+    String? resumeFile,
+    int? maxSurvivors,
+    int? abortAfter,
+  }) async {
     final system = createSystem();
-    final factory = _TimedFactory(system, const Duration(milliseconds: 20));
+    final factory = _TimedFactory(
+      system,
+      const Duration(milliseconds: 20),
+      abortAfter: abortAfter,
+    );
     final mutations = createMutationTest(
       factory,
       system,
       concurrency: concurrency,
       sandbox: sandbox,
+      cacheDirectory: cacheDirectory,
+      resumeFile: resumeFile,
+      maxSurvivors: maxSurvivors,
     );
     final stopwatch = Stopwatch()..start();
     final foundAll = await mutations.runMutationTest();
     stopwatch.stop();
     return _Run(mutations, system, factory, stopwatch.elapsed, foundAll);
+  }
+
+  /// Creates the fixture without running it, so a test can arm the abort
+  /// target before the run starts.
+  MutationTest createRunFixture(
+    int concurrency, {
+    String? cacheDirectory,
+    String? resumeFile,
+    int? maxSurvivors,
+    int? abortAfter,
+  }) {
+    final system = createSystem();
+    final factory = _TimedFactory(
+      system,
+      const Duration(milliseconds: 20),
+      abortAfter: abortAfter,
+    );
+    return createMutationTest(
+      factory,
+      system,
+      concurrency: concurrency,
+      cacheDirectory: cacheDirectory,
+      resumeFile: resumeFile,
+      maxSurvivors: maxSurvivors,
+    );
   }
 
   Future<_Run> runAstFixture(int concurrency) async {
@@ -283,7 +329,137 @@ void main() {
     await expectLater(mutations.runMutationTest(), throwsA(isA<StateError>()));
     expect(Directory(sandboxBase.path).listSync(), isEmpty);
   });
+
+  test('parallel cache fills on run 1 and hits 100% on run 2, keys match concurrency 1', () async {
+    final cacheDir1 = Directory.systemTemp.createTempSync('zmt-pc1-');
+    final cacheDir2 = Directory.systemTemp.createTempSync('zmt-pc2-');
+    addTearDown(() => cacheDir1.deleteSync(recursive: true));
+    addTearDown(() => cacheDir2.deleteSync(recursive: true));
+
+    final sequential = await runFixture(1, cacheDirectory: cacheDir1.path);
+    final total = sequential.reporter.totalMutations;
+    expect(total, greaterThan(0));
+    expect(sequential.reporter.cacheHits, 0);
+    expect(sequential.reporter.cacheMisses, total);
+    final keys1 = _cacheKeys(cacheDir1.path);
+
+    final cold = await runFixture(2, cacheDirectory: cacheDir2.path);
+    expect(cold.reporter.totalMutations, total);
+    expect(cold.reporter.cacheHits, 0);
+    expect(cold.reporter.cacheMisses, total);
+    // Identical cache keys to the concurrency: 1 run.
+    expect(_cacheKeys(cacheDir2.path), keys1);
+
+    final warm = await runFixture(2, cacheDirectory: cacheDir2.path);
+    expect(warm.reporter.cacheHits, total);
+    expect(warm.reporter.cacheMisses, 0);
+    // Nothing re-executed: every mutant was served from the cache, so the
+    // warm run starts far fewer test runners than the cold one.
+    expect(_runnerCalls(warm), lessThan(_runnerCalls(cold)));
+  });
+
+  test('parallel resume skips recorded mutants and appends valid entries matching concurrency 1', () async {
+    final scratch = Directory.systemTemp.createTempSync('zmt-pres-');
+    addTearDown(() => scratch.deleteSync(recursive: true));
+    final resumePath = '${scratch.path}/checkpoint.ndjson';
+    final cleanPath = '${scratch.path}/clean.ndjson';
+
+    final control = await runFixture(2);
+    final total = control.reporter.totalMutations;
+    expect(total, greaterThan(2));
+
+    // Partial run: abort a few mutants in, leaving a partial journal.
+    final partial = createRunFixture(2, resumeFile: resumePath, abortAfter: 3);
+    parallelAbortingTarget = partial;
+    await partial.runMutationTest();
+    parallelAbortingTarget = null;
+    final partialLines = _journalLineCount(resumePath);
+    expect(partialLines, greaterThan(0));
+    expect(partialLines, lessThan(total));
+
+    // Resume from the partial journal: the recorded mutants are skipped, the
+    // rest are evaluated and appended, and the report completes.
+    final resumed = await runFixture(2, resumeFile: resumePath);
+    expect(resumed.reporter.resumeSkips, greaterThan(0));
+    expect(_runnerCalls(resumed), lessThan(_runnerCalls(control)));
+    expect(resumed.verdictKey(), control.verdictKey());
+    expect(_journalLineCount(resumePath), total);
+
+    // Clean concurrency: 1 run for id comparison.
+    await runFixture(1, resumeFile: cleanPath);
+    expect(_journalIds(resumePath), _journalIds(cleanPath));
+    // Every journal line is a valid entry with a non-empty id/file/hash.
+    for (final line in File(resumePath).readAsLinesSync()) {
+      if (line.trim().isEmpty) continue;
+      final decoded = jsonDecode(line);
+      expect(decoded['id'], isNotEmpty);
+      expect(decoded['file'], isNotEmpty);
+      expect(decoded['fileHash'], isNotEmpty);
+      expect(decoded['verdict'], isMap);
+    }
+  });
+
+  test(
+    'parallel maxSurvivors 1 bails early with exactly one undetected mutation',
+    () async {
+      final control = await runFixture(2); // full sweep, no bail
+      final bailed = await runFixture(2, maxSurvivors: 1);
+      expect(bailed.reporter.bailTriggered, true);
+      expect(bailed.reporter.undetectedMutations, 1);
+      // Stopped early: far fewer mutant executions than the full sweep.
+      expect(_runnerCalls(bailed), lessThan(_runnerCalls(control)));
+    },
+  );
+
+  test('parallel negative control: no cache/resume/bail keeps verdicts and overlaps', () async {
+    final sequential = await runFixture(1);
+    final parallel = await runFixture(2);
+    expect(parallel.verdictKey(), sequential.verdictKey());
+    expect(parallel.factory.probe.maxActive, greaterThan(1));
+    // No session configured: nothing is cached or journaled, and the
+    // pre-pass must not fabricate hits/misses/skips.
+    expect(parallel.reporter.cacheHits, 0);
+    expect(parallel.reporter.cacheMisses, 0);
+    expect(parallel.reporter.resumeSkips, 0);
+  });
 }
+
+/// Cache entry file names (keys) in [directory], sorted.
+List<String> _cacheKeys(String directory) {
+  final root = Directory(directory);
+  if (!root.existsSync()) return const [];
+  return root
+      .listSync()
+      .where((entry) => entry is File && entry.path.endsWith('.json'))
+      .map((entry) => p.basename(entry.path))
+      .toList()
+    ..sort();
+}
+
+/// The ids recorded in a NDJSON journal, sorted.
+List<String> _journalIds(String path) {
+  final file = File(path);
+  if (!file.existsSync()) return const [];
+  final ids = <String>[];
+  for (final line in file.readAsLinesSync()) {
+    if (line.trim().isEmpty) continue;
+    ids.add(jsonDecode(line)['id'] as String);
+  }
+  ids.sort();
+  return ids;
+}
+
+int _journalLineCount(String path) {
+  final file = File(path);
+  if (!file.existsSync()) return 0;
+  return file.readAsLinesSync().where((line) => line.trim().isNotEmpty).length;
+}
+
+/// Total test-runner invocations across a run's workers.
+int _runnerCalls(_Run run) => run.factory.runners.fold<int>(
+  0,
+  (sum, runner) => sum + runner.runCallCount,
+);
 
 class _Run {
   _Run(this.mutations, this.system, this.factory, this.elapsed, this.foundAll);
@@ -422,10 +598,11 @@ class _ConcurrencyProbe {
 }
 
 class _TimedFactory extends PlatformFactory {
-  _TimedFactory(this.system, this.delay);
+  _TimedFactory(this.system, this.delay, {this.abortAfter});
 
   final RecordingSystemInteractions system;
   final Duration delay;
+  final int? abortAfter;
   final List<_TimedRunner> runners = [];
   final _ConcurrencyProbe probe = _ConcurrencyProbe();
 
@@ -439,19 +616,21 @@ class _TimedFactory extends PlatformFactory {
 
   @override
   TestRunner createTestRunner() {
-    final runner = _TimedRunner(system, delay, probe);
+    final runner = _TimedRunner(system, delay, probe, abortAfter: abortAfter);
     runners.add(runner);
     return runner;
   }
 }
 
 class _TimedRunner extends TestRunner {
-  _TimedRunner(this.system, this.delay, this.probe);
+  _TimedRunner(this.system, this.delay, this.probe, {this.abortAfter});
 
   final RecordingSystemInteractions system;
   final Duration delay;
   final _ConcurrencyProbe probe;
+  final int? abortAfter;
   int runCallCount = 0;
+  int _mutantRuns = 0;
 
   @override
   Future<TestReport> run(
@@ -475,12 +654,23 @@ class _TimedRunner extends TestRunner {
       await Future<void>.delayed(
         delay + Duration(milliseconds: 5 * (mutated.length % 3)),
       );
+      final limit = abortAfter;
+      if (limit != null &&
+          (mutated.contains('bbb') || mutated.contains('ccc'))) {
+        _mutantRuns += 1;
+        if (_mutantRuns >= limit) {
+          parallelAbortingTarget?.abortMutationTest();
+        }
+      }
       return verdict;
     } finally {
       probe.leave();
     }
   }
 }
+
+/// The fixture the aborting runner interrupts; set around a partial run.
+MutationTest? parallelAbortingTarget;
 
 class _BlockingFactory extends PlatformFactory {
   _BlockingFactory(this.system);
