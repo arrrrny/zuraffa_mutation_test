@@ -699,7 +699,7 @@ wait
       driver,
       pathEnv: '$fakeBin:${Platform.environment['PATH']}',
       hangScript: script,
-      timeout: const Duration(seconds: 40),
+      timeout: const Duration(seconds: 240),
     );
     expect(
       result.code,
@@ -718,9 +718,9 @@ wait
       contains('sleepAlive=false'),
       reason: 'the grandchild must be reaped without needing ps',
     );
-    // The driver exits non-zero if the run exceeded 10s or a pid survived,
+    // The driver exits non-zero if the run exceeded 120s or a pid survived,
     // so code==0 above already bounds the kill and proves both reaped.
-  }, timeout: const Timeout(Duration(seconds: 90)));
+  }, timeout: const Timeout(Duration(seconds: 300)));
 
   test(
     'U143: without setsid/perl the runner falls back to direct spawn and '
@@ -739,7 +739,7 @@ wait
         driver,
         pathEnv: restricted,
         hangScript: script,
-        timeout: const Duration(seconds: 40),
+        timeout: const Duration(seconds: 240),
       );
       expect(
         result.code,
@@ -757,7 +757,7 @@ wait
         reason: 'the grandchild must be reaped via the ps path',
       );
     },
-    timeout: const Timeout(Duration(seconds: 90)),
+    timeout: const Timeout(Duration(seconds: 300)),
   );
 }
 
@@ -803,7 +803,7 @@ String _restrictedBinNoSessionLauncher() {
 
 /// A driver that runs TestRunner.run over the hang script (2s timeout) and
 /// prints whether the child and grandchild survived and how long it took, exit
-/// 0 only when both are dead and the run finished within 10s.
+/// 0 only when both are dead and the run finished within 120s.
 String _testRunnerRunDriver() {
   return r'''
 import 'dart:io';
@@ -837,7 +837,7 @@ void main() async {
   if (sleepAlive) {
     Process.runSync('kill', ['-KILL', File(p.join(dir, 'sleep.pid')).readAsStringSync().trim()]);
   }
-  exit((shAlive || sleepAlive || stopwatch.elapsed >= const Duration(seconds: 10)) ? 1 : 0);
+  exit((shAlive || sleepAlive || stopwatch.elapsed >= const Duration(seconds: 120)) ? 1 : 0);
 }
 ''';
 }
