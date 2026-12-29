@@ -359,6 +359,117 @@ void main() {
     );
   });
 
+  group('commandForPrioritizedTests', () {
+    MockSystemInteractions coverageMock() {
+      final mock = MockSystemInteractions()..useRealFileSystem = false;
+      mock.rvFileContents.addAll({
+        'pubspec.yaml': 'name: pkg\n',
+        'lib/a.dart': 'int a = 0;',
+        'test/a_test.dart': "import 'package:pkg/a.dart';",
+        'test/b_test.dart': "import 'package:pkg/a.dart';",
+        'test/c_test.dart': 'void main() {}',
+      });
+      mock.rvDirectories.addAll(['lib', 'test']);
+      mock.rvDirectoryContents.addAll({
+        'lib': ['lib/a.dart'],
+        'test': ['test/a_test.dart', 'test/b_test.dart', 'test/c_test.dart'],
+      });
+      return mock;
+    }
+
+    Configuration importsConfig(MockSystemInteractions mock) {
+      final config = Configuration(mock, false);
+      config.selectTests = TestSelection.imports;
+      return config;
+    }
+
+    test('keeps the recorded killer first and the sibling in the suite', () {
+      final mock = coverageMock();
+      final config = importsConfig(mock);
+      final cmd = Command('dart test {tests}', 'dart', ['test', '{tests}']);
+      config.commands.add(cmd);
+      final engine = TestSelectionEngine(mock, config);
+      final result = engine.commandForPrioritizedTests(cmd, [
+        'test/a_test.dart',
+      ], 'lib/a.dart')!;
+      expect(result.arguments, [
+        'test',
+        'test/a_test.dart',
+        'test/b_test.dart',
+      ]);
+    });
+
+    test('skips a deleted preferred test path instead of crashing', () {
+      final mock = coverageMock();
+      final config = importsConfig(mock);
+      final cmd = Command('dart test {tests}', 'dart', ['test', '{tests}']);
+      config.commands.add(cmd);
+      final engine = TestSelectionEngine(mock, config);
+      final result = engine.commandForPrioritizedTests(cmd, [
+        'test/gone_test.dart',
+        'test/a_test.dart',
+      ], 'lib/a.dart')!;
+      expect(result.arguments, [
+        'test',
+        'test/a_test.dart',
+        'test/b_test.dart',
+      ]);
+    });
+
+    test('returns null under the skip policy when nothing is impacted', () {
+      final mock = coverageMock();
+      final config = importsConfig(mock);
+      config.untestedPolicy = UntestedPolicy.skip;
+      final cmd = Command('dart test {tests}', 'dart', ['test', '{tests}']);
+      config.commands.add(cmd);
+      final engine = TestSelectionEngine(mock, config);
+      expect(
+        engine.commandForPrioritizedTests(cmd, [
+          'test/a_test.dart',
+        ], 'lib/unrelated.dart'),
+        isNull,
+      );
+    });
+
+    test('leaves a non-test command untouched', () {
+      final mock = coverageMock();
+      final config = importsConfig(mock);
+      final cmd = Command('make -j8', 'make', ['-j8']);
+      config.commands.add(cmd);
+      final engine = TestSelectionEngine(mock, config);
+      expect(
+        identical(
+          engine.commandForPrioritizedTests(cmd, [
+            'test/a_test.dart',
+          ], 'lib/a.dart'),
+          cmd,
+        ),
+        isTrue,
+      );
+    });
+
+    test('falls back to the original command when nothing is eligible', () {
+      final mock = MockSystemInteractions()..useRealFileSystem = false;
+      mock.rvFileContents['lib/a.dart'] = 'int a = 0;';
+      final config = Configuration(mock, false);
+      config.selectTests = TestSelection.none;
+      final cmd = Command('dart test nonexistent_root', 'dart', [
+        'test',
+        'nonexistent_root',
+      ]);
+      config.commands.add(cmd);
+      final engine = TestSelectionEngine(mock, config);
+      expect(
+        identical(
+          engine.commandForPrioritizedTests(cmd, [
+            'test/a_test.dart',
+          ], 'lib/a.dart'),
+          cmd,
+        ),
+        isTrue,
+      );
+    });
+  });
   group('projectRoot resolution', () {
     test(
       'monorepo subdir command resolves package:foo under packages/foo/lib',

@@ -100,10 +100,24 @@ class TestRunner {
       }
       var effective = cmd;
       if (testTargets != null && testTargets.isNotEmpty) {
-        effective = _selectionEngine(
-          config,
-          system,
-        ).commandForTests(cmd, testTargets);
+        if (targetFile != null) {
+          // Per-test coverage: run the recorded killers first and then the
+          // rest of the eligible suite, so a mutant killed by a test the
+          // index does not know about is still detected.
+          final prioritized = _selectionEngine(
+            config,
+            system,
+          ).commandForPrioritizedTests(cmd, testTargets, targetFile);
+          if (prioritized == null) {
+            return TestReport(TestResult.NotCovered, command: cmd);
+          }
+          effective = prioritized;
+        } else {
+          effective = _selectionEngine(
+            config,
+            system,
+          ).commandForTests(cmd, testTargets);
+        }
       } else if (targetFile != null) {
         final selected = _selectionEngine(
           config,
