@@ -137,9 +137,9 @@ class FileMutationIndex {
 
   FileMutationIndex._(this.lineIndex, this._whitelist, this._exclusions);
 
-  /// True if the position is inside any whitelist range (or the whitelist
-  /// is empty) and inside no exclusion range - identical semantics to
-  /// `_isPositionOk` in the naive path, queried for one position.
+  /// True when the span [start, end) is inside the whitelist (or the
+  /// whitelist is empty) and overlaps no exclusion range - identical
+  /// semantics to `_isPositionOk` in the naive path, queried for a span.
   bool positionOk(int start, int end) {
     return (_whitelist.isEmpty || _anyCovered(_whitelist, start)) &&
         (_whitelist.isEmpty || _anyCovered(_whitelist, end)) &&
