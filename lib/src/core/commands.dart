@@ -20,6 +20,53 @@ enum UntestedPolicy {
   skip,
 }
 
+/// Value-taking Dart/Flutter VM, test-runner and coverage options: the token
+/// after such a flag is its value, not a test root or subcommand, unless the
+/// value is inline (`=value`).
+///
+/// Shared by [Command._dartSubcommand] and `TestSelectionEngine._testArguments`
+/// so the two scanners cannot drift. Boolean VM flags (`--observe`,
+/// `--enable-vm-service`) are deliberately absent — they take no separate value
+/// and must not swallow the next token.
+const valueTakingDartOptions = <String>{
+  // VM options
+  '--packages',
+  '--define',
+  '-D',
+  '--root-certs-file',
+  '--root-certs-cache',
+  '--verbosity',
+  // test-runner options
+  '-r',
+  '--reporter',
+  '-j',
+  '--concurrency',
+  '-n',
+  '--name',
+  '-N',
+  '--plain-name',
+  '-p',
+  '--platform',
+  '-t',
+  '--tags',
+  '-x',
+  '--exclude-tags',
+  '--timeout',
+  '--test-randomize-ordering-seed',
+  '--file-reporter',
+  '--preset',
+  '--shard-index',
+  '--total-shards',
+  '--coverage',
+  '--dart-define',
+  '--dart-define-from-file',
+  '--flavor',
+  '--target',
+  // coverage options (previously missing from both lists)
+  '--coverage-path',
+  '--coverage-package',
+};
+
 /// A command to check if a mutation survives your tests.
 ///
 /// The return value of the command is checked against the expectedReturnValue to determine success.
@@ -111,7 +158,36 @@ class Command {
     final name = executable.endsWith('.exe')
         ? executable.substring(0, executable.length - 4)
         : executable;
-    return (name == 'dart' || name == 'flutter') && arguments.contains('test');
+    return (name == 'dart' || name == 'flutter') &&
+        _dartSubcommand(arguments) == 'test';
+  }
+
+  /// The first positional subcommand of a dart/flutter invocation, or null
+  /// when there is none or scanning stopped at `--`.
+  ///
+  /// Value tokens of value-taking VM options are skipped so an option value is
+  /// not mistaken for the subcommand, and scanning stops at `--`. Without
+  /// this, `dart analyze test` and `dart run tool/x.dart test` would be
+  /// mistaken for `dart test`, and the json reporter / fail-fast injected
+  /// into them.
+  String? _dartSubcommand(List<String> arguments) {
+    for (var i = 0; i < arguments.length; i += 1) {
+      final argument = arguments[i];
+      if (argument == '--') {
+        return null;
+      }
+      if (valueTakingDartOptions.contains(argument)) {
+        if (!argument.contains('=')) {
+          i += 1; // skip the separate value token
+        }
+        continue;
+      }
+      if (argument.startsWith('-')) {
+        continue;
+      }
+      return argument;
+    }
+    return null;
   }
 
   /// The reporter configured in [arguments], if any.

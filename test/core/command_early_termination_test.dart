@@ -169,5 +169,49 @@ void main() {
         containsAllInOrder(['--reporter', 'expanded']),
       );
     });
+
+    group('runsDartOrFlutterTests ignores option values and trailing args', () {
+      test('dart analyze test is not a test command', () {
+        expect(
+          Command('dart analyze test', 'dart', [
+            'analyze',
+            'test',
+          ]).runsDartOrFlutterTests,
+          false,
+        );
+      });
+
+      test('dart run tool/x.dart test is not a test command', () {
+        expect(
+          Command('dart run tool/x.dart test', 'dart', [
+            'run',
+            'tool/x.dart',
+            'test',
+          ]).runsDartOrFlutterTests,
+          false,
+        );
+      });
+
+      test('dart --define foo=bar test is still a test command', () {
+        expect(
+          Command('dart --define foo=bar test', 'dart', [
+            '--define',
+            'foo=bar',
+            'test',
+          ]).runsDartOrFlutterTests,
+          true,
+        );
+      });
+
+      test('dart --observe test is still a test command', () {
+        expect(
+          Command('dart --observe test', 'dart', [
+            '--observe',
+            'test',
+          ]).runsDartOrFlutterTests,
+          true,
+        );
+      });
+    });
   });
 }
