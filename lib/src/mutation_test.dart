@@ -427,6 +427,7 @@ class MutationTest {
       _journal = null;
       _cache = null;
       _resumedEntries = const {};
+      clearAstParseCache();
     }
   }
 
