@@ -159,6 +159,23 @@ void accepts(void Function(int, int) callback) {}
       mutated.forEach(_expectParses);
     });
 
+    test('awaited void call statement is removed', () {
+      const source = 'void f() async {\n  await foo();\n}\n';
+      final mutated = _mutatedBy('builtin.ast.function.removeVoidCall', source);
+      expect(mutated, hasLength(1));
+      expect(mutated[0], 'void f() async {\n  \n}\n');
+      mutated.forEach(_expectParses);
+    });
+
+    test('awaited initialization is not a void call', () {
+      const source =
+          'Future<int> f() async {\n  final x = await foo();\n  return x;\n}\n';
+      expect(
+        _mutatedBy('builtin.ast.function.removeVoidCall', source),
+        isEmpty,
+      );
+    });
+
     test('positional arguments are swapped', () {
       const source = 'int f(int a, int b) {\n  return add(a, b);\n}\n';
       final mutated = _mutatedBy('builtin.ast.function.arg2', source);
