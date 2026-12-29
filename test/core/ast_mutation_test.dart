@@ -348,8 +348,11 @@ int compute(int a, int b) {
         isNotEmpty,
         reason: '== must mutate even when one operand is a string literal',
       );
-      expect(mutated.any((m) => m.contains('!=')), isTrue,
-          reason: '== must flip to !=');
+      expect(
+        mutated.any((m) => m.contains('!=')),
+        isTrue,
+        reason: '== must flip to !=',
+      );
       mutated.forEach(_expectParses);
     });
 
@@ -370,10 +373,16 @@ int compute(int a, int b) {
         isNotEmpty,
         reason: '>= must mutate even when one operand is a string literal',
       );
-      expect(mutated, contains(contains("count > '5'")),
-          reason: '>= must flip to >');
-      expect(mutated, isNot(contains("count >= '5'")),
-          reason: 'the original >= must be replaced, not left intact');
+      expect(
+        mutated,
+        contains(contains("count > '5'")),
+        reason: '>= must flip to >',
+      );
+      expect(
+        mutated,
+        isNot(contains("count >= '5'")),
+        reason: 'the original >= must be replaced, not left intact',
+      );
       mutated.forEach(_expectParses);
     });
   });

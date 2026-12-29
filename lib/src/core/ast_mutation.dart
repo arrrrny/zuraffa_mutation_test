@@ -311,11 +311,26 @@ class _AstMutationCollector extends RecursiveAstVisitor<void> {
   void visitBinaryExpression(BinaryExpression node) {
     final operator = node.operator;
     final mutation = _binaryMutation(operator.type);
-    if (mutation != null && !_hasStringOperand(node)) {
+    if (mutation != null && !_stringOperandBreaks(operator.type, node)) {
       _add(mutation.$1, operator.offset, operator.end, mutation.$2);
     }
     super.visitBinaryExpression(node);
   }
+
+  /// Arithmetic on a `String` operand does not compile after mutation, so
+  /// those operators skip string-like operands. Equality, ordering and
+  /// logical operators stay valid for any operand type and must mutate.
+  static const _arithmeticOps = <TokenType>{
+    TokenType.PLUS,
+    TokenType.MINUS,
+    TokenType.STAR,
+    TokenType.SLASH,
+    TokenType.TILDE_SLASH,
+    TokenType.PERCENT,
+  };
+
+  bool _stringOperandBreaks(TokenType type, BinaryExpression node) =>
+      _arithmeticOps.contains(type) && _hasStringOperand(node);
 
   bool _hasStringOperand(BinaryExpression node) =>
       _isStringLike(node.leftOperand) || _isStringLike(node.rightOperand);
