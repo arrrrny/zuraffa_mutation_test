@@ -9,9 +9,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:zuraffa_mutation_test/zuraffa_mutation_test.dart';
-import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
-import 'package:zuraffa_mutation_test/src/configuration/per_test_coverage.dart';
-import 'package:zuraffa_mutation_test/src/core/core.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
