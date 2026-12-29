@@ -354,6 +354,7 @@ int compute(int a, int b, int c) {
   var foundExecutableEq = false;
   var foundExecutableAdd = false;
   var touchedInterpolatedString = false;
+  var interpMutationParses = false;
 
   for (final mutation in mutations) {
     for (final m in mutation.pattern.allMatches(sample)) {
@@ -369,6 +370,7 @@ int compute(int a, int b, int c) {
         touchedInterpolatedString = true;
         final mutated = replacer.replace(sample, astMatch);
         primary.validateDartSource('interpolated_probe.dart', mutated);
+        interpMutationParses = true;
       }
       if (mutation.id == primary.AstRuleIds.opEq) {
         foundExecutableEq = true;
@@ -394,9 +396,10 @@ int compute(int a, int b, int c) {
   );
 
   _check(
-    !touchedInterpolatedString,
+    touchedInterpolatedString,
     'REQ-05 mutated inside interpolated string',
   );
+  _check(interpMutationParses, 'REQ-05 mutated interpolated Dart still parses');
   stdout.writeln(
     '  note: interpolated string expression mutated=$touchedInterpolatedString',
   );

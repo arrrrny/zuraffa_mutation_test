@@ -6,7 +6,6 @@ import 'dart:io';
 
 import 'package:zuraffa_mutation_test/zuraffa_mutation_test.dart';
 import 'package:zuraffa_mutation_test/src/core/core.dart';
-import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
 import 'package:test/test.dart';
 
 import 'mock_platform_factory.dart';

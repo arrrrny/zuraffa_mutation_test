@@ -3,13 +3,10 @@
 // See LICENSE for the full text of the license
 
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:zuraffa_mutation_test/zuraffa_mutation_test.dart';
-import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
-import 'package:zuraffa_mutation_test/src/configuration/per_test_coverage.dart';
-import 'package:zuraffa_mutation_test/src/core/commands.dart';
 import 'package:zuraffa_mutation_test/src/core/test_events.dart';
-import 'package:zuraffa_mutation_test/src/core/test_runner.dart';
 import 'package:zuraffa_mutation_test/src/core/test_selection.dart';
 import 'package:zuraffa_mutation_test/src/configuration/path_matcher.dart';
 import 'package:path/path.dart' as p;
@@ -284,6 +281,51 @@ void main() {
       expect(targets.every((t) => !p.isAbsolute(t.path)), isTrue);
       expect(targets.every((t) => t.durationMs == 12.0), isTrue);
     });
+
+    test('W8: a warm-cache replay records the killed line into writePerTestCoverage', () async {
+      final scratch = Directory.systemTemp.createTempSync('zmt-replay-');
+      addTearDown(() => scratch.deleteSync(recursive: true));
+      const perTestIn = 'per-test-in.json';
+      const perTestOut = 'per-test-out.json';
+
+      // Pass 1: execute every mutant and store its verdict (with the kill
+      // fields once the fix lands) in the cache.
+      final first = _ReplayPass('${scratch.path}/cache', perTestIn, null)
+        ..build();
+      await first.execute();
+
+      // Pass 2: warm cache — every mutant replays — while writing the
+      // per-test coverage. The replayed kills must land in the output.
+      final second = _ReplayPass('${scratch.path}/cache', perTestIn, perTestOut)
+        ..build();
+      await second.execute();
+      expect(
+        second.run.reporter.cacheHits,
+        second.run.total,
+        reason: 'the second pass must replay every mutant from the warm cache',
+      );
+
+      final written =
+          second.system.fileTexts[second.system.filePaths.indexOf(perTestOut)];
+      expect(written, isNotNull, reason: 'the per-test coverage was written');
+      final restored = PerTestCoverageIndex.fromJson(
+        jsonDecode(written) as Map<String, dynamic>,
+      );
+      final killers = <String>{};
+      final durations = <double>{};
+      for (final file in [file1Path, file2Path]) {
+        for (final line in restored.linesOf(file)) {
+          for (final target in restored.targetsFor(file, line)) {
+            if (target.kills > 0) {
+              killers.add(target.path);
+              durations.add(target.durationMs);
+            }
+          }
+        }
+      }
+      expect(killers, contains('test/fast_test.dart'));
+      expect(durations, contains(42.0));
+    });
   });
 
   group('per-test prioritized wiring', () {
@@ -498,4 +540,58 @@ class _Harness {
       );
     return run;
   }
+}
+
+/// One pass of the warm-cache replay scenario: executes or replays every
+/// mutant, seeding an empty per-test index and optionally writing the updated
+/// one. The runner reports an undetected baseline and a detected verdict with
+/// a killing file (42 ms) for every mutant.
+class _ReplayPass {
+  _ReplayPass(this.cacheDir, this.perTestIn, this.writeTo);
+
+  final String cacheDir;
+  final String perTestIn;
+  final String? writeTo;
+  late final MockPlatformFactory factory;
+  late final MockSystemInteractions system;
+  late final MutationTest run;
+
+  void build() {
+    factory = MockPlatformFactory();
+    system =
+        factory.createSystemInteractions(quiet: true) as MockSystemInteractions;
+    system.useRealFileSystem = false;
+    system.rvFiles = [file1Path, file2Path];
+    system.rvFileContents[file1Path] = file1;
+    system.rvFileContents[file2Path] = file2;
+    system.rvFileContents['pubspec.yaml'] = 'bla';
+    system.rvFileContents[perTestIn] = jsonEncode(
+      PerTestCoverageIndex().toJson(),
+    );
+    run = MutationTest(
+      [],
+      'out',
+      false,
+      false,
+      ReportFormat.NONE,
+      ruleFiles: [],
+      builtinRules: true,
+      quiet: true,
+      platform: factory,
+      allowLocalFull: true,
+      cacheDirectory: cacheDir,
+      perTestCoverage: perTestIn,
+      writePerTestCoverage: writeTo,
+    );
+    (run.platformFactory as MockPlatformFactory).runner = MockTestRunner()
+      ..scripted = [TestReport(TestResult.Undetected)]
+      ..rvReport = TestReport(
+        TestResult.Detected,
+        killingTest: 'kills the mutant',
+        killingTestFile: 'test/fast_test.dart',
+        killingTestDurationMs: 42,
+      );
+  }
+
+  Future<void> execute() => run.runMutationTest();
 }

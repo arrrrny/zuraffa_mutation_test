@@ -10,8 +10,6 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:zuraffa_mutation_test/zuraffa_mutation_test.dart';
-import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
-import 'package:zuraffa_mutation_test/src/core/core.dart';
 
 const _source = '''
 String alpha() => 'one';
@@ -505,8 +503,6 @@ wait
 import 'dart:async';
 import 'dart:io';
 
-import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
-import 'package:zuraffa_mutation_test/src/core/core.dart';
 import 'package:zuraffa_mutation_test/zuraffa_mutation_test.dart';
 
 void main() async {

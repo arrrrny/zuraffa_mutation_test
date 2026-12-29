@@ -177,6 +177,13 @@ class _AstParseCache {
   }
 }
 
+/// Clears the static parse cache so a run does not retain the last file's
+/// parsed source and matches after it finishes.
+void clearAstParseCache() {
+  _AstParseCache._source = null;
+  _AstParseCache._matches = null;
+}
+
 /// A match produced by an AST rule.
 ///
 /// The match carries the exact span in the original source and the text that
@@ -309,10 +316,20 @@ class _AstMutationCollector extends RecursiveAstVisitor<void> {
   void visitSimpleStringLiteral(SimpleStringLiteral node) {}
 
   @override
-  void visitStringInterpolation(StringInterpolation node) {}
+  void visitStringInterpolation(StringInterpolation node) {
+    for (final element in node.elements) {
+      if (element is InterpolationExpression) {
+        element.expression.accept(this);
+      }
+    }
+  }
 
   @override
-  void visitAdjacentStrings(AdjacentStrings node) {}
+  void visitAdjacentStrings(AdjacentStrings node) {
+    for (final string in node.strings) {
+      string.accept(this);
+    }
+  }
 
   // --- executable code ---------------------------------------------------
 
