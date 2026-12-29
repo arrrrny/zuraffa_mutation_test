@@ -193,6 +193,7 @@ class TestRunner {
     _pid = process.pid;
     _system = system;
     _started = true;
+    _treeKill = null;
     _starting = false;
 
     // One kill future per run: the abort, early termination, timeout,

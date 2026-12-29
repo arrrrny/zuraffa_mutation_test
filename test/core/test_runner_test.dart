@@ -578,4 +578,97 @@ void main() async {
       timeout: const Timeout(Duration(seconds: 40)),
     );
   });
+
+  group('per-run _treeKill reset on a reused runner', () {
+    test('a timeout on a reused runner kills the second process, not the stale tree', () async {
+      final dir = Directory.systemTemp.createTempSync('zmt-reuse-timeout-');
+      final script1 = '${dir.path}/hold1.sh';
+      final script2 = '${dir.path}/hold2.sh';
+      addTearDown(() {
+        Process.runSync('pkill', ['-f', script1]);
+        Process.runSync('pkill', ['-f', script2]);
+        if (dir.existsSync()) {
+          dir.deleteSync(recursive: true);
+        }
+      });
+      File(script1).writeAsStringSync('#!/bin/sh\nsleep 300\n');
+      File(script2).writeAsStringSync('#!/bin/sh\nsleep 300\n');
+
+      final runner = TestRunner()..allowLocalFull = true;
+
+      // Run 1 times out on a clean runner: its timeout path sets _treeKill
+      // for pid1 (the per-run reset used to clear it right here).
+      final config1 = Configuration(MockSystemInteractions(), false);
+      final cmd1 = Command('long sleep 1', 'sh', [script1]);
+      cmd1.timeout = const Duration(seconds: 2);
+      config1.commands.add(cmd1);
+      final r1 = await runner.run(config1, MockSystemInteractions());
+      expect(r1.result, TestResult.Timeout);
+
+      // Run 2 on the SAME runner: with the stale _treeKill its timeout path
+      // would never signal pid2, leaving it alive after reporting Timeout.
+      final config2 = Configuration(MockSystemInteractions(), false);
+      final cmd2 = Command('long sleep 2', 'sh', [script2]);
+      cmd2.timeout = const Duration(seconds: 2);
+      config2.commands.add(cmd2);
+      final r2 = await runner.run(config2, MockSystemInteractions());
+      expect(r2.result, TestResult.Timeout);
+      expect(
+        Process.runSync('pgrep', ['-f', script2]).exitCode,
+        isNot(0),
+        reason:
+            'the second run\'s process must die with its own timeout; a stale '
+            '_treeKill from the first run would leave it alive (leak)',
+      );
+    }, timeout: const Timeout(Duration(seconds: 40)));
+
+    test('kill() on a reused runner kills the second process', () async {
+      final dir = Directory.systemTemp.createTempSync('zmt-reuse-kill-');
+      final script1 = '${dir.path}/hold1.sh';
+      final script2 = '${dir.path}/hold2.sh';
+      final marker = '${dir.path}/up2';
+      addTearDown(() {
+        Process.runSync('pkill', ['-f', script1]);
+        Process.runSync('pkill', ['-f', script2]);
+        if (dir.existsSync()) {
+          dir.deleteSync(recursive: true);
+        }
+      });
+      File(script1).writeAsStringSync('#!/bin/sh\nsleep 300\n');
+      File(script2).writeAsStringSync('#!/bin/sh\ntouch $marker\nsleep 300\n');
+
+      final runner = TestRunner()..allowLocalFull = true;
+
+      final config1 = Configuration(MockSystemInteractions(), false);
+      final cmd1 = Command('long sleep 1', 'sh', [script1]);
+      cmd1.timeout = const Duration(seconds: 2);
+      config1.commands.add(cmd1);
+      final r1 = await runner.run(config1, MockSystemInteractions());
+      expect(r1.result, TestResult.Timeout);
+
+      final config2 = Configuration(MockSystemInteractions(), false);
+      final cmd2 = Command('long sleep 2', 'sh', [script2]);
+      cmd2.timeout = const Duration(seconds: 2);
+      config2.commands.add(cmd2);
+      final run2 = runner.run(config2, MockSystemInteractions());
+
+      // Wait until the second process is up and the runner has adopted it,
+      // then abort it with the public kill() — the branch the stale _treeKill
+      // used to swallow.
+      expect(
+        await _waitFor(() => File(marker).existsSync()),
+        isTrue,
+        reason: 'the second process must start before kill()',
+      );
+      expect(runner.kill(), isTrue, reason: 'kill() must request the abort');
+      await run2;
+      expect(
+        Process.runSync('pgrep', ['-f', script2]).exitCode,
+        isNot(0),
+        reason:
+            'kill() on a reused runner must terminate the second process; a '
+            'stale _treeKill from the first run would leave it alive (leak)',
+      );
+    }, timeout: const Timeout(Duration(seconds: 40)));
+  });
 }
