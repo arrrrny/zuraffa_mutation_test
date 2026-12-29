@@ -420,4 +420,52 @@ int compute(int a, int b) {
       );
     });
   });
+
+  group('AST engine string-operand guard is operator-aware (issue 153)', () {
+    test('equality with a string operand still mutates', () {
+      const source = "bool f(String a) {\n  return a == 'x';\n}\n";
+      final mutated = _mutatedBy('builtin.ast.op.eq', source);
+      expect(
+        mutated,
+        isNotEmpty,
+        reason: '== must mutate even when one operand is a string literal',
+      );
+      expect(
+        mutated.any((m) => m.contains('!=')),
+        isTrue,
+        reason: '== must flip to !=',
+      );
+      mutated.forEach(_expectParses);
+    });
+
+    test('arithmetic with a string operand is still suppressed', () {
+      const source = "String f() {\n  return 'a' + 'b';\n}\n";
+      expect(
+        _mutatedBy('builtin.ast.arith.add', source),
+        isEmpty,
+        reason: '+ must stay suppressed with a String operand (uncompilable)',
+      );
+    });
+
+    test('relational comparison with a string operand still mutates', () {
+      const source = "bool f(dynamic count) {\n  return count >= '5';\n}\n";
+      final mutated = _mutatedBy('builtin.ast.op.geq', source);
+      expect(
+        mutated,
+        isNotEmpty,
+        reason: '>= must mutate even when one operand is a string literal',
+      );
+      expect(
+        mutated,
+        contains(contains("count > '5'")),
+        reason: '>= must flip to >',
+      );
+      expect(
+        mutated,
+        isNot(contains("count >= '5'")),
+        reason: 'the original >= must be replaced, not left intact',
+      );
+      mutated.forEach(_expectParses);
+    });
+  });
 }
