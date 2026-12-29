@@ -153,20 +153,27 @@ mkdir -p build
         'MILESTONE: compile once - classic=$classicCompiles '
         'schemata=$schemaCompiles',
       );
-      expect(classic.length, 5);
+      // The string-literal mutant on describe's `return 'negative'` line is no
+      // longer planned: the text engine now excludes string literals (#2635),
+      // so classic has 4 (add/isZero/same/isOne). schemata still matches
+      // classic and compiles once per batch -- the assertions below.
+      expect(classic.length, 4);
       expect(classic.values.toSet(), containsAll(['detected', 'undetected']));
       expect(schema, classic);
       expect(
         classicCompiles,
-        6,
-        reason: 'one compile for the initial test check and one per mutant',
+        5,
+        reason:
+            'one compile for the initial test check and one per mutant '
+            '(4 classic mutants after the #2635 string-literal exclusion)',
       );
       expect(
         schemaCompiles,
-        3,
+        2,
         reason:
-            'one compile for the initial test check, one for the single '
-            'schema batch and one for the mutant that fell back to classic',
+            'one compile for the initial test check and one for the single '
+            'schema batch -- the #2635 string mutant no longer plans, so there '
+            'is no classic-fallback compile',
       );
     },
   );

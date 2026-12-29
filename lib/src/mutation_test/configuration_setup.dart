@@ -181,10 +181,16 @@ extension _MutationTestConfiguration on MutationTest {
     system.verboseWriteLine(
       'Counting mutations in file "${data.filename.path}"',
     );
+    final exclusions = textExclusionsFor(
+      data.configuration.exclusions,
+      data.contents,
+      data.filename.path,
+      data.configuration.engine,
+    );
     final index = FileMutationIndex(
       data.contents,
       data.filename.whitelist,
-      data.configuration.exclusions,
+      exclusions,
     );
     var count = 0;
     for (final mutation in _activeMutations(data)) {
@@ -192,10 +198,27 @@ extension _MutationTestConfiguration on MutationTest {
         mutation,
         data.contents,
         data.filename.whitelist,
-        data.configuration.exclusions,
+        exclusions,
         index: index,
       );
     }
     return count;
   }
+}
+
+/// Exclusions for [source], adding the string literal (and adjacent string)
+/// ranges of Dart sources when the text engine is used, so text rules never
+/// mutate operators inside string literals (issue #2635). Comments are already
+/// excluded by the builtin rules. The AST engine already skips these regions;
+/// this keeps the default text engine consistent with it. Non-Dart files and
+/// the AST engine are untouched.
+List<Range> textExclusionsFor(
+  List<Range> base,
+  String source,
+  String path,
+  MutationEngine engine,
+) {
+  if (engine != MutationEngine.regex) return base;
+  if (!path.endsWith('.dart')) return base;
+  return [...base, ...dartNonCodeRanges(source)];
 }

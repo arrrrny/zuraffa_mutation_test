@@ -49,6 +49,30 @@ extension _MutationTestPlanning on MutationTest {
     return tasks;
   }
 
+  /// Materializes the [planned] mutants of [data] in canonical order, replaying
+  /// each from its stored match — the filtered plan, so the parallel path
+  /// never re-materializes mutants that the plan excluded (e.g. inside string
+  /// literals). Slicing matches `_doPlannedTests`.
+  List<_MutantTask> _plannedTasks(
+    MutationData data,
+    List<_PlannedMutant> planned,
+    LineIndex? lineIndex, {
+    int skip = 0,
+    int? limit,
+  }) {
+    final tasks = <_MutantTask>[];
+    final start = skip.clamp(0, planned.length);
+    final end = limit == null
+        ? planned.length
+        : (skip + limit).clamp(0, planned.length);
+    for (var i = start; i < end; i++) {
+      final mutated = planned[i].replay(data.contents, lineIndex);
+      data.results.system.verboseWriteLine('${mutated.line}');
+      tasks.add(_MutantTask(mutated));
+    }
+    return tasks;
+  }
+
   /// Collects every mutant of the current file, in the same deterministic
   /// order the classic path visits them.
   List<MutatedCode> _collectMutants(

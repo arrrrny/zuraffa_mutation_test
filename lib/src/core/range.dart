@@ -76,3 +76,19 @@ final class RegexRange extends Range {
     return false;
   }
 }
+
+/// A half-open char range `[start, end)` in the source text.
+///
+/// Used for exclusions computed precisely (for example the string literal
+/// ranges the AST reports), so a text rule never mutates inside them.
+final class CharRange extends Range {
+  final int start;
+  final int end;
+
+  CharRange(this.start, this.end);
+
+  /// Checks if [position] in [text] is inside this char range.
+  @override
+  bool isInRange(String text, int position) =>
+      start <= position && position < end;
+}

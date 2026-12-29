@@ -28,7 +28,14 @@ extension _MutationTestExecution on MutationTest {
     LineIndex? lineIndex,
   }) async {
     if (allowParallel && pool != null) {
-      return _runParallel(data, pool, skip: skip, limit: limit);
+      return _runParallel(
+        data,
+        pool,
+        skip: skip,
+        limit: limit,
+        planned: planned,
+        lineIndex: lineIndex,
+      );
     }
     if (schemata && !data.configuration.dry) {
       final mutants = _collectMutants(data, planned, lineIndex);

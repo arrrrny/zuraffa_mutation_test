@@ -20,6 +20,7 @@ export 'package:zuraffa_mutation_test/src/core/replacements.dart';
 export 'package:zuraffa_mutation_test/src/core/schema.dart';
 export 'package:zuraffa_mutation_test/src/core/system_interactions.dart';
 export 'package:zuraffa_mutation_test/src/core/test_events.dart';
+export 'package:zuraffa_mutation_test/src/core/text_literal_ranges.dart';
 export 'package:zuraffa_mutation_test/src/core/test_runner.dart';
 export 'package:zuraffa_mutation_test/src/core/shard.dart';
 export 'package:zuraffa_mutation_test/src/core/worker_workspace.dart';

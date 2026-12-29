@@ -469,11 +469,13 @@ class MutationTest {
         final source = system.readFile(current.path);
         data.filename = current;
         data.contents = source;
-        final index = FileMutationIndex(
-          source,
-          current.whitelist,
+        final exclusions = textExclusionsFor(
           data.configuration.exclusions,
+          source,
+          current.path,
+          data.configuration.engine,
         );
+        final index = FileMutationIndex(source, current.whitelist, exclusions);
         final planned = <_PlannedMutant>[];
         var ruleIndex = 0;
         for (final mutation in _activeMutations(data)) {
@@ -481,7 +483,7 @@ class MutationTest {
             for (final m in mutation.allMutations(
               source,
               current.whitelist,
-              data.configuration.exclusions,
+              exclusions,
               index: index,
             )) {
               planned.add(

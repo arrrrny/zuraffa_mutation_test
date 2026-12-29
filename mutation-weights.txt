@@ -39,6 +39,7 @@ lib/src/core/system_interactions.dart 84
 lib/src/core/test_events.dart 62
 lib/src/core/test_runner.dart 161
 lib/src/core/test_selection.dart 44
+lib/src/core/text_literal_ranges.dart 5
 lib/src/core/worker_workspace.dart 108
 lib/src/create_license_text.dart 9
 lib/src/mutation_test.dart 134
