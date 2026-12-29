@@ -1706,13 +1706,12 @@ Future<void> _runReq11(
     'none',
     'example/config.xml',
   ], workingDirectory: repoRoot);
-  // WORKAROUND(dry-exit-code): https://github.com/arrrrny/zuraffa_mutation_test/issues/91 — .workarounds/dry-exit-code/workaround.md
   _check(
-    legacyDry.exitCode == 0 || legacyDry.exitCode == 1,
+    legacyDry.exitCode == 0,
     'REQ-11 legacy example/config.xml dry run failed (${legacyDry.exitCode}): ${legacyDry.stderr}',
   );
   _check(
-    (legacyDry.stdout as String).contains('Planned 98 mutations!'),
+    (legacyDry.stdout as String).contains('Planned 90 mutations!'),
     'REQ-11 legacy example/config.xml unexpected stdout: ${legacyDry.stdout}',
   );
 
