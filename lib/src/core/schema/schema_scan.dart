@@ -76,55 +76,130 @@ List<bool> codeMask(String source) {
       continue;
     }
     if (c == "'" || c == '"') {
-      final raw =
-          i > 0 &&
-          source[i - 1] == 'r' &&
-          (i < 2 || !_isIdentifier(source[i - 2]));
-      final triple =
-          i + 2 < source.length && source[i + 1] == c && source[i + 2] == c;
-      final quoteLength = triple ? 3 : 1;
-      var j = i;
-      for (var k = 0; k < quoteLength; k++) {
-        mask[j] = false;
-        j++;
-      }
-      while (j < source.length) {
-        if (!raw && source[j] == '\\') {
-          mask[j] = false;
-          if (j + 1 < source.length) {
-            mask[j + 1] = false;
-          }
-          j += 2;
-          continue;
-        }
-        if (source[j] == c) {
-          if (!triple) {
-            mask[j] = false;
-            j++;
-            break;
-          }
-          if (j + 2 < source.length &&
-              source[j + 1] == c &&
-              source[j + 2] == c) {
-            mask[j] = false;
-            mask[j + 1] = false;
-            mask[j + 2] = false;
-            j += 3;
-            break;
-          }
-        }
-        if (!triple && source[j] == '\n') {
-          break;
-        }
-        mask[j] = false;
-        j++;
-      }
-      i = j;
+      i = _maskString(source, i, mask);
       continue;
     }
     i++;
   }
   return mask;
+}
+
+/// Masks the string literal starting at [start] (an opening quote) through
+/// its closing delimiter, handling `${...}` interpolation by masking
+/// interpolation code as code and recursively masking nested strings and
+/// comments inside it. Returns the offset just past the closing delimiter.
+///
+/// Without this, the first quote inside `${...}` closed the outer literal
+/// early and inverted the mask for the rest of the file.
+int _maskString(String source, int start, List<bool> mask) {
+  final n = source.length;
+  final quote = source[start];
+  final raw =
+      start > 0 &&
+      source[start - 1] == 'r' &&
+      (start < 2 || !_isIdentifier(source[start - 2]));
+  final triple =
+      start + 2 < n && source[start + 1] == quote && source[start + 2] == quote;
+  final quoteLength = triple ? 3 : 1;
+  var j = start;
+  for (var k = 0; k < quoteLength; k++) {
+    mask[j] = false;
+    j++;
+  }
+  // Depth 0: string body. Greater: inside a ${...} interpolation, where
+  // code stays code and nested strings/comments are masked independently.
+  var depth = 0;
+  while (j < n) {
+    if (depth == 0) {
+      if (!raw && source[j] == '\\') {
+        mask[j] = false;
+        if (j + 1 < n) mask[j + 1] = false;
+        j += 2;
+        continue;
+      }
+      if (!triple && source[j] == '\n') break; // unterminated single-line
+      if (!raw && source[j] == '\$' && j + 1 < n && source[j + 1] == '{') {
+        mask[j] = false;
+        mask[j + 1] = false;
+        j += 2;
+        depth = 1;
+        continue;
+      }
+      if (source[j] == quote) {
+        if (triple) {
+          if (j + 2 < n && source[j + 1] == quote && source[j + 2] == quote) {
+            mask[j] = false;
+            mask[j + 1] = false;
+            mask[j + 2] = false;
+            return j + 3;
+          }
+          mask[j] = false;
+          j++;
+          continue;
+        }
+        mask[j] = false;
+        return j + 1;
+      }
+      mask[j] = false;
+      j++;
+    } else {
+      // inside a ${...} interpolation: expression code
+      final c = source[j];
+      if (c == '\$' && j + 1 < n && source[j + 1] == '{') {
+        mask[j] = false;
+        mask[j + 1] = false;
+        j += 2;
+        depth++;
+        continue;
+      }
+      if (c == '\'' || c == '"') {
+        j = _maskString(
+          source,
+          j,
+          mask,
+        ); // nested string, incl. its interpolation
+        continue;
+      }
+      if (c == '/' && j + 1 < n && source[j + 1] == '/') {
+        final nl = source.indexOf('\n', j);
+        final end = nl < 0 ? n : nl;
+        while (j < end) {
+          mask[j] = false;
+          j++;
+        }
+        continue;
+      }
+      if (c == '/' && j + 1 < n && source[j + 1] == '*') {
+        final end = source.indexOf('*/', j + 2);
+        final stop = end < 0 ? n : end + 2;
+        while (j < stop) {
+          mask[j] = false;
+          j++;
+        }
+        continue;
+      }
+      if (c == '{') {
+        mask[j] = true; // plain brace in the expression (e.g. a map literal)
+        depth++;
+        j++;
+        continue;
+      }
+      if (c == '}') {
+        depth--;
+        if (depth == 0) {
+          mask[j] = false; // closes the interpolation; back to string body
+          j++;
+          break;
+        }
+        mask[j] = true;
+        j++;
+        continue;
+      }
+      mask[j] = true;
+      j++;
+    }
+  }
+  return j;
 }
 
 bool _isIdentifier(String c) => RegExp(r'[\w$]').hasMatch(c);

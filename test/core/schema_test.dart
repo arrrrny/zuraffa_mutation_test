@@ -305,4 +305,73 @@ void main() {
       expect(lineOf(rendered, guardPosition), lineOf(source, mutant.start));
     });
   });
+
+  group('directive insertion with annotations', () {
+    test('annotated library and import insert helpers after the last directive', () {
+      const source =
+          "@Deprecated('x')\nlibrary foo;\nimport 'dart:core';\nint f() => 1 + 2;\n";
+      final plan = SchemaEngine.plan(source, [
+        mutantAt('m0', source, '1 + 2', '1 * 2'),
+      ]);
+      expect(plan.fallbacks, isEmpty);
+      final rendered = SchemaEngine.render(source, plan.batches.first);
+      final ioImport = rendered.indexOf("import 'dart:io' as _mtIo;");
+      expect(ioImport, greaterThan(rendered.indexOf('library foo;')));
+      expect(ioImport, greaterThan(rendered.indexOf("import 'dart:core';")));
+      expect(ioImport, lessThan(rendered.indexOf('int f()')));
+    });
+
+    test('annotated import inserts helpers after it', () {
+      const source =
+          "library foo;\n@Deprecated('x')\nimport 'dart:core';\nint f() => 1 + 2;\n";
+      final plan = SchemaEngine.plan(source, [
+        mutantAt('m0', source, '1 + 2', '1 * 2'),
+      ]);
+      expect(plan.fallbacks, isEmpty);
+      final rendered = SchemaEngine.render(source, plan.batches.first);
+      final ioImport = rendered.indexOf("import 'dart:io' as _mtIo;");
+      expect(ioImport, greaterThan(rendered.indexOf("import 'dart:core';")));
+      expect(ioImport, lessThan(rendered.indexOf('int f()')));
+    });
+
+    test('annotated part of returns -1 from directiveInsertOffset', () {
+      const source = "@Deprecated('x')\npart of 'main.dart';\nvoid f() {}\n";
+      expect(SchemaEngine.directiveInsertOffset(source), -1);
+    });
+  });
+
+  group('codeMask interpolation quotes', () {
+    test('nested quotes inside interpolation do not invert the mask', () {
+      const source = "final s = '\${foo('bar')}';\nfoo(a + b);\n";
+      final mask = codeMask(source);
+      int range(String text) => source.indexOf(text);
+      // the nested string 'bar' inside the interpolation is a string, not code
+      final bar = range("'bar'");
+      for (var i = bar; i < bar + 5; i++) {
+        expect(
+          mask[i],
+          isFalse,
+          reason: 'nested string char at $i should be non-code',
+        );
+      }
+      // the interpolation's code (foo(...)) is code
+      final fooCall = range('foo(');
+      for (var i = fooCall; i < fooCall + 4; i++) {
+        expect(
+          mask[i],
+          isTrue,
+          reason: 'interpolation code at $i should be code',
+        );
+      }
+      // code after the interpolation is still code (no inversion)
+      final aPlusB = range('a + b');
+      for (var i = aPlusB; i < aPlusB + 5; i++) {
+        expect(
+          mask[i],
+          isTrue,
+          reason: 'code after interpolation at $i should be code',
+        );
+      }
+    });
+  });
 }
