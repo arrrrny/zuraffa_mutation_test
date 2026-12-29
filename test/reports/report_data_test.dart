@@ -105,7 +105,10 @@ void main() {
     test('XML report', () {
       final xml = createXMLReport(reporter);
       // exclude execution time
-      expect(xml.substring(0, versionOffset(137)), xmlReportString.substring(0, versionOffset(137)));
+      expect(
+        xml.substring(0, versionOffset(137)),
+        xmlReportString.substring(0, versionOffset(137)),
+      );
       expect(
         xml.substring(versionOffset(149)),
         '</elapsed>\n'
@@ -206,8 +209,14 @@ void main() {
     test('XML report', () {
       final xml = createXMLReport(reporter);
       // exclude execution time
-      expect(xml.substring(0, versionOffset(137)), xmlReportString.substring(0, versionOffset(137)));
-      expect(xml.substring(versionOffset(149)), xmlReportString.substring(versionOffset(149)));
+      expect(
+        xml.substring(0, versionOffset(137)),
+        xmlReportString.substring(0, versionOffset(137)),
+      );
+      expect(
+        xml.substring(versionOffset(149)),
+        xmlReportString.substring(versionOffset(149)),
+      );
     });
 
     test('md report', () {

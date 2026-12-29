@@ -4,7 +4,6 @@
 
 import 'package:zuraffa_mutation_test/src/reports/create_report.dart';
 import 'package:zuraffa_mutation_test/src/reports/report_formats.dart';
-import 'package:zuraffa_mutation_test/src/version.dart';
 import 'package:test/test.dart';
 
 import 'create_test_data.dart';
