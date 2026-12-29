@@ -50,10 +50,84 @@ String session() => 'webview-session';
 String cookies() => 'harvest+cookies';
 String joined() => 'left' 'right';
 final pattern = RegExp(r'[A-Za-z0-9+/=]');
-final interpolated = 'value: ${1 + 2}';
 ''';
       expect(_mutated(createAstMutations(), source), isEmpty);
     });
+
+    test(
+      'string interpolation expressions are mutated, literal text is not',
+      () {
+        const source = r'''
+final interpolated = 'value: ${a + b}';
+''';
+        final mutated = _mutated(createAstMutations(), source);
+        expect(
+          mutated,
+          contains(contains(r"final interpolated = 'value: ${a - b}';")),
+        );
+        expect(
+          mutated,
+          isNot(contains(contains(r"final interpolated = 'value: ${a + b}';"))),
+        );
+        expect(
+          mutated,
+          contains(contains('value: ')),
+        ); // literal text untouched
+        mutated.where((m) => m.isNotEmpty).forEach(_expectParses);
+      },
+    );
+
+    test(
+      'adjacent strings: interpolation expressions mutate, literal text is not',
+      () {
+        const source = r'''
+final joined = 'a=${a + b}' 'b=${c - d}';
+''';
+        final mutated = _mutated(createAstMutations(), source);
+        expect(mutated, contains(contains(r'a=${a - b}'))); // first expression
+        expect(mutated, contains(contains(r'b=${c + d}'))); // second expression
+        expect(
+          mutated,
+          contains(contains(r'a=${')),
+        ); // literal text before ${ untouched
+        expect(
+          mutated,
+          contains(contains(r'b=${')),
+        ); // literal text before ${ untouched
+        mutated.where((m) => m.isNotEmpty).forEach(_expectParses);
+      },
+    );
+
+    test(
+      'clearAstParseCache clears the cache and the engine recomputes correctly',
+      () {
+        // populate the static parse cache with a first source
+        expect(
+          _mutatedBy(
+            'builtin.ast.arith.add',
+            'int a(int x) { return x + 1; }\n',
+          ),
+          contains(contains('x - 1')),
+        );
+        // clearing must not corrupt or stale the engine: both a re-query of the
+        // same source and a fresh source must still compute correct mutations
+        clearAstParseCache();
+        expect(
+          _mutatedBy(
+            'builtin.ast.arith.add',
+            'int a(int x) { return x + 1; }\n',
+          ),
+          contains(contains('x - 1')),
+        );
+        expect(
+          _mutatedBy(
+            'builtin.ast.arith.add',
+            'int c(int x) { return x + 2; }\n',
+          ),
+          contains(contains('x - 2')),
+        );
+      },
+    );
 
     test('comments, annotations and doc comments produce no mutations', () {
       const source = '''
