@@ -280,6 +280,51 @@ export 'c.dart';
       },
     );
 
+    test('part transitive dependencies include the owning library imports', () {
+      final graph = _graph(
+        files: {
+          'lib/a.dart': "import 'package:pkg/x.dart';\npart 'a_part.dart';",
+          'lib/a_part.dart': "part of 'a.dart';",
+          'lib/x.dart': 'int x = 1;',
+          'test/a_test.dart': "import 'package:pkg/a.dart';",
+        },
+        directories: {
+          'lib': ['lib/a.dart', 'lib/a_part.dart', 'lib/x.dart'],
+          'test': ['test/a_test.dart'],
+        },
+      );
+      // A part's closure must include its library and everything the library
+      // imports, so a library import change invalidates the part's mutants.
+      expect(graph.transitiveDependencies('lib/a_part.dart'), [
+        'lib/a.dart',
+        'lib/x.dart',
+      ]);
+      // negative control: the reverse query is unchanged (no duplicate/self)
+      expect(graph.impactedTests('lib/a.dart'), ['test/a_test.dart']);
+      expect(graph.impactedTests('lib/a_part.dart'), ['test/a_test.dart']);
+    });
+
+    test('part of by name: transitive dependencies include the owning library imports', () {
+      final graph = _graph(
+        files: {
+          'lib/a.dart':
+              "library a;\nimport 'package:pkg/x.dart';\npart 'a_part.dart';",
+          'lib/a_part.dart': 'part of a;',
+          'lib/x.dart': 'int x = 1;',
+          'test/a_test.dart': "import 'package:pkg/a.dart';",
+        },
+        directories: {
+          'lib': ['lib/a.dart', 'lib/a_part.dart', 'lib/x.dart'],
+          'test': ['test/a_test.dart'],
+        },
+      );
+      expect(graph.transitiveDependencies('lib/a_part.dart'), [
+        'lib/a.dart',
+        'lib/x.dart',
+      ]);
+      expect(graph.impactedTests('lib/a.dart'), ['test/a_test.dart']);
+    });
+
     test(
       'hasUnresolvedDependencies flags missing imports and unknown targets',
       () {
