@@ -79,7 +79,13 @@ extension _MutationTestConfiguration on MutationTest {
     bool useDefaultConfig = false,
     bool withSession = true,
   }) {
-    final configuration = Configuration(system, dry);
+    final configuration = Configuration(
+      system,
+      dry,
+      // A defaulted projectRoot (== the working directory) keeps the
+      // historical CWD-relative resolution; an explicit one is passed through.
+      projectRoot: projectRoot == Directory.current.path ? null : projectRoot,
+    );
     configuration.engine = engine;
     configuration.scopeDecision = _scopeDecision;
     final tests = platformFactory.createTestRunner()

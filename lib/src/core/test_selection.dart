@@ -50,10 +50,15 @@ bool canScopeCache(Configuration configuration) {
 /// the mutation, applies the configured [UntestedPolicy] when none exist, and
 /// rewrites the command arguments while keeping every runner flag.
 class TestSelectionEngine {
-  TestSelectionEngine(this.system, this.configuration);
+  TestSelectionEngine(this.system, this.configuration, {this.projectRoot});
 
   final SystemInteractions system;
   final Configuration configuration;
+
+  /// When set (and not `.`), the graph, test roots and rewritten paths resolve
+  /// under this root instead of the working directory. Null or `.` keeps the
+  /// historical CWD-relative behavior untouched.
+  final String? projectRoot;
 
   ImportGraph? _graph;
   final Map<Command, _TestArguments> _arguments = {};
@@ -198,7 +203,13 @@ class TestSelectionEngine {
     if (existing != null) {
       return existing;
     }
-    final graph = ImportGraph(system, packageName: _packageName());
+    final effectiveRoot = _effectivePackageRoot();
+    final graph = ImportGraph(
+      system,
+      packageName: _packageName(effectiveRoot),
+      // `.` (the CWD case) keeps the original null projectRoot exactly
+      projectRoot: effectiveRoot == '.' ? null : effectiveRoot,
+    );
     for (final command in configuration.commands) {
       if (effectiveSelection(command) != TestSelection.imports) {
         continue;
@@ -223,8 +234,10 @@ class TestSelectionEngine {
     return _graph = graph;
   }
 
-  String _packageName() {
-    const pubspec = 'pubspec.yaml';
+  String _packageName(String root) {
+    // canonicalize so a `.` root reads the same key as the historical
+    // literal 'pubspec.yaml' (mock tests and CWD callers depend on it)
+    final pubspec = canonicalPath(p.join(root, 'pubspec.yaml'));
     if (!system.fileExists(pubspec)) {
       return '';
     }
@@ -235,6 +248,35 @@ class TestSelectionEngine {
     return match?.group(1) ?? '';
   }
 
+  /// The directory [command] executes in, expressed in the [projectRoot]
+  /// coordinate when one is set, so graph roots and rewritten paths stay in
+  /// one coordinate system. Null or `.` projectRoot returns the command
+  /// directory untouched - the historical CWD-relative behavior.
+  String _workingDirectory(Command command) {
+    final base = command.directory ?? '.';
+    final root = projectRoot;
+    if (root == null || root == '.') return base;
+    return p.join(root, base);
+  }
+
+  /// The package root the import graph serves: the single test command
+  /// working directory holding its own pubspec.yaml (a monorepo subdir) when
+  /// there is exactly one, else the project root. Null or `.` projectRoot is
+  /// the working directory.
+  String _effectivePackageRoot() {
+    if (projectRoot == null || projectRoot == '.') return '.';
+    final roots = <String>{};
+    for (final command in configuration.commands) {
+      if (effectiveSelection(command) != TestSelection.imports) continue;
+      if (!_isTestCommand(command)) continue;
+      final candidate = p.join(projectRoot!, command.directory ?? '.');
+      if (system.fileExists(p.join(candidate, 'pubspec.yaml'))) {
+        roots.add(candidate);
+      }
+    }
+    return roots.length == 1 ? roots.first : projectRoot!;
+  }
+
   _TestArguments _testArguments(Command command) {
     final cached = _arguments[command];
     if (cached != null) {
@@ -242,7 +284,7 @@ class TestSelectionEngine {
     }
     final roots = <String>[];
     final rootIndexes = <int>{};
-    final workingDirectory = command.directory ?? '.';
+    final workingDirectory = _workingDirectory(command);
     final needsSubcommand = _isDartOrFlutter(command.command);
     var skippedSubcommand = false;
     for (var i = 0; i < command.arguments.length; i += 1) {
@@ -300,7 +342,7 @@ class TestSelectionEngine {
   }
 
   Command _rewrite(Command command, List<String> tests, {bool sort = true}) {
-    final workingDirectory = command.directory ?? '.';
+    final workingDirectory = _workingDirectory(command);
     final relative = tests
         .map((test) => _normalize(p.relative(test, from: workingDirectory)))
         .toList();

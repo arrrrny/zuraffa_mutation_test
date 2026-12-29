@@ -6,6 +6,9 @@ part of '../mutation_test.dart';
 
 extension _MutationTestCacheScope on MutationTest {
   _CacheScopeState _cacheScopeStateFor(Configuration configuration) {
+    final effectiveProjectRoot = projectRoot == Directory.current.path
+        ? null
+        : projectRoot;
     return _cacheScopeStates.putIfAbsent(
       configuration,
       () => _CacheScopeState(
@@ -13,6 +16,7 @@ extension _MutationTestCacheScope on MutationTest {
           system: system,
           configuration: configuration,
           coveragePath: coveragePath,
+          projectRoot: effectiveProjectRoot,
         ),
       ),
     );
@@ -44,7 +48,16 @@ extension _MutationTestCacheScope on MutationTest {
     if (!scopeable) {
       return global;
     }
-    state.engine ??= TestSelectionEngine(system, configuration);
+    // A defaulted projectRoot (== the working directory) keeps the
+    // historical CWD-relative scoping; an explicit one is passed through.
+    final effectiveProjectRoot = projectRoot == Directory.current.path
+        ? null
+        : projectRoot;
+    state.engine ??= TestSelectionEngine(
+      system,
+      configuration,
+      projectRoot: effectiveProjectRoot,
+    );
     return state.scoped.putIfAbsent(file, () {
       final dependencies = <String>{};
       final tests = <String>{};
@@ -65,7 +78,7 @@ extension _MutationTestCacheScope on MutationTest {
         state.assets ??= nonDartFiles(system, [
           ...defaultDependencyRoots,
           ...defaultTestRoots,
-        ]),
+        ], projectRoot: effectiveProjectRoot),
       );
       return global.scopedTo(
         dependencies: scopedFilesDigest(system, dependencies),

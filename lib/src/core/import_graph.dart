@@ -231,12 +231,24 @@ List<_Token> _tokenize(String source) {
 /// The graph is built once and answers reverse transitive queries
 /// ([impactedTests]) for every mutation target.
 class ImportGraph {
-  ImportGraph(this.system, {this.packageName = ''});
+  ImportGraph(this.system, {this.packageName = '', this.projectRoot});
 
   final SystemInteractions system;
 
   /// The name of the package under test, used to resolve `package:` uris.
   final String packageName;
+
+  /// When set (and not `.`), `lib` and every `package:` target resolve under
+  /// this root instead of the working directory. Null or `.` keeps the
+  /// historical CWD-relative behavior untouched.
+  final String? projectRoot;
+
+  /// The `lib` directory [build] scans and `_resolveUri` resolves `package:`
+  /// URIs against: the project root when set, else the working directory.
+  String get _libRoot {
+    final root = projectRoot;
+    return (root == null || root == '.') ? 'lib' : p.join(root, 'lib');
+  }
 
   final List<String> _testRoots = [];
   final Set<String> _testFiles = {};
@@ -270,9 +282,10 @@ class ImportGraph {
     }
     _built = true;
     final initial = <String>[];
-    if (_isDirectory('lib')) {
+    final libRoot = _libRoot;
+    if (_isDirectory(libRoot)) {
       initial.addAll(
-        system.listDirectoryContents('lib', true, [RegExp(r'\.dart$')]),
+        system.listDirectoryContents(libRoot, true, [RegExp(r'\.dart$')]),
       );
     }
     for (final root in _testRoots) {
@@ -451,7 +464,7 @@ class ImportGraph {
       if (name != packageName) {
         return null;
       }
-      return _normalize(p.join('lib', rest.substring(slash + 1)));
+      return _normalize(p.join(_libRoot, rest.substring(slash + 1)));
     }
     if (trimmed.contains(':')) {
       return null;
