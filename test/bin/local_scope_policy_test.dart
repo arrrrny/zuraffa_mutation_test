@@ -6,6 +6,7 @@
 library;
 
 import 'dart:io';
+import 'dart:convert';
 
 import 'package:test/test.dart';
 
@@ -171,6 +172,38 @@ void main(List<String> arguments) {
     expect(firstSource.readAsStringSync(), originalFirst);
     expect(secondSource.readAsStringSync(), originalSecond);
   });
+
+  test(
+    'BE-03 empty changed scope with json writes a 0-mutant report',
+    () async {
+      final out = '${fixture.path}/out-json';
+      final result = await Process.run(
+        Platform.resolvedExecutable,
+        [
+          '$packageRoot/bin/mutation_test.dart',
+          '--changed-since',
+          'HEAD',
+          '-f',
+          'json',
+          '-o',
+          out,
+          'scope.xml',
+        ],
+        workingDirectory: fixture.path,
+        environment: {'GITHUB_ACTIONS': 'false'},
+      );
+
+      expect(result.exitCode, 0, reason: '${result.stdout}${result.stderr}');
+      final report = File('$out/mutation-test-report.json');
+      expect(
+        report.existsSync(),
+        isTrue,
+        reason: 'an empty changed scope must still write the report artifact',
+      );
+      final doc = jsonDecode(report.readAsStringSync()) as Map<String, dynamic>;
+      expect((doc['summary'] as Map<String, dynamic>)['total'], 0);
+    },
+  );
 
   test('BE-03 a nonempty diff outside the scope is also a no-op', () async {
     File('${fixture.path}/README.md').writeAsStringSync('documentation\n');

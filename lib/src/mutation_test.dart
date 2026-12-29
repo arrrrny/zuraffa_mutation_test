@@ -264,10 +264,26 @@ class MutationTest {
   ///
   /// During testing, a new process will be spawned for each given command.
   Future<bool> runMutationTest() async {
+    // Reset per-run cursor state: a second run on the same instance (e.g. a
+    // shard re-run) must not inherit the previous run's end state.
+    _globalMutantIndex = 0;
+    _continue = true;
+    _bailTriggered = false;
     await _authorizeScope();
     if (_isEmptyChangedScope) {
       system.writeLine(
         'No changed files in the selected scope; nothing to mutate.',
+      );
+      // Emit the report artifact even for an empty scope so consumers always
+      // find it (planTotal 0; a NONE format still writes nothing).
+      createReport(
+        reporter,
+        outputPath,
+        format,
+        coverageData,
+        shard,
+        deterministic,
+        0,
       );
       return true;
     }
