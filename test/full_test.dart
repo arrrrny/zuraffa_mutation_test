@@ -36,7 +36,10 @@ MutationTest createMutationTest(bool addInFile, bool dry) {
   return mutations;
 }
 
-const total_mutations = 74;
+// Corrected from 74: the corrected span-exclusion (fix #120) correctly rejects
+// mutations that span default Token/Regex exclusions in their interior (not just
+// at endpoints), so 8 formerly-counted mutations are now correctly excluded.
+const total_mutations = 66;
 const total_writes = total_mutations + 2;
 // One planning pass: pubspec.yaml plus the two source files.
 const total_reads = 2 + 1;
@@ -68,7 +71,7 @@ void main() async {
       expect(foundAll, false);
       expect(system.reads, total_reads);
       expect(system.writes, total_mutations + 2);
-      expect(system.argPaths.length, 80);
+      expect(system.argPaths.length, 72);
       expect(system.argPaths[0], 'lib');
       expect(system.argPaths[1], 'pubspec.yaml');
       expect(system.argPaths[2], file1Path);
@@ -130,7 +133,7 @@ void main() async {
       expect(foundAll, false);
       expect(system.reads, 3);
       expect(system.writes, total_mutations + 2);
-      expect(system.argPaths.length, 79);
+      expect(system.argPaths.length, 71);
       expect(system.argPaths[0], configPath);
       expect(system.argPaths[1], file1Path);
       expect(system.argPaths[2], file2Path);
