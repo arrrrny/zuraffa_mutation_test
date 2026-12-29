@@ -360,57 +360,65 @@ void main() {
   });
 
   group('projectRoot resolution', () {
-    test('monorepo subdir command resolves package:foo under packages/foo/lib',
-        () {
-      final mock = MockSystemInteractions()..useRealFileSystem = false;
-      mock.rvFileContents.addAll({
-        'mono/packages/foo/pubspec.yaml': 'name: foo\n',
-        'mono/packages/foo/lib/a.dart': "import 'b.dart';",
-        'mono/packages/foo/lib/b.dart': 'int b = 1;',
-        'mono/packages/foo/test/a_test.dart': "import 'package:foo/a.dart';",
-        // root/decoy entries the unfixed code would use instead
-        'pubspec.yaml': 'name: decoy\n',
-        'lib/decoy.dart': 'int decoy() => 0;',
-        'test/decoy_test.dart': 'void main() {}',
-      });
-      mock.rvDirectories.addAll({
-        'mono',
-        'mono/packages',
-        'mono/packages/foo',
-        'mono/packages/foo/lib',
-        'mono/packages/foo/test',
-        'lib',
-        'test',
-      });
-      mock.rvDirectoryContents.addAll({
-        'mono/packages/foo/lib': [
-          'mono/packages/foo/lib/a.dart',
-          'mono/packages/foo/lib/b.dart',
-        ],
-        'mono/packages/foo/test': ['mono/packages/foo/test/a_test.dart'],
-        'lib': ['lib/decoy.dart'],
-        'test': ['test/decoy_test.dart'],
-      });
-      final config = Configuration(mock, false);
-      config.selectTests = TestSelection.imports;
-      final cmd = Command('dart test', 'dart', ['test']);
-      cmd.directory = 'packages/foo';
-      config.commands.add(cmd);
-      final engine = TestSelectionEngine(mock, config, projectRoot: 'mono');
-      final scope = engine.cacheScopeFor(cmd, 'mono/packages/foo/lib/a.dart');
-      expect(scope, isNotNull);
-      // a.dart's dependency closure is b.dart (the target itself is excluded)
-      expect(scope!.dependencies, contains('mono/packages/foo/lib/b.dart'));
-      expect(scope.dependencies, isNot(contains('mono/packages/foo/lib/a.dart')));
-      expect(scope.tests, contains('mono/packages/foo/test/a_test.dart'));
-      expect(scope.tests, isNot(contains('test/decoy_test.dart')));
-    });
+    test(
+      'monorepo subdir command resolves package:foo under packages/foo/lib',
+      () {
+        final mock = MockSystemInteractions()..useRealFileSystem = false;
+        mock.rvFileContents.addAll({
+          'mono/packages/foo/pubspec.yaml': 'name: foo\n',
+          'mono/packages/foo/lib/a.dart': "import 'b.dart';",
+          'mono/packages/foo/lib/b.dart': 'int b = 1;',
+          'mono/packages/foo/test/a_test.dart': "import 'package:foo/a.dart';",
+          // root/decoy entries the unfixed code would use instead
+          'pubspec.yaml': 'name: decoy\n',
+          'lib/decoy.dart': 'int decoy() => 0;',
+          'test/decoy_test.dart': 'void main() {}',
+        });
+        mock.rvDirectories.addAll({
+          'mono',
+          'mono/packages',
+          'mono/packages/foo',
+          'mono/packages/foo/lib',
+          'mono/packages/foo/test',
+          'lib',
+          'test',
+        });
+        mock.rvDirectoryContents.addAll({
+          'mono/packages/foo/lib': [
+            'mono/packages/foo/lib/a.dart',
+            'mono/packages/foo/lib/b.dart',
+          ],
+          'mono/packages/foo/test': ['mono/packages/foo/test/a_test.dart'],
+          'lib': ['lib/decoy.dart'],
+          'test': ['test/decoy_test.dart'],
+        });
+        final config = Configuration(mock, false);
+        config.selectTests = TestSelection.imports;
+        final cmd = Command('dart test', 'dart', ['test']);
+        cmd.directory = 'packages/foo';
+        config.commands.add(cmd);
+        final engine = TestSelectionEngine(mock, config, projectRoot: 'mono');
+        final scope = engine.cacheScopeFor(cmd, 'mono/packages/foo/lib/a.dart');
+        expect(scope, isNotNull);
+        // a.dart's dependency closure is b.dart (the target itself is excluded)
+        expect(scope!.dependencies, contains('mono/packages/foo/lib/b.dart'));
+        expect(
+          scope.dependencies,
+          isNot(contains('mono/packages/foo/lib/a.dart')),
+        );
+        expect(scope.tests, contains('mono/packages/foo/test/a_test.dart'));
+        expect(scope.tests, isNot(contains('test/decoy_test.dart')));
+      },
+    );
 
     test('a foreign Directory.current outside projectRoot is not read', () {
       final project = Directory.systemTemp.createTempSync('zmt-ts-project-');
       final decoy = Directory.systemTemp.createTempSync('zmt-ts-decoy-');
       _writeFile('${project.path}/pubspec.yaml', 'name: pkg\n');
-      _writeFile('${project.path}/lib/a.dart', "import 'b.dart';\nint a() => 1;");
+      _writeFile(
+        '${project.path}/lib/a.dart',
+        "import 'b.dart';\nint a() => 1;",
+      );
       _writeFile('${project.path}/lib/b.dart', 'int b() => 2;');
       _writeFile(
         '${project.path}/test/a_test.dart',
@@ -427,8 +435,15 @@ void main() {
           ..selectTests = TestSelection.imports;
         final cmd = Command('dart test', 'dart', ['test']);
         config.commands.add(cmd);
-        final engine = TestSelectionEngine(system, config, projectRoot: project.path);
-        final result = engine.commandFor(cmd, p.join(project.path, 'lib/a.dart'));
+        final engine = TestSelectionEngine(
+          system,
+          config,
+          projectRoot: project.path,
+        );
+        final result = engine.commandFor(
+          cmd,
+          p.join(project.path, 'lib/a.dart'),
+        );
         expect(result, isNotNull);
         expect(result!.arguments, contains('test/a_test.dart'));
         expect(

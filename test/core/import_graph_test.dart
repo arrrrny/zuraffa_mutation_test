@@ -347,12 +347,14 @@ export 'c.dart';
       expect(graph.testFiles, isNot(contains('lib/decoy.dart')));
     });
 
-    test('a foreign Directory.current outside projectRoot is not read',
-        () {
+    test('a foreign Directory.current outside projectRoot is not read', () {
       final project = Directory.systemTemp.createTempSync('zmt-ig-project-');
       final decoy = Directory.systemTemp.createTempSync('zmt-ig-decoy-');
       _writeFile('${project.path}/pubspec.yaml', 'name: pkg\n');
-      _writeFile('${project.path}/lib/a.dart', "import 'b.dart';\nint a() => 1;");
+      _writeFile(
+        '${project.path}/lib/a.dart',
+        "import 'b.dart';\nint a() => 1;",
+      );
       _writeFile('${project.path}/lib/b.dart', 'int b() => 2;');
       _writeFile(
         '${project.path}/test/a_test.dart',
@@ -372,14 +374,10 @@ export 'c.dart';
         );
         graph.addTestRoot(p.join(project.path, 'test'));
         graph.build();
-        expect(
-          graph.testFiles,
-          [p.join(project.path, 'test/a_test.dart')],
-        );
-        expect(
-          graph.impactedTests(p.join(project.path, 'lib/a.dart')),
-          [p.join(project.path, 'test/a_test.dart')],
-        );
+        expect(graph.testFiles, [p.join(project.path, 'test/a_test.dart')]);
+        expect(graph.impactedTests(p.join(project.path, 'lib/a.dart')), [
+          p.join(project.path, 'test/a_test.dart'),
+        ]);
         expect(
           graph.testFiles,
           isNot(contains(p.join(decoy.path, 'test/decoy_test.dart'))),
