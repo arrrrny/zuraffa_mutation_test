@@ -128,7 +128,7 @@ run_prod() {
 }
 
 SKIP_GATE_DARTS=("dart pub get --enforce-lockfile" "dart format --output=none"
-  "dart analyze" "dart test" "dart compile exe" "dart pub publish --dry-run")
+  "dart analyze --fatal-infos" "dart test" "dart compile exe" "dart pub publish --dry-run")
 PROD_STEPS=("dart pub publish --force" "gh release create" "dart pub cache add zuraffa_mutation_test --version $VERSION")
 
 tag_on_remote() { git --git-dir="$origin" rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; }
