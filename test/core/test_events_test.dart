@@ -199,5 +199,50 @@ void main() {
       monitor.feedChunk('{"type":"testDone","testID":0,"hidden":true}\n');
       expect(monitor.oldestRunningTestStart, DateTime(2026, 1, 1));
     });
+
+    test(
+      'records the killing test duration as testDone.time - testStart.time',
+      () {
+        final monitor = TestEventMonitor();
+        expect(
+          monitor.feedChunk(
+            '{"type":"testStart","test":{"id":1,"name":"slow fail"},"time":1000}\n',
+          ),
+          false,
+        );
+        expect(
+          monitor.feedChunk(
+            '{"type":"testDone","testID":1,"result":"failure","time":1350}\n',
+          ),
+          true,
+        );
+        expect(monitor.killingTestDurationMs, 350);
+      },
+    );
+
+    test('leaves the killing duration null when no testStart was seen', () {
+      final monitor = TestEventMonitor();
+      expect(
+        monitor.feedChunk(
+          '{"type":"testDone","testID":9,"result":"failure","time":2000}\n',
+        ),
+        true,
+      );
+      expect(monitor.killingTestDurationMs, isNull);
+    });
+
+    test('a passing testDone records no killing duration', () {
+      final monitor = TestEventMonitor();
+      monitor.feedChunk(
+        '{"type":"testStart","test":{"id":1,"name":"passes"},"time":1000}\n',
+      );
+      expect(
+        monitor.feedChunk(
+          '{"type":"testDone","testID":1,"result":"success","time":1200}\n',
+        ),
+        false,
+      );
+      expect(monitor.killingTestDurationMs, isNull);
+    });
   });
 }
