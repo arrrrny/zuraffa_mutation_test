@@ -512,6 +512,7 @@ Options:''');
         'ast-resolved' => MutationEngine.astResolved,
         _ => MutationEngine.regex,
       },
+      engineExplicit: argResults.wasParsed(engine),
       failFastTests: argResults[failFastTests] as bool,
       maxSurvivors: survivorLimit,
       cacheDirectory: (argResults[noCache] as bool)
