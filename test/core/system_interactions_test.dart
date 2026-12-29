@@ -272,7 +272,7 @@ void main() {
               'ps timeout',
         );
       },
-      skip: _posixOnly,
+      skip: _pgidOnly,
       timeout: const Timeout(Duration(seconds: 60)),
     );
 
@@ -284,8 +284,9 @@ void main() {
         final dir = Directory.systemTemp.createTempSync('zmt142_u15_');
         // The leader forks the grandchild and exits first; the grandchild is
         // reparented to init but stays in the leader's process group.
-        final leader = await Process.start('setsid', [
-          '--',
+        final launcher = _sessionLauncher()!;
+        final leader = await Process.start(launcher.executable, [
+          ...launcher.prefix,
           'sh',
           '-c',
           'sleep 300 & echo \$! > "\$1/sleep.pid"; exit',
@@ -336,7 +337,7 @@ void main() {
           Process.killPid(gc, ProcessSignal.sigkill);
         }
       },
-      skip: _posixOnly,
+      skip: _pgidOnly,
       timeout: const Timeout(Duration(seconds: 60)),
     );
   });
@@ -497,6 +498,53 @@ class _WindowsSystemInteractions extends SystemInteractions {
 
 final _posixOnly = Platform.isWindows ? 'POSIX-only process test' : null;
 
+/// The process-group tests need the host to be able to create a POSIX
+/// session leader; without any launcher they cannot run.
+final _pgidOnly =
+    _posixOnly ??
+    (_sessionLauncher() == null
+        ? 'POSIX session launcher (setsid/perl) unavailable'
+        : null);
+
+bool _onPath(String name) {
+  final path = Platform.environment['PATH'] ?? '';
+  for (final directory in path.split(':')) {
+    if (directory.isEmpty) {
+      continue;
+    }
+    final file = File('$directory/$name');
+    try {
+      if (file.existsSync() && (file.statSync().mode & 0x111) != 0) {
+        return true;
+      }
+    } on FileSystemException {
+      // not present or not executable here
+    }
+  }
+  return false;
+}
+
+/// The POSIX session launcher this host can spawn a process-group leader
+/// with: `setsid` when installed, else the perl `POSIX::setsid` shim (macOS
+/// has no `setsid` binary), matching the production probe in TestRunner.
+({String executable, List<String> prefix})? _sessionLauncher() {
+  if (_onPath('setsid')) {
+    return (executable: 'setsid', prefix: const ['--']);
+  }
+  if (_onPath('perl')) {
+    return (
+      executable: 'perl',
+      prefix: const [
+        '-MPOSIX',
+        '-e',
+        'POSIX::setsid() or die; exec @ARGV',
+        '--',
+      ],
+    );
+  }
+  return null;
+}
+
 bool _isAlive(int pid) {
   final result = Process.runSync('ps', ['-p', '$pid']);
   return result.exitCode == 0;
@@ -564,13 +612,39 @@ void main() async {
   final script = Platform.environment['HANG_SCRIPT']!;
   final dir = p.dirname(script);
   final usePgid = Platform.environment['USE_PGID'] == '1';
-  // Spawn via setsid ONLY for the pgid path (U14) so the target is a genuine
-  // process-group leader (pid == pgid); the ps-path control (U13, false) uses
-  // a plain child, which is what the ps branch expects.
-  final target = await Process.start(
-    usePgid ? 'setsid' : 'sh',
-    usePgid ? ['--', 'sh', script] : [script],
-  );
+  // Spawn via a session launcher ONLY for the pgid path (U14) so the target
+  // is a genuine process-group leader (pid == pgid): `setsid` when present,
+  // else the perl POSIX::setsid shim (macOS has no setsid binary); the
+  // ps-path control (U13, false) uses a plain child, which is what the ps
+  // branch expects.
+  bool onPath(String name) {
+    for (final directory in (Platform.environment['PATH'] ?? '').split(':')) {
+      if (directory.isEmpty) continue;
+      final file = File('$directory/$name');
+      try {
+        if (file.existsSync() && (file.statSync().mode & 0x111) != 0) {
+          return true;
+        }
+      } on FileSystemException {}
+    }
+    return false;
+  }
+
+  final target = usePgid
+      ? await Process.start(
+          onPath('setsid') ? 'setsid' : 'perl',
+          onPath('setsid')
+              ? ['--', 'sh', script]
+              : [
+                  '-MPOSIX',
+                  '-e',
+                  'POSIX::setsid() or die; exec @ARGV',
+                  '--',
+                  'sh',
+                  script,
+                ],
+        )
+      : await Process.start('sh', [script]);
   await Future<void>.delayed(const Duration(milliseconds: 400));
   final system = SystemInteractions(false, false);
   final watch = Stopwatch()..start();
