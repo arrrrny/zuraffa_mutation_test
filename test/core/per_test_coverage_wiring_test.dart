@@ -9,7 +9,9 @@ import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
 import 'package:zuraffa_mutation_test/src/configuration/per_test_coverage.dart';
 import 'package:zuraffa_mutation_test/src/core/commands.dart';
 import 'package:zuraffa_mutation_test/src/core/test_events.dart';
+import 'package:zuraffa_mutation_test/src/core/test_runner.dart';
 import 'package:zuraffa_mutation_test/src/core/test_selection.dart';
+import 'package:zuraffa_mutation_test/src/configuration/path_matcher.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -282,6 +284,178 @@ void main() {
       expect(targets.every((t) => !p.isAbsolute(t.path)), isTrue);
       expect(targets.every((t) => t.durationMs == 12.0), isTrue);
     });
+  });
+
+  group('per-test prioritized wiring', () {
+    MockSystemInteractions mockWithA() {
+      final mock = MockSystemInteractions()..useRealFileSystem = false;
+      mock.rvFileContents.addAll({
+        'pubspec.yaml': 'name: pkg\n',
+        'lib/a.dart': 'int a = 0;',
+        'test/a_test.dart': "import 'package:pkg/a.dart';",
+        'test/b_test.dart': "import 'package:pkg/a.dart';",
+        'test/c_test.dart': 'void main() {}',
+      });
+      mock.rvDirectories.addAll(['lib', 'test']);
+      mock.rvDirectoryContents.addAll({
+        'lib': ['lib/a.dart'],
+        'test': ['test/a_test.dart', 'test/b_test.dart', 'test/c_test.dart'],
+      });
+      return mock;
+    }
+
+    test(
+      'W-P1: the index orders the killer first and the sibling behind it',
+      () {
+        final mock = mockWithA();
+        final config = Configuration(mock, false);
+        config.selectTests = TestSelection.imports;
+        final cmd = Command('dart test {tests}', 'dart', ['test', '{tests}']);
+        config.commands.add(cmd);
+        final index = PerTestCoverageIndex();
+        index.recordKill('lib/a.dart', 5, 'test/a_test.dart', 10.0);
+        index.record('lib/a.dart', 5, 'test/b_test.dart', 30.0);
+        final engine = TestSelectionEngine(mock, config);
+        final ordered = index.orderedTargets('lib/a.dart', 5);
+        expect(ordered, ['test/a_test.dart', 'test/b_test.dart']);
+        final result = engine.commandForPrioritizedTests(
+          cmd,
+          ordered,
+          'lib/a.dart',
+        )!;
+        expect(result.arguments, [
+          'test',
+          'test/a_test.dart',
+          'test/b_test.dart',
+        ]);
+      },
+    );
+
+    test(
+      'W-R1: disjoint command roots never receive the other root\'s tests',
+      () {
+        final mock = MockSystemInteractions()..useRealFileSystem = false;
+        mock.rvFileContents.addAll({
+          'pubspec.yaml': 'name: pkg\n',
+          'lib/a.dart': 'int a = 0;',
+          'test/domain/x_test.dart': "import 'package:pkg/a.dart';",
+          'test/data/y_test.dart': "import 'package:pkg/a.dart';",
+        });
+        mock.rvDirectories.addAll(['lib', 'test/domain', 'test/data']);
+        mock.rvDirectoryContents.addAll({
+          'lib': ['lib/a.dart'],
+          'test/domain': ['test/domain/x_test.dart'],
+          'test/data': ['test/data/y_test.dart'],
+        });
+        final config = Configuration(mock, false);
+        config.selectTests = TestSelection.imports;
+        final dartCmd = Command('dart test test/domain', 'dart', [
+          'test',
+          'test/domain',
+        ]);
+        final flutterCmd = Command('flutter test test/data', 'flutter', [
+          'test',
+          'test/data',
+        ]);
+        config.commands.addAll([dartCmd, flutterCmd]);
+        final engine = TestSelectionEngine(mock, config);
+        final dartResult = engine.commandForPrioritizedTests(dartCmd, [
+          'test/data/y_test.dart',
+        ], 'lib/a.dart')!;
+        expect(dartResult.arguments, ['test', 'test/domain/x_test.dart']);
+        final flutterResult = engine.commandForPrioritizedTests(flutterCmd, [
+          'test/domain/x_test.dart',
+        ], 'lib/a.dart')!;
+        expect(flutterResult.arguments, ['test', 'test/data/y_test.dart']);
+      },
+    );
+
+    test('W-D1: a deleted preferred path is filtered and never reaches the '
+        'command', () {
+      final mock = mockWithA();
+      final config = Configuration(mock, false);
+      config.selectTests = TestSelection.imports;
+      final cmd = Command('dart test {tests}', 'dart', ['test', '{tests}']);
+      config.commands.add(cmd);
+      final engine = TestSelectionEngine(mock, config);
+      final result = engine.commandForPrioritizedTests(cmd, [
+        'test/deleted_test.dart',
+        'test/a_test.dart',
+      ], 'lib/a.dart')!;
+      expect(result.arguments, [
+        'test',
+        'test/a_test.dart',
+        'test/b_test.dart',
+      ]);
+    });
+
+    test(
+      'W-A1: always-run tests remain included behind the preferred killers',
+      () {
+        final mock = mockWithA();
+        mock.rvFileContents['test/integration/e2e_test.dart'] =
+            'void main() {}';
+        mock.rvDirectories.add('test/integration');
+        mock.rvDirectoryContents['test/integration'] = [
+          'test/integration/e2e_test.dart',
+        ];
+        final config = Configuration(mock, false);
+        config.selectTests = TestSelection.imports;
+        config.alwaysRunTests = [PathMatcher('test/integration/**', false)];
+        final cmd = Command('dart test {tests}', 'dart', ['test', '{tests}']);
+        config.commands.add(cmd);
+        final engine = TestSelectionEngine(mock, config);
+        final result = engine.commandForPrioritizedTests(cmd, [
+          'test/a_test.dart',
+        ], 'lib/a.dart')!;
+        expect(result.arguments, contains('test/a_test.dart'));
+        expect(result.arguments, contains('test/integration/e2e_test.dart'));
+        expect(
+          result.arguments.indexOf('test/a_test.dart'),
+          lessThan(result.arguments.indexOf('test/integration/e2e_test.dart')),
+        );
+      },
+    );
+
+    test(
+      'R1: TestRunner.run runs the killers first, then the rest of the '
+      'eligible suite (regression: the old route ran only the targets)',
+      () async {
+        final mock = MockSystemInteractions()..useRealFileSystem = false;
+        mock.rvFileContents['test/a_test.dart'] = '';
+        mock.rvFileContents['test/b_test.dart'] = '';
+        mock.rvDirectories.add('test');
+        mock.rvDirectoryContents['test'] = [
+          'test/a_test.dart',
+          'test/b_test.dart',
+        ];
+        final config = Configuration(mock, false);
+        config.selectTests = TestSelection.none;
+        final cmd = Command('sh -c "echo {tests}; exit 1"', 'sh', [
+          '-c',
+          'echo {tests}; exit 1',
+        ]);
+        config.commands.add(cmd);
+        final runner = TestRunner()..allowLocalFull = true;
+        final report = await runner.run(
+          config,
+          mock,
+          targetFile: 'lib/a.dart',
+          testTargets: ['test/a_test.dart'],
+          outputOnFailure: true,
+        );
+        expect(report.result, TestResult.Detected);
+        final captured = mock.argLine.join('\n');
+        final a = captured.indexOf('test/a_test.dart');
+        final b = captured.indexOf('test/b_test.dart');
+        expect(a, greaterThanOrEqualTo(0));
+        expect(
+          b,
+          greaterThan(a),
+          reason: 'the sibling must run after the killer',
+        );
+      },
+    );
   });
 }
 
