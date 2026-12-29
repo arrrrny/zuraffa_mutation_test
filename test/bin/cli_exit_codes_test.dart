@@ -119,6 +119,18 @@ void main() {
       );
       expect(out, isEmpty);
     }, timeout: const Timeout(Duration(minutes: 5)));
+
+    test('exit 2 on --mode=schemata --sandbox (configuration error)', () async {
+      final (code, out, err) = await _runCli(['--mode=schemata', '--sandbox']);
+      expect(code, 2);
+      expect(
+        err,
+        contains(
+          '--schemata / --mode=schemata cannot be combined with --concurrency > 1 or --sandbox',
+        ),
+      );
+      expect(out, isEmpty);
+    }, timeout: const Timeout(Duration(minutes: 5)));
   });
 
   group('CLI diagnostics', () {
