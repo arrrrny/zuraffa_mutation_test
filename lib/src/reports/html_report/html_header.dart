@@ -15,7 +15,7 @@ String createHtmlFileHeader(
 ) {
   final detectedFraction = total > 0 ? 100.0 * detected / total : 100.0;
   final blockedFraction = total > 0 ? 100.0 * blocked / total : 0.0;
-  var locationText = current;
+  var locationText = escapeCharsForHtml(current);
   if (!isTopLevel) {
     locationText +=
         ' - <a href="${createParentLinkPrefix(current)}$topLevelFileName">back to top</a>';

@@ -399,8 +399,10 @@ class _AstMutationCollector extends RecursiveAstVisitor<void> {
   @override
   void visitIfStatement(IfStatement node) {
     // `if (x case pattern)` is left alone: replacing the scrutinee would not
-    // be type safe.
-    if (node.caseClause == null) {
+    // be type safe. A condition that promotes a type (a null check or a type
+    // test, possibly under `&&`/`||`) is left alone too: the mutants would
+    // break Dart flow promotion.
+    if (node.caseClause == null && !_mayPromoteType(node.expression)) {
       final condition = node.expression;
       final text = _text(condition);
       _add(AstRuleIds.ifCondition, condition.offset, condition.end, '!($text)');
@@ -426,8 +428,12 @@ class _AstMutationCollector extends RecursiveAstVisitor<void> {
   @override
   void visitSetOrMapLiteral(SetOrMapLiteral node) {
     // `{}` is inferred as an empty set in a Set context and as an empty map in
-    // a Map context, so clearing both keeps the code valid.
-    if (node.elements.isNotEmpty) {
+    // a Map context, so clearing both keeps the code valid. An untyped set
+    // literal with no fixed Set/Map context would silently change type
+    // (`Set<int>` to `Map<dynamic, dynamic>`), so it is left alone.
+    final isMap = node.elements.any((element) => element is MapLiteralEntry);
+    if (node.elements.isNotEmpty &&
+        (isMap || node.typeArguments != null || _hasSetContext(node))) {
       _add(
         AstRuleIds.collectionClear,
         node.leftBracket.end,
@@ -476,5 +482,59 @@ class _AstMutationCollector extends RecursiveAstVisitor<void> {
         '${_text(second)}, ${_text(first)}',
       );
     }
+  }
+
+  /// Whether [node] is a set literal in a context that fixes its element type,
+  /// so clearing it to `{}` cannot silently change the inferred type from a
+  /// `Set` to a `Map<dynamic, dynamic>`.
+  bool _hasSetContext(SetOrMapLiteral node) {
+    final parent = node.parent;
+    if (parent is VariableDeclaration) {
+      final list = parent.parent;
+      return list is VariableDeclarationList && list.type != null;
+    }
+    if (parent is ReturnStatement) {
+      final returnType = _enclosingReturnType(parent);
+      if (returnType == null) return false;
+      final text = returnType.toSource().trim();
+      return text != 'Object' && text != 'dynamic';
+    }
+    return false;
+  }
+
+  TypeAnnotation? _enclosingReturnType(ReturnStatement statement) {
+    for (var node = statement.parent; node != null; node = node.parent) {
+      if (node is FunctionDeclaration) return node.returnType;
+      if (node is MethodDeclaration) return node.returnType;
+    }
+    return null;
+  }
+
+  /// Whether [condition] can change a variable's static type through flow
+  /// promotion (a null check or a type test, possibly under `&&`/`||`), which
+  /// a syntactic `if` condition mutation would break.
+  bool _mayPromoteType(Expression condition) {
+    if (condition is IsExpression) return true;
+    if (condition is ParenthesizedExpression) {
+      return _mayPromoteType(condition.expression);
+    }
+    if (condition is PrefixExpression &&
+        condition.operator.type == TokenType.BANG) {
+      return _mayPromoteType(condition.operand);
+    }
+    if (condition is BinaryExpression) {
+      final operator = condition.operator.type;
+      if (operator == TokenType.AMPERSAND_AMPERSAND ||
+          operator == TokenType.BAR_BAR) {
+        return _mayPromoteType(condition.leftOperand) ||
+            _mayPromoteType(condition.rightOperand);
+      }
+      if ((operator == TokenType.EQ_EQ || operator == TokenType.BANG_EQ) &&
+          (condition.leftOperand is NullLiteral ||
+              condition.rightOperand is NullLiteral)) {
+        return true;
+      }
+    }
+    return false;
   }
 }

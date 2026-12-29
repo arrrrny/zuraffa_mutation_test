@@ -85,10 +85,10 @@ String createTopLevelHtmlFile(ReportData reporter) {
 }
 
 String removeNewline(String s) {
-  if (s.endsWith('\n') || s.endsWith('\r')) {
-    return s.substring(0, s.length - 1);
-  } else if (s.endsWith('\r\n')) {
+  if (s.endsWith('\r\n')) {
     return s.substring(0, s.length - 2);
+  } else if (s.endsWith('\n') || s.endsWith('\r')) {
+    return s.substring(0, s.length - 1);
   }
   return s;
 }
@@ -113,9 +113,15 @@ String _createMutationReportList(
         '${mut.formatMutatedCodeToHTML()}</td>',
       );
 
-      rv.write('<td class="match">${mut.mutation.pattern}');
+      rv.write(
+        '<td class="match">'
+        '${escapeCharsForHtml(mut.mutation.pattern.toString())}',
+      );
       if (mut.mutation.id != null) {
-        rv.write('<span class="tooltip">Id: ${mut.mutation.id}</span>');
+        rv.write(
+          '<span class="tooltip">Id: '
+          '${escapeCharsForHtml(mut.mutation.id!)}</span>',
+        );
       }
       if (mut.killingTest != null) {
         rv.write(
@@ -290,8 +296,12 @@ String createFileReportLine(
 ) {
   final percentage = mutations > 0 ? 100.0 * detected / mutations : 100.0;
   final timeoutPercentage = mutations > 0 ? 100.0 * blocked / mutations : 0.0;
+  final hrefPath = path.startsWith('/')
+      ? './${path.replaceFirst(RegExp(r'^/+'), '')}.html'
+      : '$path.html';
+  final href = hrefPath.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
   return '''
-<tr><td class="FileLink" width="60%"><a href="$path.html">$path</a></td>
+<tr><td class="FileLink" width="60%"><a href="$href">${escapeCharsForHtml(path)}</a></td>
   <td class="ItemReport" width="10%">
   <table width="100%" cellpadding="0" border="1"><tr>
     <td class="${selectBarColor(percentage)}" width="$percentage%" height="10"></td>

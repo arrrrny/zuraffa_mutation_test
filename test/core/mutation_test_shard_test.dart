@@ -132,5 +132,26 @@ void main() {
         );
       },
     );
+
+    test('U20: repeated runMutationTest on one sharded instance re-executes the same slice', () async {
+      final run = build(shard: const Shard(1, 2));
+      await run.runMutationTest();
+      final first = executed(run);
+      expect(first, greaterThan(0), reason: 'fixture must contain mutants');
+
+      // Isolate the second run's measurement from the first: the reporter
+      // accumulator is shared across runs on one instance, so clear it and
+      // re-run the SAME instance with the SAME shard.
+      run.reporter.testedFiles.clear();
+      await run.runMutationTest();
+      final second = executed(run);
+      expect(
+        second,
+        first,
+        reason:
+            'the second run on the same sharded instance must re-execute '
+            'the same slice, not an empty one (stale _globalMutantIndex)',
+      );
+    });
   });
 }
