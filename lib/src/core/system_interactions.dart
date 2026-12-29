@@ -193,9 +193,18 @@ class SystemInteractions {
   /// SIGKILL. Each target is identified by its start time, so a pid the os
   /// recycled for an unrelated process is never killed. On Windows the tree
   /// is killed with `taskkill /T /F`.
+  ///
+  /// When [isProcessGroupLeader] is true on POSIX, [pid] is the leader of a
+  /// process group (the caller spawned it with `setsid` or a
+  /// `perl POSIX::setsid` shim, so pid == pgid): the whole group is
+  /// terminated with one negative-pgid signal instead of a `ps` snapshot,
+  /// which removes the enumeration/reparenting races of issue #142. The
+  /// `ps`-based path above remains the fallback when the flag is false, when
+  /// the host has no session launcher, and when the platform is Windows.
   Future<void> killProcessTree(
     int pid, {
     Duration grace = const Duration(seconds: 3),
+    bool isProcessGroupLeader = false,
   }) async {
     if (Platform.isWindows) {
       try {
@@ -211,6 +220,13 @@ class SystemInteractions {
         // the tree did not die within the bound: give up on the kill instead
         // of waiting on a hung taskkill
       }
+      return;
+    }
+    if (isProcessGroupLeader) {
+      // [pid] is a process-group leader: one signal to the group ends the
+      // whole tree atomically. No ps read, so a hung or broken ps cannot
+      // stall or blind the kill.
+      await _killProcessGroup(pid, grace);
       return;
     }
     final snapshot = await _processSnapshotAsync(pid);
@@ -415,6 +431,61 @@ void _sendSignal(int pid, ProcessSignal signal) {
     Process.killPid(pid, signal);
   } on ProcessException {
     // the process is already gone
+  }
+}
+
+/// Terminates the process group [pgid] (the group led by [pid], so pid == pgid
+/// for a leader spawned with `setsid`/`perl POSIX::setsid`).
+///
+/// One negative-pgid signal ends the whole tree atomically: no process-table
+/// snapshot, no enumeration, and no window where a reparented grandchild
+/// escapes (issue #142). SIGTERM goes to the group, the wait polls the group
+/// with `kill -0` until it is gone or [grace] expires, then SIGKILL escalates
+/// anything that ignored SIGTERM. Returns once the group is gone or escalated;
+/// a group that does not exist is treated as already terminated.
+Future<void> _killProcessGroup(int pgid, Duration grace) async {
+  try {
+    Process.killPid(-pgid, ProcessSignal.sigterm);
+  } on ProcessException {
+    // ESRCH: the group has no members (already reaped): nothing to kill.
+    return;
+  }
+  final deadline = DateTime.now().add(grace);
+  while (DateTime.now().isBefore(deadline)) {
+    if (!await _groupAlive(pgid)) {
+      return;
+    }
+    final remaining = deadline.difference(DateTime.now());
+    await Future<void>.delayed(
+      remaining < _killPollInterval ? remaining : _killPollInterval,
+    );
+  }
+  try {
+    Process.killPid(-pgid, ProcessSignal.sigkill);
+  } on ProcessException {
+    // the group is gone
+  }
+}
+
+/// Whether the process group [pgid] still has a member, probed with
+/// `kill -0 -- -pgid`: no `ps`, no enumeration, and the group id outlives any
+/// single member, so a reparented grandchild still counts (issue #142).
+///
+/// A missing or wedged `kill` probe reports the group as alive so the caller
+/// escalates to SIGKILL within the grace rather than polling forever — the
+/// kill stays bounded either way.
+Future<bool> _groupAlive(int pgid) async {
+  try {
+    final result = await Process.run('kill', [
+      '-0',
+      '--',
+      '-$pgid',
+    ]).timeout(const Duration(seconds: 2));
+    return result.exitCode == 0;
+  } on ProcessException {
+    return true;
+  } on TimeoutException {
+    return true;
   }
 }
 
