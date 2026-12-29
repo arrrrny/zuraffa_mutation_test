@@ -233,6 +233,11 @@ class MutationTest {
     if (concurrency < 1) {
       throw ArgumentError.value(concurrency, 'concurrency', 'must be >= 1');
     }
+    if (schemata && (concurrency > 1 || sandbox)) {
+      throw MutationError(
+        'schemata mode cannot be combined with concurrency > 1 or sandbox',
+      );
+    }
     platformFactory = platform ?? PlatformFactory();
     system = platformFactory.createSystemInteractions(
       verbose: verbose,
@@ -264,10 +269,26 @@ class MutationTest {
   ///
   /// During testing, a new process will be spawned for each given command.
   Future<bool> runMutationTest() async {
+    // Reset per-run cursor state: a second run on the same instance (e.g. a
+    // shard re-run) must not inherit the previous run's end state.
+    _globalMutantIndex = 0;
+    _continue = true;
+    _bailTriggered = false;
     await _authorizeScope();
     if (_isEmptyChangedScope) {
       system.writeLine(
         'No changed files in the selected scope; nothing to mutate.',
+      );
+      // Emit the report artifact even for an empty scope so consumers always
+      // find it (planTotal 0; a NONE format still writes nothing).
+      createReport(
+        reporter,
+        outputPath,
+        format,
+        coverage: coverageData,
+        shard: shard,
+        deterministic: deterministic,
+        planTotal: 0,
       );
       return true;
     }
@@ -382,10 +403,11 @@ class MutationTest {
         reporter,
         outputPath,
         format,
-        coverageData,
-        shard,
-        deterministic,
-        planTotal,
+        coverage: coverageData,
+        shard: shard,
+        deterministic: deterministic,
+        planTotal: planTotal,
+        scopedFiles: [for (final p in _plannedFiles) p.target.path],
       );
       if (writePerTestCoverage != null) {
         final index = perTestCoverage;

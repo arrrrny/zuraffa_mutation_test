@@ -188,6 +188,70 @@ int compute(int a, int b) {
     });
   });
 
+  group('AST engine guards uncompilable Set and flow-promotion mutants', () {
+    test('untyped set literal is not cleared', () {
+      const source = 'void f() {\n  final s = {1, 2};\n  s.add(3);\n}\n';
+      expect(_mutatedBy('builtin.ast.list.clear', source), isEmpty);
+    });
+
+    test('typed set literal is still cleared', () {
+      const source = 'void f() {\n  final s = <int>{1, 2};\n  s.add(3);\n}\n';
+      expect(_mutatedBy('builtin.ast.list.clear', source), [
+        'void f() {\n  final s = <int>{};\n  s.add(3);\n}\n',
+      ]);
+    });
+
+    test('map literal in a typed return is still cleared', () {
+      const source = "Map<String, int> f() {\n  return {'a': 1};\n}\n";
+      expect(_mutatedBy('builtin.ast.list.clear', source), [
+        'Map<String, int> f() {\n  return {};\n}\n',
+      ]);
+    });
+
+    test('null check if does not emit condition mutants', () {
+      const source =
+          'int f(int? x) {\n  if (x != null) {\n    return x.abs();\n  }\n'
+          '  return 0;\n}\n';
+      expect(_mutatedBy('builtin.ast.if.condition', source), isEmpty);
+    });
+
+    test('type test if does not emit condition mutants', () {
+      const source =
+          'int f(Object x) {\n  if (x is String) {\n    return x.length;\n  }\n'
+          '  return 0;\n}\n';
+      expect(_mutatedBy('builtin.ast.if.condition', source), isEmpty);
+    });
+
+    test(
+      'compound null check with logical and does not emit condition mutants',
+      () {
+        const source =
+            'int f(int? x) {\n  if (x != null && x.isEven) {\n'
+            '    return x.abs();\n  }\n  return 0;\n}\n';
+        expect(_mutatedBy('builtin.ast.if.condition', source), isEmpty);
+      },
+    );
+
+    test('plain bool if still emits all three condition mutants', () {
+      const source = 'void f(bool x) {\n  if (x) {\n    print(1);\n  }\n}\n';
+      final mutated = _mutatedBy('builtin.ast.if.condition', source);
+      expect(mutated, hasLength(3));
+      expect(mutated, contains(contains('if (!(x))')));
+      expect(mutated, contains(contains('if (true)')));
+      expect(mutated, contains(contains('if (false)')));
+      mutated.forEach(_expectParses);
+    });
+
+    test('plain comparison if still emits all three condition mutants', () {
+      const source =
+          'bool f(int a, int b) {\n  if (a > b) {\n    return true;\n  }\n'
+          '  return false;\n}\n';
+      final mutated = _mutatedBy('builtin.ast.if.condition', source);
+      expect(mutated, hasLength(3));
+      mutated.forEach(_expectParses);
+    });
+  });
+
   group('AST engine works with the existing filters', () {
     test('exclusions filter AST mutations', () {
       const source = 'int f(int a, int b) {\n  return a + b;\n}\n';

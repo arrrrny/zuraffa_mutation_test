@@ -81,7 +81,7 @@ void main() {
     expect(result.exitCode, isNot(0));
   }, timeout: const Timeout(Duration(minutes: 2)));
 
-  test('ast engine skips string literals end to end', () async {
+  test('both engines skip string literals end to end', () async {
     final dir = Directory.systemTemp.createTempSync('engine-cli-');
     addTearDown(() => dir.deleteSync(recursive: true));
     final source = File('${dir.path}/source.dart')
@@ -111,10 +111,10 @@ void main() {
       return result.exitCode;
     }
 
-    // The regex engine mutates the '-' inside the string literal, the mutant
-    // survives (dart --version succeeds), so the run is not successful.
-    expect(await run([]), isNot(0));
-    // The AST engine never enters the string literal: no mutants at all.
+    // The text engine skips the string literal (issue #2635): no mutants at
+    // all, so the run succeeds.
+    expect(await run([]), 0);
+    // The AST engine never enters the string literal either: no mutants.
     expect(await run(['--engine=ast']), 0);
     expect(source.readAsStringSync(), "String f() => 'webview-session';\n");
   }, timeout: const Timeout(Duration(minutes: 5)));

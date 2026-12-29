@@ -223,21 +223,36 @@ class TestRunner {
     int? killingTestDurationMs;
 
     Timer? memoryWatch;
+    var rssCheckInFlight = false;
+    var finished = false;
     if (cmd.maxMemoryMb != null) {
       memoryWatch = Timer.periodic(const Duration(milliseconds: 500), (_) {
-        if (memoryExceeded) {
+        if (memoryExceeded || rssCheckInFlight || finished) {
           return;
         }
-        final rssKb = system.processTreeRssKb(process.pid);
-        if (rssKb == null || rssKb <= cmd.maxMemoryMb! * 1024) {
-          return;
-        }
-        memoryExceeded = true;
-        system.writeLine(
-          'Memory limit of ${cmd.maxMemoryMb} MB exceeded (${rssKb ~/ 1024} MB). '
-          'Killing process tree with pid: ${process.pid}.',
-        );
-        unawaited(killTree());
+        rssCheckInFlight = true;
+        // Async read: a hung ps must never freeze the isolate. The in-flight
+        // guard serializes overlapping ticks so one hung ps cannot spawn a
+        // fresh ps on every 500ms tick.
+        unawaited(() async {
+          try {
+            final rssKb = await system.processTreeRssKbAsync(process.pid);
+            if (finished ||
+                memoryExceeded ||
+                rssKb == null ||
+                rssKb <= cmd.maxMemoryMb! * 1024) {
+              return;
+            }
+            memoryExceeded = true;
+            system.writeLine(
+              'Memory limit of ${cmd.maxMemoryMb} MB exceeded (${rssKb ~/ 1024} MB). '
+              'Killing process tree with pid: ${process.pid}.',
+            );
+            unawaited(killTree());
+          } finally {
+            rssCheckInFlight = false;
+          }
+        }());
       });
     }
     Timer? stallWatch;
@@ -339,6 +354,7 @@ class TestRunner {
     } finally {
       memoryWatch?.cancel();
       stallWatch?.cancel();
+      finished = true;
       _started = false;
     }
 

@@ -2,6 +2,8 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
+import 'dart:convert';
+
 import 'package:zuraffa_mutation_test/src/reports/create_report.dart';
 import 'package:zuraffa_mutation_test/src/reports/report_formats.dart';
 import 'package:test/test.dart';
@@ -97,5 +99,35 @@ void main() {
       expect(mock.argPaths[5], 'fake_dir/mutation-test.junit.xml');
       expect(mock.argPaths[6], 'fake_dir/mutation-test-report.json');
     });
+  });
+
+  test('json forwards scopedFiles for JSON and ALL', () {
+    final data = createTestData();
+    final mock = data.system as MockSystemInteractions;
+
+    createReport(
+      data,
+      'fake_dir',
+      ReportFormat.JSON,
+      scopedFiles: const ['path.dart', 'unvisited.dart'],
+    );
+    final doc = jsonDecode(mock.argTexts.last) as Map<String, dynamic>;
+    final files = (doc['files'] as List).cast<Map<String, dynamic>>();
+    final unvisited = files.firstWhere((f) => f['path'] == 'unvisited.dart');
+    expect(unvisited['total'], 0);
+    expect(unvisited['detected'], 0);
+
+    createReport(
+      data,
+      'fake_dir2',
+      ReportFormat.ALL,
+      scopedFiles: const ['path.dart', 'unvisited.dart'],
+    );
+    final allDoc = jsonDecode(mock.argTexts.last) as Map<String, dynamic>;
+    final allFiles = (allDoc['files'] as List).cast<Map<String, dynamic>>();
+    expect(
+      allFiles.firstWhere((f) => f['path'] == 'unvisited.dart')['total'],
+      0,
+    );
   });
 }

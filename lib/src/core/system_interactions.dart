@@ -137,6 +137,28 @@ class SystemInteractions {
       return null;
     }
     final lines = _runPs(['-ax', '-o', 'pid=,ppid=,rss=']);
+    return _sumTreeRssKb(pid, lines);
+  }
+
+  /// Asynchronous counterpart of [processTreeRssKb]: never blocks the isolate
+  /// and returns null when the process table cannot be read within its timeout
+  /// (a hung `ps`) or when the platform has no POSIX process table.
+  Future<int?> processTreeRssKbAsync(int pid) async {
+    if (!supportsPosixProcessTable) {
+      return null;
+    }
+    final lines = await _runPsAsync(['-ax', '-o', 'pid=,ppid=,rss=']);
+    if (lines == null) {
+      return null;
+    }
+    return _sumTreeRssKb(pid, lines);
+  }
+
+  /// Sums the resident set size of [pid] and all of its descendants from one
+  /// `ps -ax -o pid=,ppid=,rss=` table, or null when the table is empty or
+  /// unparseable. Shared by the synchronous and asynchronous reads so both
+  /// compute the same total.
+  int? _sumTreeRssKb(int pid, List<String> lines) {
     if (lines.isEmpty) {
       return null;
     }
@@ -177,9 +199,17 @@ class SystemInteractions {
   }) async {
     if (Platform.isWindows) {
       try {
-        await Process.run('taskkill', ['/PID', '$pid', '/T', '/F']);
+        await Process.run('taskkill', [
+          '/PID',
+          '$pid',
+          '/T',
+          '/F',
+        ]).timeout(const Duration(seconds: 10));
       } on ProcessException {
         // the process tree is already gone
+      } on TimeoutException {
+        // the tree did not die within the bound: give up on the kill instead
+        // of waiting on a hung taskkill
       }
       return;
     }
@@ -424,6 +454,9 @@ Future<List<String>?> _runPsAsync(
   } on ProcessException {
     return null;
   }
+  // Drain stderr immediately: a ps that writes a lot to stderr must not fill
+  // the pipe and block while the stdout read is pending.
+  unawaited(process.stderr.drain<void>().catchError((Object _) {}));
   final output = process.stdout
       .transform(Utf8Decoder(allowMalformed: true))
       .toList()

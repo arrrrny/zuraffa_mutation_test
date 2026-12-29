@@ -482,6 +482,120 @@ wait
     );
   }, timeout: const Timeout(Duration(seconds: 60)));
 
+  test(
+    'U99j: a hung ps under an active memory watchdog does not freeze the run',
+    () async {
+      final dir = Directory.systemTemp.createTempSync('zmt_issue117_');
+      addTearDown(() {
+        Process.runSync('pkill', ['-f', p.join(dir.path, 'fakebin')]);
+        if (dir.existsSync()) {
+          dir.deleteSync(recursive: true);
+        }
+      });
+      final fakeBin = p.join(dir.path, 'fakebin');
+      Directory(fakeBin).createSync();
+      // Every ps call hangs (the frozen CI process-table read): the memory
+      // watchdog must read the table asynchronously, timing out in 3s without
+      // blocking the isolate. Unfixed code freezes in the synchronous ps read
+      // and the run never finishes inside the bound.
+      File(p.join(fakeBin, 'ps'))
+          .writeAsStringSync('#!/bin/sh\nexec sleep 20\n');
+      Process.runSync('chmod', ['+x', p.join(fakeBin, 'ps')]);
+      final driver = r'''
+import 'dart:async';
+import 'dart:io';
+
+import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
+import 'package:zuraffa_mutation_test/src/core/core.dart';
+import 'package:zuraffa_mutation_test/zuraffa_mutation_test.dart';
+
+void main() async {
+  stdout.writeln('D: before run');
+  final system = SystemInteractions(false, false);
+  final config = Configuration(system, false);
+  final cmd = Command('hang', 'sh', ['-c', 'sleep 6']);
+  cmd.timeout = const Duration(seconds: 12);
+  cmd.maxMemoryMb = 100000; // watchdog active; the cap never exceeds
+  config.commands.add(cmd);
+  final stopwatch = Stopwatch()..start();
+  final timer = Timer(const Duration(seconds: 12), () {
+    stdout.writeln('DRIVER_HANG: run() did not return in 12s');
+    exit(3);
+  });
+  final report = await (TestRunner()..allowLocalFull = true).run(
+    config,
+    system,
+    outputOnFailure: false,
+  );
+  timer.cancel();
+  stopwatch.stop();
+  stdout.writeln('E: after run RESULT=${report.result} ELAPSED=${stopwatch.elapsed.inSeconds}s');
+  final ok = report.result != TestResult.Timeout &&
+      stopwatch.elapsed < const Duration(seconds: 15);
+  // Let a watchdog read dispatched before the run ended time out and get
+  // killed, so the fake ps does not outlive the driver.
+  await Future<void>.delayed(const Duration(seconds: 4));
+  exit(ok ? 0 : 1);
+}
+''';
+      final driverPath = p.join(dir.path, 'driver117.dart');
+      File(driverPath).writeAsStringSync(driver);
+      final pkgConfig = p.join(
+        Directory.current.path,
+        '.dart_tool',
+        'package_config.json',
+      );
+      // Compile the driver to a fresh exe first: `dart run` can reuse a
+      // package kernel compiled before the fix, which would silently run the
+      // old synchronous watchdog and make this test lie. The exe embeds the
+      // current sources. The driver gets the hung ps first on PATH and runs
+      // the real TestRunner against it; the fixed watchdog finishes in ~6s,
+      // unfixed code freezes in the synchronous ps read and never finishes.
+      final exePath = '$driverPath.exe';
+      final build = await Process.run('dart', [
+        'compile',
+        'exe',
+        driverPath,
+        '--packages=$pkgConfig',
+        '-o',
+        exePath,
+      ]);
+      expect(
+        build.exitCode,
+        0,
+        reason: 'driver build failed: ${build.stdout} ${build.stderr}',
+      );
+      final proc = await Process.start('bash', [
+        '-c',
+        'PATH=$fakeBin:\$PATH "$exePath"',
+      ]);
+      final outBytes = <int>[];
+      proc.stdout.listen((d) => outBytes.addAll(d));
+      proc.stderr.listen((d) => outBytes.addAll(d));
+      final completed = await proc.exitCode.timeout(
+        const Duration(seconds: 25),
+        onTimeout: () {
+          proc.kill();
+          return -1;
+        },
+      );
+      expect(
+        completed,
+        0,
+        reason:
+            'the memory watchdog must not block on a hung ps; unfixed code '
+            'freezes the isolate in the synchronous ps read\n'
+            'driver output: ${String.fromCharCodes(outBytes)}',
+      );
+      expect(
+        String.fromCharCodes(outBytes),
+        contains('ELAPSED='),
+        reason: 'the driver must report its elapsed time',
+      );
+    },
+    timeout: const Timeout(Duration(seconds: 60)),
+  );
+
   test('U105: a command without a timeout is bounded by the default and the '
       'sweep completes instead of waiting forever', () async {
     final dir = Directory.systemTemp.createTempSync('zmt_issue105_');

@@ -2,8 +2,12 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
 import 'package:zuraffa_mutation_test/src/configuration/path_matcher.dart';
 import 'package:zuraffa_mutation_test/src/core/import_graph.dart';
+import 'package:zuraffa_mutation_test/src/core/system_interactions.dart';
 import 'package:test/test.dart';
 
 import 'mock_system_interactions.dart';
@@ -307,4 +311,122 @@ export 'c.dart';
       },
     );
   });
+
+  group('projectRoot resolution', () {
+    test('reads lib/test under projectRoot, not the CWD-relative defaults', () {
+      final mock = MockSystemInteractions()..useRealFileSystem = false;
+      mock.rvFileContents.addAll({
+        'proj/pubspec.yaml': 'name: pkg\n',
+        'proj/lib/a.dart': "import 'b.dart';",
+        'proj/lib/b.dart': 'int b = 1;',
+        'proj/test/a_test.dart': "import 'package:pkg/a.dart';",
+        // CWD-relative decoys the unfixed code would read instead
+        'pubspec.yaml': 'name: decoy\n',
+        'lib/decoy.dart': 'int decoy() => 0;',
+        'test/decoy_test.dart': 'void main() {}',
+      });
+      mock.rvDirectories.addAll({
+        'proj',
+        'proj/lib',
+        'proj/test',
+        'lib',
+        'test',
+      });
+      mock.rvDirectoryContents.addAll({
+        'proj/lib': ['proj/lib/a.dart', 'proj/lib/b.dart'],
+        'proj/test': ['proj/test/a_test.dart'],
+        'lib': ['lib/decoy.dart'],
+        'test': ['test/decoy_test.dart'],
+      });
+      final graph = ImportGraph(mock, packageName: 'pkg', projectRoot: 'proj');
+      graph.addTestRoot('proj/test');
+      graph.build();
+      expect(graph.testFiles, ['proj/test/a_test.dart']);
+      expect(graph.impactedTests('proj/lib/a.dart'), ['proj/test/a_test.dart']);
+      expect(graph.testFiles, isNot(contains('test/decoy_test.dart')));
+      expect(graph.testFiles, isNot(contains('lib/decoy.dart')));
+    });
+
+    test('a foreign Directory.current outside projectRoot is not read', () {
+      final project = Directory.systemTemp.createTempSync('zmt-ig-project-');
+      final decoy = Directory.systemTemp.createTempSync('zmt-ig-decoy-');
+      _writeFile('${project.path}/pubspec.yaml', 'name: pkg\n');
+      _writeFile(
+        '${project.path}/lib/a.dart',
+        "import 'b.dart';\nint a() => 1;",
+      );
+      _writeFile('${project.path}/lib/b.dart', 'int b() => 2;');
+      _writeFile(
+        '${project.path}/test/a_test.dart',
+        "import 'package:pkg/a.dart';\nvoid main() {}",
+      );
+      _writeFile('${decoy.path}/pubspec.yaml', 'name: decoy\n');
+      _writeFile('${decoy.path}/lib/decoy.dart', 'int decoy() => 0;');
+      _writeFile('${decoy.path}/test/decoy_test.dart', 'void main() {}');
+      final original = Directory.current.path;
+      Directory.current = decoy;
+      try {
+        final system = SystemInteractions(false, false);
+        final graph = ImportGraph(
+          system,
+          packageName: 'pkg',
+          projectRoot: project.path,
+        );
+        graph.addTestRoot(p.join(project.path, 'test'));
+        graph.build();
+        expect(graph.testFiles, [p.join(project.path, 'test/a_test.dart')]);
+        expect(graph.impactedTests(p.join(project.path, 'lib/a.dart')), [
+          p.join(project.path, 'test/a_test.dart'),
+        ]);
+        expect(
+          graph.testFiles,
+          isNot(contains(p.join(decoy.path, 'test/decoy_test.dart'))),
+        );
+      } finally {
+        Directory.current = original;
+        project.deleteSync(recursive: true);
+        decoy.deleteSync(recursive: true);
+      }
+    });
+  });
+
+  group('regression: analyzer directive parsing (issue 124)', () {
+    test('conditional import drops the comparison literal', () {
+      final directives = parseDartDirectives(
+        "import 'a.dart' if (dart.library.io == 'true') 'b.dart';\n",
+      );
+      expect(directives.dependencies, ['a.dart', 'b.dart']);
+    });
+
+    test(
+      'annotation with nested interpolation quotes invents no directives',
+      () {
+        final directives = parseDartDirectives(
+          "@Meta('\${'import 'fake.dart''}');\nimport 'real.dart';\n",
+        );
+        expect(directives.dependencies, ['real.dart']);
+      },
+    );
+
+    test('annotation with nested interpolation quotes drops no directives', () {
+      final directives = parseDartDirectives(
+        "@Meta('\${foo('bar')}')\npart 'p.dart';\n",
+      );
+      expect(directives.parts, ['p.dart']);
+      expect(directives.dependencies, ['p.dart']);
+    });
+
+    test('non-directive import inside an interpolation yields no edge', () {
+      final directives = parseDartDirectives(
+        "final s = '\${foo('import \\'fake.dart\\'')}';\n",
+      );
+      expect(directives.dependencies, isEmpty);
+    });
+  });
+}
+
+void _writeFile(String path, String text) {
+  final file = File(path);
+  file.parent.createSync(recursive: true);
+  file.writeAsStringSync(text);
 }

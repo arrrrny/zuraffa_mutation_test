@@ -299,6 +299,24 @@ void main() {
       expect(mock.argTexts[0].length, versionOffset(8167));
       expect(mock.argTexts[1].length, versionOffset(9041));
     });
+
+    group('XML escaping', () {
+      test('escapes quotes and angle brackets in document and file name attributes', () {
+        final reporter = ReportData(true, MockSystemInteractions());
+        reporter.addInputFile('a&b<c>"d.xml');
+        reporter.startFileTest('e<f>&g.dart', 'var x = 0;\n');
+        reporter.addTestReport(
+          'e<f>&g.dart',
+          MutatedLine(1, 0, 5, 'var x = 0;', 'var x = -0;', Mutation(0, '0')),
+          TestReport(TestResult.Detected),
+        );
+        final xml = createXMLReport(reporter);
+        expect(xml.contains('document="a&amp;b&lt;c&gt;&quot;d.xml"'), true);
+        expect(xml.contains('name="e&lt;f&gt;&amp;g.dart"'), true);
+        expect(xml.contains('document="a&b<c>"d.xml"'), false);
+        expect(xml.contains('name="e<f>&g.dart"'), false);
+      });
+    });
   });
 }
 

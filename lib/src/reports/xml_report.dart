@@ -39,11 +39,11 @@ String createXMLReport(ReportData data, [SystemInteractions? system]) {
   text.write('<result rating="${data.rating}" success="${data.success}"/>\n');
   text.write('<rules>\n');
   for (final element in data.inputFiles) {
-    text.write('<ruleset document="$element"/>');
+    text.write('<ruleset document="${convertToXML(element)}"/>');
   }
   text.write('</rules>\n');
   data.testedFiles.forEach((key, value) {
-    text.write('<file name="$key">\n');
+    text.write('<file name="${convertToXML(key)}">\n');
     for (final mut in value.undetectedMutations) {
       text.write('<mutation line="${mut.line}">\n');
       text.write('<original>${convertToXML(mut.original)}</original>\n');

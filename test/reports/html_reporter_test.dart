@@ -70,6 +70,48 @@ void main() {
       htmlSourceFileReportWithCoverage.substring(start2),
     );
   });
+
+  test('HTML report escapes mutation pattern and id', () {
+    final file = FileMutationResults('path.dart', 'var x = 0;\n');
+    file.detectedMutations.add(
+      MutatedLine(
+        1,
+        0,
+        5,
+        'var x = 0;',
+        'var x = -0;',
+        Mutation(0, 'a<b&c>d', id: 'id<&>"q'),
+      ),
+    );
+    final result = createMutationList(1, file);
+    expect(result.contains('a&lt;b&amp;c&gt;d'), true);
+    expect(result.contains('Id: id&lt;&amp;&gt;"q'), true);
+    expect(result.contains('a<b&c>d'), false);
+    expect(result.contains('id<&>"q'), false);
+  });
+
+  test('removeNewline strips a trailing CRLF', () {
+    expect(removeNewline('hello\r\n'), 'hello');
+    expect(removeNewline('hello\n'), 'hello');
+    expect(removeNewline('hello\r'), 'hello');
+    expect(removeNewline('hello'), 'hello');
+  });
+
+  test(
+    'createFileReportLine makes an absolute path href relative and escaped',
+    () {
+      final line = createFileReportLine('/tmp/<x>&y.dart', 1, 1, 0);
+      expect(line.contains('/tmp/&lt;x&gt;&amp;y.dart'), true);
+      expect(line.contains('href="./tmp/<x>&amp;y.dart.html"'), true);
+      expect(line.contains('href="/tmp/'), false);
+    },
+  );
+
+  test('createFileReportLine keeps a relative path href relative', () {
+    final line = createFileReportLine('path.dart', 1, 1, 0);
+    expect(line.contains('href="path.dart.html"'), true);
+    expect(line.contains('href="/path.dart.html"'), false);
+  });
 }
 
 final emptyTopLevel =

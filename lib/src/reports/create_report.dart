@@ -19,12 +19,13 @@ import 'package:zuraffa_mutation_test/src/reports/xunit_report.dart';
 void createReport(
   ReportData results,
   String outputPath,
-  ReportFormat format, [
+  ReportFormat format, {
   ProjectLineCoverage? coverage,
   Shard? shard,
   bool deterministic = false,
   int? planTotal,
-]) {
+  List<String> scopedFiles = const [],
+}) {
   writeCommandLineReport(results, results.system);
   results.sort();
   switch (format) {
@@ -63,6 +64,7 @@ void createReport(
         shard: shard,
         deterministic: deterministic,
         planTotal: planTotal,
+        scopedFiles: scopedFiles,
       );
       break;
     case ReportFormat.ALL:
@@ -88,6 +90,7 @@ void createReport(
         shard: shard,
         deterministic: deterministic,
         planTotal: planTotal,
+        scopedFiles: scopedFiles,
       );
       break;
   }
