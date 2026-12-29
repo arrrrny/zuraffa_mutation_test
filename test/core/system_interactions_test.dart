@@ -178,6 +178,169 @@ void main() {
     );
   });
 
+  group('process-group kill (issue #142)', () {
+    test(
+      'U13: isProcessGroupLeader false keeps the ps path — a hung ps still '
+      'kills the direct child, bounded, and leaves the grandchild to the '
+      'ps limitation the pgid path fixes',
+      () async {
+        final dir = Directory.systemTemp.createTempSync('zmt142_u13_');
+        addTearDown(() => dir.deleteSync(recursive: true));
+        final script = _hangTreeScript(dir);
+        final bin = _hangingPsBin();
+        addTearDown(() => Directory(bin).deleteSync(recursive: true));
+        final driver = _pgidKillDriver();
+        final result = await _runDriver(
+          driver,
+          binDir: bin,
+          hangScript: script,
+          usePgid: false,
+          timeout: const Duration(seconds: 40),
+        );
+        expect(
+          result.code,
+          0,
+          reason: 'the ps fallback must not freeze: ${result.output}',
+        );
+        expect(
+          result.output,
+          contains('shAlive=false'),
+          reason: 'the direct child must still be killed by the ps path',
+        );
+        // Negative control: with the ps path and a hung ps the grandchild
+        // survives — the exact limitation the process-group path (U14) fixes.
+        // Asserted so the flag cannot silently stop selecting the ps path.
+        expect(
+          result.output,
+          contains('sleepAlive=true'),
+          reason:
+              'false must keep the ps path, which a hung ps cannot '
+              'navigate to the grandchild (issue #142 motivation)',
+        );
+      },
+      skip: _posixOnly,
+      timeout: const Timeout(Duration(seconds: 60)),
+    );
+
+    test(
+      'U14: the pgid kill reaps a TERM-ignoring child and grandchild even '
+      'when ps hangs',
+      () async {
+        final dir = Directory.systemTemp.createTempSync('zmt142_u14_');
+        addTearDown(() => dir.deleteSync(recursive: true));
+        final script = _hangTreeScript(dir);
+        final bin = _hangingPsBin();
+        addTearDown(() => Directory(bin).deleteSync(recursive: true));
+        final driver = _pgidKillDriver();
+        final result = await _runDriver(
+          driver,
+          binDir: bin,
+          hangScript: script,
+          usePgid: true,
+          timeout: const Duration(seconds: 40),
+        );
+        expect(
+          result.code,
+          0,
+          reason:
+              'the pgid kill must reap the whole tree with ps hung: '
+              '${result.output}',
+        );
+        expect(
+          result.output,
+          contains('shAlive=false'),
+          reason: 'the direct child must be reaped',
+        );
+        expect(
+          result.output,
+          contains('sleepAlive=false'),
+          reason: 'the grandchild must be reaped without needing ps',
+        );
+        final elapsedMatch = RegExp(r'elapsed=(\d+)').firstMatch(result.output);
+        expect(
+          elapsedMatch,
+          isNotNull,
+          reason:
+              'driver must print elapsed: '
+              '${result.output}',
+        );
+        expect(
+          int.parse(elapsedMatch!.group(1)!),
+          lessThan(10),
+          reason:
+              'the pgid kill must finish within 10s without paying the '
+              'ps timeout',
+        );
+      },
+      skip: _posixOnly,
+      timeout: const Timeout(Duration(seconds: 60)),
+    );
+
+    test(
+      'U15: an intermediate parent that exits before the kill does not '
+      'orphan its grandchild — it stays in the same process group and is '
+      'reaped by the pgid kill',
+      () async {
+        final dir = Directory.systemTemp.createTempSync('zmt142_u15_');
+        // The leader forks the grandchild and exits first; the grandchild is
+        // reparented to init but stays in the leader's process group.
+        final leader = await Process.start('setsid', [
+          '--',
+          'sh',
+          '-c',
+          'sleep 300 & echo \$! > "\$1/sleep.pid"; exit',
+          'sh',
+          dir.path,
+        ]);
+        addTearDown(() {
+          // Clean up a red run's leftover group by its pgid (the leader pid).
+          if (_isAlive(leader.pid)) {
+            Process.runSync('kill', ['-KILL', '--', '-${leader.pid}']);
+          }
+          if (dir.existsSync()) dir.deleteSync(recursive: true);
+        });
+        int? sleepPid;
+        final spawned = await _waitFor(() {
+          final pidFile = File(p.join(dir.path, 'sleep.pid'));
+          if (!pidFile.existsSync()) return false;
+          final pid = int.tryParse(pidFile.readAsStringSync().trim());
+          if (pid != null) sleepPid = pid;
+          return pid != null;
+        });
+        expect(spawned, isTrue, reason: 'the grandchild must be spawned');
+        expect(sleepPid, isNotNull, reason: 'the grandchild pid must be read');
+        final gc = sleepPid!;
+        expect(
+          await _waitFor(() => !_isAlive(leader.pid)),
+          isTrue,
+          reason: 'the leader must exit before the kill',
+        );
+        await leader.exitCode; // reap the exited leader
+        expect(
+          _isAlive(gc),
+          isTrue,
+          reason: 'the reparented grandchild must still be alive pre-kill',
+        );
+        final system = SystemInteractions(false, false);
+        await system.killProcessTree(
+          leader.pid,
+          grace: const Duration(seconds: 3),
+          isProcessGroupLeader: true,
+        );
+        expect(
+          await _waitFor(() => !_isAlive(gc)),
+          isTrue,
+          reason: 'the reparented grandchild must die with its process group',
+        );
+        if (_isAlive(gc)) {
+          Process.killPid(gc, ProcessSignal.sigkill);
+        }
+      },
+      skip: _posixOnly,
+      timeout: const Timeout(Duration(seconds: 60)),
+    );
+  });
+
   group('parseProcessIdentities', () {
     test('U22: maps pids to start times and skips malformed lines', () {
       final identities = parseProcessIdentities([
@@ -359,4 +522,120 @@ Future<bool> _waitFor(
     await Future<void>.delayed(const Duration(milliseconds: 100));
   }
   return condition();
+}
+
+/// Writes a hang script that forks a `sleep 300` grandchild and ignores
+/// SIGTERM, and returns its path (the caller owns cleanup).
+String _hangTreeScript(Directory dir) {
+  final script = p.join(dir.path, 'hang.sh');
+  File(script).writeAsStringSync(r'''#!/bin/sh
+trap "" TERM
+D=$(dirname "$0")
+echo $$ > "$D/sh.pid"
+sleep 300 &
+echo $! > "$D/sleep.pid"
+wait
+''');
+  Process.runSync('chmod', ['+x', script]);
+  return script;
+}
+
+/// A directory whose `ps` hangs, so any path that enumerates the tree through
+/// `ps` stalls — the issue #142 condition the pgid path must survive.
+String _hangingPsBin() {
+  final bin = Directory.systemTemp.createTempSync('zmt142_bin_');
+  File(p.join(bin.path, 'ps')).writeAsStringSync('#!/bin/sh\nsleep 300\n');
+  Process.runSync('chmod', ['+x', p.join(bin.path, 'ps')]);
+  return bin.path;
+}
+
+/// A driver that spawns the hang tree from `HANG_SCRIPT`, kills it through
+/// [SystemInteractions.killProcessTree] with the pgid flag taken from
+/// `USE_PGID`, and prints whether each pid survived and how long the kill
+/// took. It reaps any leftovers itself, so it is safe to run on the red
+/// (pre-fix) build where the kill does not land.
+String _pgidKillDriver() {
+  return r'''
+import 'dart:io';
+import 'package:path/path.dart' as p;
+import 'package:zuraffa_mutation_test/src/core/system_interactions.dart';
+
+void main() async {
+  final script = Platform.environment['HANG_SCRIPT']!;
+  final dir = p.dirname(script);
+  final usePgid = Platform.environment['USE_PGID'] == '1';
+  // Spawn via setsid ONLY for the pgid path (U14) so the target is a genuine
+  // process-group leader (pid == pgid); the ps-path control (U13, false) uses
+  // a plain child, which is what the ps branch expects.
+  final target = await Process.start(
+    usePgid ? 'setsid' : 'sh',
+    usePgid ? ['--', 'sh', script] : [script],
+  );
+  await Future<void>.delayed(const Duration(milliseconds: 400));
+  final system = SystemInteractions(false, false);
+  final watch = Stopwatch()..start();
+  await system.killProcessTree(
+    target.pid,
+    grace: const Duration(seconds: 3),
+    isProcessGroupLeader: usePgid,
+  );
+  watch.stop();
+  bool alive(String f) {
+    final pid = int.tryParse(File(f).readAsStringSync().trim()) ?? -1;
+    return pid > 0 && Process.runSync('kill', ['-0', '$pid']).exitCode == 0;
+  }
+
+  final shAlive = alive(p.join(dir, 'sh.pid'));
+  final sleepAlive = alive(p.join(dir, 'sleep.pid'));
+  print('elapsed=${watch.elapsed.inSeconds}s '
+      'shAlive=$shAlive sleepAlive=$sleepAlive');
+  if (shAlive) {
+    Process.runSync('kill', ['-KILL', File(p.join(dir, 'sh.pid')).readAsStringSync().trim()]);
+  }
+  if (sleepAlive) {
+    Process.runSync('kill', ['-KILL', File(p.join(dir, 'sleep.pid')).readAsStringSync().trim()]);
+  }
+  exit(0);
+}
+''';
+}
+
+/// Runs [driver] as a subprocess with [binDir] first on PATH (its hanging
+/// `ps` is what a ps-based kill would hit), `HANG_SCRIPT` pointing at
+/// [hangScript], and `USE_PGID` set to [usePgid], returning the exit code and
+/// combined output. The temp driver dir is cleaned up; the caller owns
+/// [binDir] and the hang script's directory.
+Future<({int code, String output})> _runDriver(
+  String driver, {
+  required String binDir,
+  required String hangScript,
+  required bool usePgid,
+  required Duration timeout,
+}) async {
+  final dir = Directory.systemTemp.createTempSync('zmt142_run_');
+  final driverPath = p.join(dir.path, 'driver.dart');
+  File(driverPath).writeAsStringSync(driver);
+  final pkgConfig = p.join(
+    Directory.current.path,
+    '.dart_tool',
+    'package_config.json',
+  );
+  final pgidFlag = usePgid ? '1' : '0';
+  final proc = await Process.start('bash', [
+    '-c',
+    'PATH=$binDir:\$PATH HANG_SCRIPT=$hangScript USE_PGID=$pgidFlag '
+        'dart --packages=$pkgConfig run "$driverPath"',
+  ]);
+  final out = <int>[];
+  proc.stdout.listen((d) => out.addAll(d));
+  proc.stderr.listen((d) => out.addAll(d));
+  final code = await proc.exitCode.timeout(
+    timeout,
+    onTimeout: () {
+      proc.kill();
+      return -1;
+    },
+  );
+  if (dir.existsSync()) dir.deleteSync(recursive: true);
+  return (code: code, output: String.fromCharCodes(out));
 }

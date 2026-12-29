@@ -197,14 +197,24 @@ class TestRunner {
       throw MutationError(GitMutationScopePolicy.localFullRefusal);
     }
     _starting = true;
+    // POSIX: spawn the command in a new session/process group when a launcher
+    // exists, so the child pid is the pgid and the timeout/abort kill can
+    // signal the whole tree with one negative-pgid signal (issue #142). With
+    // no launcher (Windows, or a host without setsid/perl) spawn directly and
+    // keep the existing ps-based tree kill.
+    final launcher = _processLauncher;
+    final inNewSession = launcher != null && !Platform.isWindows;
     final process = await Process.start(
-      cmd.command,
-      arguments,
+      launcher?.executable ?? cmd.command,
+      launcher == null
+          ? arguments
+          : [...launcher.prefix, cmd.command, ...arguments],
       workingDirectory: workingDirectory,
       environment: environment,
-      runInShell: Platform.isWindows,
+      runInShell: Platform.isWindows && !inNewSession,
     );
     _pid = process.pid;
+    _processGroupLeader = inNewSession;
     _system = system;
     _started = true;
     _treeKill = null;
@@ -213,7 +223,10 @@ class TestRunner {
     // One kill future per run: the abort, early termination, timeout,
     // memory and stall paths must never signal the same pid twice.
     Future<void> killTree() {
-      return _treeKill ??= system.killProcessTree(process.pid);
+      return _treeKill ??= system.killProcessTree(
+        process.pid,
+        isProcessGroupLeader: inNewSession,
+      );
     }
 
     if (_killRequested) {
@@ -433,7 +446,53 @@ class TestRunner {
     return allowLocalFull || decision != null;
   }
 
+  static _SessionLauncher? _launcherCache;
+  static bool _launcherProbed = false;
+
+  /// The POSIX session/process-group launcher, probed once per process and
+  /// cached, or null when neither `setsid` nor a `perl POSIX::setsid` shim
+  /// exists. Null makes the runner spawn directly and keep the ps-based tree
+  /// kill (issue #142).
+  static _SessionLauncher? get _processLauncher {
+    if (_launcherProbed) return _launcherCache;
+    _launcherProbed = true;
+    if (Platform.isWindows) return _launcherCache = null;
+    if (_onPath('setsid')) {
+      // setsid execs the command in a new session in place, so the child pid
+      // is the session/process-group id.
+      return _launcherCache = _SessionLauncher('setsid', const ['--']);
+    }
+    if (_onPath('perl')) {
+      // macOS fallback: perl's POSIX::setsid() then exec in place, the same
+      // pid == pgid guarantee, with no compiled helper and no new dependency.
+      return _launcherCache = _SessionLauncher('perl', const [
+        '-MPOSIX',
+        '-e',
+        'POSIX::setsid() or die; exec @ARGV',
+        '--',
+      ]);
+    }
+    return _launcherCache = null;
+  }
+
+  static bool _onPath(String name) {
+    final path = Platform.environment['PATH'] ?? '';
+    for (final directory in path.split(':')) {
+      if (directory.isEmpty) continue;
+      final file = File('$directory/$name');
+      try {
+        if (file.existsSync() && (file.statSync().mode & 0x111) != 0) {
+          return true;
+        }
+      } on FileSystemException {
+        // not present or not executable here
+      }
+    }
+    return false;
+  }
+
   int _pid = 0;
+  bool _processGroupLeader = false;
   bool _started = false;
   bool _starting = false;
   bool _killRequested = false;
@@ -456,7 +515,10 @@ class TestRunner {
     if (system == null) {
       return false;
     }
-    _treeKill ??= system.killProcessTree(_pid);
+    _treeKill ??= system.killProcessTree(
+      _pid,
+      isProcessGroupLeader: _processGroupLeader,
+    );
     return true;
   }
 
@@ -466,6 +528,15 @@ class TestRunner {
   Future<void> whenKilled() async {
     await _treeKill;
   }
+}
+
+/// A POSIX launcher that runs [executable] with [prefix] in a new
+/// session/process group, so the spawned child's pid is its pgid.
+class _SessionLauncher {
+  const _SessionLauncher(this.executable, this.prefix);
+
+  final String executable;
+  final List<String> prefix;
 }
 
 /// Captures stream output while retaining at most the last 64 KiB of text,
