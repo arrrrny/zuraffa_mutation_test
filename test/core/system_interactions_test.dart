@@ -264,6 +264,33 @@ void main() {
       final rss = _WindowsSystemInteractions().processTreeRssKb(pid);
       expect(rss, isNull);
     });
+
+    test(
+      'U33b: processTreeRssKbAsync measures a live process tree',
+      () async {
+        final process = await Process.start('sh', ['-c', 'sleep 60 & wait']);
+        addTearDown(() {
+          if (_isAlive(process.pid)) {
+            Process.killPid(process.pid, ProcessSignal.sigkill);
+          }
+        });
+        final rss = await SystemInteractions(
+          false,
+          true,
+        ).processTreeRssKbAsync(process.pid);
+        expect(rss, isNotNull);
+        expect(rss! > 0, isTrue);
+      },
+      skip: _posixOnly,
+      timeout: const Timeout(Duration(seconds: 30)),
+    );
+
+    test('U34b: the async Windows guard returns null without invoking ps', () async {
+      // pid exists on every host: without the guard the async POSIX ps call
+      // would answer a non-null resident size even under the Windows override.
+      final rss = await _WindowsSystemInteractions().processTreeRssKbAsync(pid);
+      expect(rss, isNull);
+    });
   });
 
   group('process snapshot', () {
