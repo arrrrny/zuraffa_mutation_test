@@ -86,6 +86,30 @@ class _Intervals {
     }
     return position < ends[result];
   }
+
+  /// True when [start, end) overlaps any interval in this merged set.
+  ///
+  /// Assumes [starts]/[ends] are sorted with ascending, merged ends (true
+  /// because `_fromMatches`/`_mergeStarts` merge overlapping intervals).
+  /// Binary-searches the leftmost interval with `ends[mid] > start` and
+  /// checks whether it begins before [end].
+  bool overlaps(int start, int end) {
+    if (starts.isEmpty) return false;
+    if (end <= start) return contains(start);
+    var lo = 0;
+    var hi = starts.length - 1;
+    var candidate = starts.length;
+    while (lo <= hi) {
+      final mid = (lo + hi) >> 1;
+      if (ends[mid] > start) {
+        candidate = mid;
+        hi = mid - 1;
+      } else {
+        lo = mid + 1;
+      }
+    }
+    return candidate < starts.length && starts[candidate] < end;
+  }
 }
 
 /// Precomputed exclusion and whitelist matching for one file text.
@@ -119,8 +143,7 @@ class FileMutationIndex {
   bool positionOk(int start, int end) {
     return (_whitelist.isEmpty || _anyCovered(_whitelist, start)) &&
         (_whitelist.isEmpty || _anyCovered(_whitelist, end)) &&
-        !_anyCovered(_exclusions, start) &&
-        !_anyCovered(_exclusions, end);
+        !_anyOverlaps(_exclusions, start, end);
   }
 
   static bool _anyCovered(List<_Intervals> ranges, int position) {
@@ -130,6 +153,34 @@ class FileMutationIndex {
       }
     }
     return false;
+  }
+
+  static bool _anyOverlaps(List<_Intervals> ranges, int start, int end) {
+    for (final r in ranges) {
+      if (r.overlaps(start, end)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Whether any exclusion range overlaps [start, end) in [text].
+  ///
+  /// Shares the exact per-range interval building ([_buildIntervals]) and the
+  /// same [_Intervals.overlaps] test with the indexed [positionOk] path, so the
+  /// non-indexed `_isPositionOk` fallback stays 100% semantically identical.
+  static bool exclusionsOverlap(
+    List<Range> exclusions,
+    String text,
+    int start,
+    int end,
+  ) {
+    if (exclusions.isEmpty) return false;
+    final lineIndex = LineIndex(text);
+    final intervals = <_Intervals>[
+      for (final r in exclusions) _buildIntervals(r, text, lineIndex),
+    ];
+    return _anyOverlaps(intervals, start, end);
   }
 
   static _Intervals _buildIntervals(
