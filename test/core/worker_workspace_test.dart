@@ -207,7 +207,7 @@ void main() {
       projectRoot: project.path,
       sandboxBase: nestedBase,
       index: 0,
-      targetFiles: ['lib/a.dart'],
+      targetFiles: ['lib/a.dart', 'lib/src/deep.dart'],
       useCopyOnWrite: true,
     );
     // With the fix, copy-on-write is disabled when sandboxBase is inside
@@ -219,7 +219,28 @@ void main() {
       reason:
           'sandboxBase inside projectRoot must not be copied into the clone',
     );
+    // Pin the contract beyond absence: the overlay must be usable and
+    // isolated, not just free of a nested .sandboxes directory.
+    expectIsolated(workspace);
     workspace.dispose();
+  });
+
+  test('rejects sandboxBase equal to projectRoot', () async {
+    // Neither copy-on-write (recursion) nor the skipping overlay (empty
+    // workspace) can build a valid workspace when the base is the project, so
+    // create() must fail loudly instead of returning an empty one.
+    for (final useCopyOnWrite in [true, false]) {
+      await expectLater(
+        WorkerWorkspace.create(
+          projectRoot: project.path,
+          sandboxBase: project.path,
+          index: 0,
+          targetFiles: ['lib/a.dart'],
+          useCopyOnWrite: useCopyOnWrite,
+        ),
+        throwsArgumentError,
+      );
+    }
   });
 
   test('dispose tolerates a cleanup failure (FileSystemException)', () async {

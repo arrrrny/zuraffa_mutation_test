@@ -44,12 +44,16 @@ class WorkerWorkspace {
   }) async {
     final project = p.normalize(p.absolute(projectRoot));
     final base = p.normalize(p.absolute(sandboxBase));
+    // The degenerate case is invalid for every strategy: copy-on-write would
+    // recurse into the base and the skipping overlay would yield an empty
+    // workspace, so fail loudly instead of returning an empty workspace.
+    if (p.equals(project, base)) {
+      throw ArgumentError('sandboxBase must differ from projectRoot');
+    }
     final root = p.join(base, 'w$index');
     Directory(root).createSync(recursive: true);
     var cloned = false;
-    if (useCopyOnWrite &&
-        !p.equals(project, base) &&
-        !p.isWithin(project, base)) {
+    if (useCopyOnWrite && !p.isWithin(project, base)) {
       cloned = await _cloneWithCopyOnWrite(project, root);
       if (!cloned) {
         Directory(root).deleteSync(recursive: true);
