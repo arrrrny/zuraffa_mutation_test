@@ -471,4 +471,111 @@ void main() async {
       },
     );
   });
+
+  group('kill during an in-flight _start', () {
+    test('kill() during Process.start terminates the spawned process immediately', () async {
+      final dir = Directory.systemTemp.createTempSync('zmt-kill-start-');
+      final script = '${dir.path}/spawn.sh';
+      addTearDown(() {
+        Process.runSync('pkill', ['-f', script]);
+        if (dir.existsSync()) {
+          dir.deleteSync(recursive: true);
+        }
+      });
+      File(script).writeAsStringSync('#!/bin/sh\nsleep 300\n');
+      final config = Configuration(MockSystemInteractions(), false);
+      final cmd = Command('long sleep', 'sh', [script]);
+      cmd.timeout = const Duration(seconds: 30);
+      config.commands.add(cmd);
+      final runner = TestRunner()..allowLocalFull = true;
+      final stopwatch = Stopwatch()..start();
+      final runFuture = runner.run(config, MockSystemInteractions());
+      // _start is parked at `await Process.start` (with _starting set) when run
+      // returns, so this kill() lands in the pre-start window.
+      final killed = runner.kill();
+      expect(
+        killed,
+        isTrue,
+        reason: 'kill() during an in-flight _start must request the kill',
+      );
+      final report = await runFuture;
+      stopwatch.stop();
+      expect(report.result, TestResult.Timeout);
+      expect(
+        stopwatch.elapsed,
+        lessThan(const Duration(seconds: 10)),
+        reason:
+            'the abort must return promptly, not wait out the 30s command '
+            'timeout (the spawned process must be terminated)',
+      );
+      expect(
+        Process.runSync('pgrep', ['-f', script]).exitCode,
+        isNot(0),
+        reason: 'the spawned process must be terminated by the abort',
+      );
+    }, timeout: const Timeout(Duration(seconds: 20)));
+  });
+
+  group('drainGrace cancels the drain for escaped holders', () {
+    test(
+      'an escaped stdout holder triggers cancellation after drainGrace',
+      () async {
+        final dir = Directory.systemTemp.createTempSync('zmt-drain-grace-');
+        final script = '${dir.path}/holder.sh';
+        final marker = '${dir.path}/marker';
+        addTearDown(() {
+          Process.runSync('pkill', ['-f', script]);
+          if (dir.existsSync()) {
+            dir.deleteSync(recursive: true);
+          }
+        });
+        // The direct child exits immediately; a background grandchild inherits the
+        // engine's stderr pipe and writes to it after 3s. If the engine still holds
+        // the drain subscription past the 2s grace period the write succeeds; once
+        // drainGrace cancels the subscription the read end closes and the write
+        // fails, recording PIPE_CLOSED in the marker.
+        File(script).writeAsStringSync(
+          '#!/bin/sh\n'
+          '( trap "" PIPE; sleep 3; echo late 1>&2 || echo PIPE_CLOSED >> '
+          '$marker ) &\n'
+          'exit 0\n',
+        );
+        final config = Configuration(MockSystemInteractions(), false);
+        final cmd = Command('escaped holder', 'sh', [script]);
+        cmd.expectedReturnValue = 0;
+        config.commands.add(cmd);
+        final stopwatch = Stopwatch()..start();
+        final report = await (TestRunner()..allowLocalFull = true).run(
+          config,
+          MockSystemInteractions(),
+          outputOnFailure: false,
+        );
+        stopwatch.stop();
+        expect(report.result, TestResult.Undetected);
+        expect(
+          stopwatch.elapsed,
+          lessThan(const Duration(seconds: 12)),
+          reason: 'the run must not wait for the escaped holder (it escapes the tree)',
+        );
+        // The holder writes after the 2s drainGrace; wait for its verdict.
+        await _waitFor(
+          () => File(marker).existsSync(),
+          timeout: const Duration(seconds: 10),
+        );
+        final content = File(marker).existsSync()
+            ? File(marker).readAsStringSync()
+            : '';
+        expect(
+          content.contains('PIPE_CLOSED'),
+          isTrue,
+          reason:
+              'after drainGrace the drain subscription must be cancelled so '
+              'the escaped holder\'s post-grace write hits a closed pipe '
+              '(PIPE_CLOSED); without the fix the subscription leaks and the '
+              'write succeeds silently',
+        );
+      },
+      timeout: const Timeout(Duration(seconds: 40)),
+    );
+  });
 }
