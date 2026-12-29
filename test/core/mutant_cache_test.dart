@@ -717,4 +717,48 @@ void main() {
       expect(replay!.result, TestResult.Undetected);
     });
   });
+
+  group('MutantVerdict kill fields', () {
+    test(
+      'round-trips killingTestFile and killingTestDurationMs through the cache',
+      () {
+        final entry = <String, dynamic>{
+          'version': 1,
+          'key': 'key1',
+          'verdict': 'Detected',
+          'killingTest': 'kills the mutant',
+          'elapsedMs': 7,
+          'command': 'dart test',
+          'group': 'test',
+          'killingTestFile': 'test/fast_test.dart',
+          'killingTestDurationMs': 42,
+        };
+        final dir = Directory.systemTemp.createTempSync('mutant-kill-');
+        addTearDown(() => dir.deleteSync(recursive: true));
+        final cache = MutationCache(dir.path);
+        cache.store('key1', MutantVerdict.fromJson(entry));
+        final hit = cache.lookup('key1')!;
+        expect(hit.toJson()['killingTestFile'], 'test/fast_test.dart');
+        expect(hit.toJson()['killingTestDurationMs'], 42);
+      },
+    );
+
+    test('parses a legacy version:1 entry that omits both kill fields', () {
+      final legacy = <String, dynamic>{
+        'version': 1,
+        'key': 'key1',
+        'verdict': 'Detected',
+        'killingTest': 'old killer',
+        'elapsedMs': 3,
+        'command': 'dart test',
+        'group': 'test',
+      };
+      final verdict = MutantVerdict.fromJson(legacy);
+      expect(verdict.result, TestResult.Detected);
+      expect(verdict.killingTest, 'old killer');
+      final out = verdict.toJson();
+      expect(out['killingTestFile'], isNull);
+      expect(out['killingTestDurationMs'], isNull);
+    });
+  });
 }
