@@ -230,8 +230,10 @@ it, so it cannot prove types across variable operands (for example `String +
 String`), mixed-type argument swaps, or unannotated contexts. A mutant that is
 type-correct under the real types but changes under this syntactic view — or
 vice versa — can therefore be reported detected or undetected without reflecting
-full type information. Use `--engine=regex` when type-level confidence is
-required and treat AST-only results as an approximation.
+full type information. Neither engine type-checks: `--engine=ast` gives more
+precise syntactic boundaries (it skips comments, annotations and string
+literals), while `--engine=regex` works on raw text. Treat results from
+both engines as syntactic approximations.
 
 ## Features
   - Fully configurable mutation rules via XML documents and regular expressions
