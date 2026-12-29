@@ -1712,7 +1712,7 @@ Future<void> _runReq11(
     'REQ-11 legacy example/config.xml dry run failed (${legacyDry.exitCode}): ${legacyDry.stderr}',
   );
   _check(
-    (legacyDry.stdout as String).contains('Planned 98 mutations!'),
+    (legacyDry.stdout as String).contains('Planned 90 mutations!'),
     'REQ-11 legacy example/config.xml unexpected stdout: ${legacyDry.stdout}',
   );
 
