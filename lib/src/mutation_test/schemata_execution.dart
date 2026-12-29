@@ -39,9 +39,14 @@ extension _MutationTestSchemata on MutationTest {
 
     final byId = <String, MutatedCode>{};
     final schemaMutants = <SchemaMutant>[];
+    final session = data.configuration.dry ? null : data.session;
     for (var i = 0; i < mutants.length; i++) {
       final m = mutants[i];
-      if (!data.coverageData.isCoveredByTests(path, m.line.line)) {
+      if (!data.coverageData.isCoveredByTests(
+        path,
+        m.line.line,
+        m.line.lineEnd,
+      )) {
         data.results.addTestReport(
           path,
           m.line,
@@ -49,6 +54,22 @@ extension _MutationTestSchemata on MutationTest {
         );
         failed += 1;
         continue;
+      }
+      if (session != null) {
+        final replay = session.lookup(
+          file: path,
+          sourceHash: data.contentsHash,
+          mutant: m,
+        );
+        if (replay != null) {
+          if (_replayVerdict(data, m, replay, session)) {
+            failed += 1;
+          }
+          if (_checkBail(data)) {
+            return failed;
+          }
+          continue;
+        }
       }
       byId['m$i'] = m;
       schemaMutants.add(
@@ -133,6 +154,7 @@ extension _MutationTestSchemata on MutationTest {
         data.results.system,
         include: (cmd) => cmd.group == 'compile',
         environment: {activeMutantEnvironmentVariable: ''},
+        allowEarlyKill: false,
       );
       if (compile.result != TestResult.Undetected) {
         system.verboseWriteLine(
@@ -146,6 +168,7 @@ extension _MutationTestSchemata on MutationTest {
         outputOnFailure: true,
         include: (cmd) => cmd.group != 'compile',
         environment: {activeMutantEnvironmentVariable: ''},
+        allowEarlyKill: false,
       );
       if (baseline.result != TestResult.Undetected) {
         system.verboseWriteLine(
@@ -153,24 +176,61 @@ extension _MutationTestSchemata on MutationTest {
         );
         return null;
       }
+      final session = data.configuration.dry ? null : data.session;
+      final perTest = data.perTestCoverage;
       var failed = 0;
       for (final guard in batch) {
         if (!_continue || data.results.bailTriggered) {
           break;
         }
         final timer = Stopwatch()..start();
+        final mutated = byId[guard.mutant.id]!;
+        final targets = perTest?.orderedTargets(path, mutated.line.line);
         final report = await data.test.run(
           data.configuration,
           data.results.system,
+          targetFile: path,
+          testTargets: (targets == null || targets.isEmpty) ? null : targets,
           include: (cmd) => cmd.group != 'compile',
           environment: {activeMutantEnvironmentVariable: guard.mutant.id},
         );
         timer.stop();
-        final mutated = byId[guard.mutant.id]!;
         mutated.line.elapsed = timer.elapsed;
         data.results.addTestReport(path, mutated.line, report);
         data.bar.increment();
         data.bar.render();
+        if (report.killingTest != null) {
+          data.results.system.verboseWriteLine(
+            'Killed by test: ${report.killingTest}',
+          );
+        }
+        if (perTest != null) {
+          final killingTestFile = report.killingTestFile;
+          if (killingTestFile != null) {
+            perTest.recordKill(
+              path,
+              mutated.line.line,
+              _rootRelativeTestPath(
+                report.command,
+                killingTestFile,
+                data.projectRoot,
+              ),
+              report.killingTestDurationMs?.toDouble(),
+            );
+          }
+        }
+        session?.record(
+          file: path,
+          sourceHash: data.contentsHash,
+          mutant: mutated,
+          verdict: MutantVerdict(
+            report.result,
+            killingTest: report.killingTest,
+            elapsedMs: timer.elapsed.inMilliseconds,
+            command: report.command?.original,
+            group: report.command?.group ?? '',
+          ),
+        );
         if (report.result == TestResult.Undetected) {
           failed += 1;
           if (data.results.maxSurvivors != null) {
@@ -204,7 +264,7 @@ extension _MutationTestSchemata on MutationTest {
     final middle = batch.length ~/ 2;
     var failed = 0;
     for (final half in [batch.sublist(0, middle), batch.sublist(middle)]) {
-      if (!_continue) {
+      if (!_continue || _checkBail(data)) {
         classic.addAll(half.map((guard) => byId[guard.mutant.id]!));
         continue;
       }
@@ -213,6 +273,9 @@ extension _MutationTestSchemata on MutationTest {
         failed += await _isolateSchemaBatch(data, source, half, byId, classic);
       } else {
         failed += result;
+      }
+      if (_checkBail(data)) {
+        break;
       }
     }
     return failed;
