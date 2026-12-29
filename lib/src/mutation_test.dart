@@ -162,6 +162,13 @@ class MutationTest {
   /// The mutation engine used for Dart source files.
   final MutationEngine engine;
 
+  /// Whether [engine] was set explicitly on the command line.
+  ///
+  /// When true, an `<engine mode="...">` element in the XML configuration must
+  /// not override it (issue #157). Defaults to false so the historical
+  /// "XML wins when no flag was passed" behavior is preserved.
+  final bool engineExplicit;
+
   /// When true, reports are rendered with normalized volatile fields.
   final bool deterministic;
 
@@ -222,6 +229,7 @@ class MutationTest {
     this.shard,
     this.deterministic = false,
     this.engine = MutationEngine.regex,
+    this.engineExplicit = false,
     this.failFastTests = false,
     this.maxSurvivors,
     this.cacheDirectory,

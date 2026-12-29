@@ -2,8 +2,13 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
+import 'dart:io';
+
 import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
+import 'package:zuraffa_mutation_test/src/core/ast_mutation.dart';
 import 'package:zuraffa_mutation_test/src/core/core.dart';
+import 'package:zuraffa_mutation_test/src/mutation_test.dart';
+import 'package:zuraffa_mutation_test/src/reports/report_formats.dart';
 import 'package:test/test.dart';
 
 import '../core/mock_system_interactions.dart';
@@ -229,6 +234,104 @@ void main() {
       );
       final args = configuration.commands[0].resolvedArguments(false);
       expect(args, containsAllInOrder(['--reporter', 'expanded']));
+    });
+  });
+
+  group('explicit --engine survives an <engine mode="..."> XML element (issue #157)', () {
+    // Fixture: one text rule `foo -> bar` with builtinRules:false, plus a Dart
+    // target `int foo = 1;`. The effective engine is observable through the dry
+    // plan's mutant set:
+    //   effective regex -> the text rule applies                       -> 1 mutant
+    //   effective ast   -> astMutations is empty
+    //                     (builtinRules:false, no <rule> in the XML)    -> 0 mutants
+    // So a count of 1 proves the CLI (regex) engine won; 0 proves the XML ast
+    // engine won. The resolved Configuration is library-private with no public
+    // accessor, so the engine is asserted through this observable effect (the
+    // same public plan() seam the core tests use).
+    Future<int> _plannedMutantCount({
+      required String engineMode, // '' => the config has no <engine> element
+      required bool engineExplicit,
+      required MutationEngine cliEngine,
+    }) async {
+      final dir = Directory.systemTemp.createTempSync('engine157-');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final source = File('${dir.path}/source.dart')
+        ..writeAsStringSync('int foo = 1;\n');
+      final rules = File('${dir.path}/rules.xml')
+        ..writeAsStringSync('''
+<?xml version="1.0" encoding="UTF-8"?>
+<mutations version="1.2">
+  <rules>
+    <literal text="foo" id="test.foo">
+      <mutation text="bar"/>
+    </literal>
+  </rules>
+</mutations>''');
+      final config = File('${dir.path}/config.xml')
+        ..writeAsStringSync(
+          '<?xml version="1.0" encoding="UTF-8"?>\n'
+          '<mutations version="1.2">\n'
+          '${engineMode.isEmpty ? '' : '  <engine mode="$engineMode"/>\n'}'
+          '  <files>\n'
+          '    <file>${source.path}</file>\n'
+          '  </files>\n'
+          '  <commands>\n'
+          '    <command group="test" expected-return="0">true</command>\n'
+          '  </commands>\n'
+          '</mutations>\n',
+        );
+      final mt = MutationTest(
+        [config.path],
+        '${dir.path}/out',
+        false,
+        true,
+        ReportFormat.NONE,
+        ruleFiles: [rules.path],
+        builtinRules: false,
+        engine: cliEngine,
+        engineExplicit: engineExplicit,
+        allowLocalFull: true,
+        quiet: true,
+      );
+      final plan = await mt.plan();
+      return plan.mutants.length;
+    }
+
+    test('explicit --engine regex wins over <engine mode="ast"> in the XML', () async {
+      // Regression: before the fix the XML <engine mode="ast"> wins -> 0 mutants.
+      expect(
+        await _plannedMutantCount(
+          engineMode: 'ast',
+          engineExplicit: true,
+          cliEngine: MutationEngine.regex,
+        ),
+        1,
+        reason: 'explicit --engine regex must override the XML <engine mode="ast">',
+      );
+    });
+
+    test('negative control: engineExplicit:false lets the XML <engine mode="ast"> win (unchanged)', () async {
+      expect(
+        await _plannedMutantCount(
+          engineMode: 'ast',
+          engineExplicit: false,
+          cliEngine: MutationEngine.regex,
+        ),
+        0,
+        reason: 'without an explicit --engine the XML <engine mode="ast"> must still win',
+      );
+    });
+
+    test('negative control: no <engine> element uses the CLI value (regex)', () async {
+      expect(
+        await _plannedMutantCount(
+          engineMode: '',
+          engineExplicit: true,
+          cliEngine: MutationEngine.regex,
+        ),
+        1,
+        reason: 'with no <engine> element the CLI --engine regex must apply',
+      );
     });
   });
 }
