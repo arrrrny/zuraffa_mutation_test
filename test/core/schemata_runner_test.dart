@@ -226,6 +226,83 @@ void main() {
     });
   });
 
+  group('schemata configuration guard', () {
+    test('rejects schemata with concurrency > 1', () {
+      expect(
+        () => MutationTest(
+          [configPath],
+          'out',
+          false,
+          false,
+          ReportFormat.NONE,
+          ruleFiles: [],
+          builtinRules: false,
+          quiet: true,
+          platform: MockPlatformFactory(),
+          allowLocalFull: true,
+          concurrency: 2,
+          schemata: true,
+        ),
+        throwsA(isA<MutationError>()),
+      );
+    });
+
+    test('rejects schemata with sandbox', () {
+      expect(
+        () => MutationTest(
+          [configPath],
+          'out',
+          false,
+          false,
+          ReportFormat.NONE,
+          ruleFiles: [],
+          builtinRules: false,
+          quiet: true,
+          platform: MockPlatformFactory(),
+          allowLocalFull: true,
+          sandbox: true,
+          schemata: true,
+        ),
+        throwsA(isA<MutationError>()),
+      );
+    });
+
+    test(
+      'negative control: accepts schemata with concurrency 1 and no sandbox',
+      () async {
+        final mutations = MutationTest(
+          [configPath],
+          'out',
+          false,
+          false,
+          ReportFormat.NONE,
+          ruleFiles: [],
+          builtinRules: false,
+          quiet: true,
+          platform: MockPlatformFactory(),
+          allowLocalFull: true,
+          concurrency: 1,
+          sandbox: false,
+          schemata: true,
+        );
+        final system =
+            (mutations.platformFactory as MockPlatformFactory).system!;
+        system.useRealFileSystem = false;
+        system.rvFileContents[sourcePath] = source;
+        system.rvFileContents[configPath] = config;
+        final runner =
+            (mutations.platformFactory as MockPlatformFactory)
+                    .createTestRunner()
+                as MockTestRunner;
+        runner.rvReport = undetected;
+
+        await mutations.runMutationTest();
+
+        expect(runner.runCallCount, 5);
+        expect(mutations.reporter.testedFiles[sourcePath]!.undetectedCount, 2);
+      },
+    );
+  });
   group('schemata contract gaps', () {
     test('compile/baseline pass allowEarlyKill:false and mutant runs pass targetFile', () async {
       final mutations = createMutationTest();
