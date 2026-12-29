@@ -44,10 +44,16 @@ class WorkerWorkspace {
   }) async {
     final project = p.normalize(p.absolute(projectRoot));
     final base = p.normalize(p.absolute(sandboxBase));
+    // The degenerate case is invalid for every strategy: copy-on-write would
+    // recurse into the base and the skipping overlay would yield an empty
+    // workspace, so fail loudly instead of returning an empty workspace.
+    if (p.equals(project, base)) {
+      throw ArgumentError('sandboxBase must differ from projectRoot');
+    }
     final root = p.join(base, 'w$index');
     Directory(root).createSync(recursive: true);
     var cloned = false;
-    if (useCopyOnWrite) {
+    if (useCopyOnWrite && !p.isWithin(project, base)) {
       cloned = await _cloneWithCopyOnWrite(project, root);
       if (!cloned) {
         Directory(root).deleteSync(recursive: true);
@@ -108,7 +114,12 @@ class WorkerWorkspace {
   void dispose() {
     final directory = Directory(root);
     if (directory.existsSync()) {
-      directory.deleteSync(recursive: true);
+      try {
+        directory.deleteSync(recursive: true);
+      } on FileSystemException {
+        // Best effort cleanup: a workspace whose contents are locked or
+        // unreadable must not throw when a worker is torn down.
+      }
     }
   }
 
@@ -154,6 +165,7 @@ class WorkerWorkspace {
           path,
           target,
           isDirectory: FileSystemEntity.isDirectorySync(path),
+          skip: skip,
         );
       } else if (entity is Directory) {
         if (targets.any((file) => p.isWithin(path, file)) || materialize) {
@@ -166,13 +178,13 @@ class WorkerWorkspace {
             materialized: materialized,
           );
         } else {
-          _linkOrCopy(path, target, isDirectory: true);
+          _linkOrCopy(path, target, isDirectory: true, skip: skip);
         }
       } else if (entity is File) {
         if (targets.contains(path) || materialize) {
           entity.copySync(target);
         } else {
-          _linkOrCopy(path, target, isDirectory: false);
+          _linkOrCopy(path, target, isDirectory: false, skip: skip);
         }
       }
     }
@@ -184,25 +196,38 @@ class WorkerWorkspace {
     String source,
     String destination, {
     required bool isDirectory,
+    String skip = '',
   }) {
     try {
       Link(destination).createSync(source);
     } on FileSystemException {
       if (isDirectory) {
-        _copyDirectory(source, destination);
+        _copyDirectory(source, destination, skip);
       } else {
         File(source).copySync(destination);
       }
     }
   }
 
-  static void _copyDirectory(String source, String destination) {
+  static void _copyDirectory(String source, String destination, String skip) {
     Directory(destination).createSync(recursive: true);
     for (final entity in Directory(source).listSync(followLinks: false)) {
-      final target = p.join(destination, p.basename(entity.path));
       final path = entity.path;
-      if (FileSystemEntity.isDirectorySync(path)) {
-        _copyDirectory(path, target);
+      if (p.equals(path, skip) || p.isWithin(skip, path)) {
+        continue;
+      }
+      final target = p.join(destination, p.basename(path));
+      final type = FileSystemEntity.typeSync(path, followLinks: false);
+      if (type == FileSystemEntityType.link) {
+        // Recreate symlinks as links without following them, so symlink cycles
+        // and dangling links neither recurse into nor crash the copy.
+        try {
+          Link(target).createSync(path);
+        } on FileSystemException {
+          continue;
+        }
+      } else if (type == FileSystemEntityType.directory) {
+        _copyDirectory(path, target, skip);
       } else {
         File(path).copySync(target);
       }

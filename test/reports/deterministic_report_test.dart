@@ -2,6 +2,8 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
+import 'dart:convert';
+
 import 'package:zuraffa_mutation_test/src/core/shard.dart';
 import 'package:zuraffa_mutation_test/src/reports/json_report.dart';
 import 'package:zuraffa_mutation_test/src/reports/report_data.dart';
@@ -100,5 +102,23 @@ void main() {
       );
       expect(withoutPlanTotal, contains('"totalInScope": 3'));
     });
+  });
+
+  test('U15: JSON summary carries rating/success/bailTriggered and stays '
+      'deterministic', () {
+    String build() => createJsonReport(createTestData(), deterministic: true);
+    final first = build();
+    final second = build();
+    expect(first, second);
+    final doc = jsonDecode(first) as Map<String, dynamic>;
+    final summary = doc['summary'] as Map<String, dynamic>;
+    expect(summary['success'], isA<bool>());
+    expect(summary['rating'], isA<String>());
+    expect(summary['bailTriggered'], isFalse);
+    // createTestData: 3 mutants, 1 detected -> killRate 1/3
+    expect(summary['killRate'], closeTo(1 / 3, 1e-9));
+    final mutants = (doc['mutants'] as List).cast<Map<String, dynamic>>();
+    expect(mutants.first.containsKey('lineEnd'), isTrue);
+    expect(mutants.first.containsKey('killingTest'), isTrue);
   });
 }

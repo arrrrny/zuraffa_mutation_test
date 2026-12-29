@@ -154,6 +154,78 @@ void main() {
     expect(mutants.map((m) => m['status']), ['undetected', 'detected']);
   });
 
+  Map<String, dynamic> readReport() {
+    return jsonDecode(
+      File('${out.path}/mutation-test-report.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+  }
+
+  test('U16: 0-mutant report has killRate 1.0 and summary.success true', () {
+    registerFiles();
+    writeJsonReport(out.path, data, system);
+    final summary = readReport()['summary'] as Map<String, dynamic>;
+    expect(summary['killRate'], 1.0);
+    expect(summary['success'], isTrue);
+  });
+
+  test('U17: detected mutant emits killingTest and lineEnd', () {
+    registerFiles();
+    final mutation = Mutation(0, RegExp('1'));
+    final line = mutatedLine(1, 'int a = 1;\n', mutation);
+    line.killingTest = 'my killer';
+    data.addDetectedMutation('a.dart', line);
+    writeJsonReport(out.path, data, system);
+    final mutants = (readReport()['mutants'] as List)
+        .cast<Map<String, dynamic>>();
+    final m = mutants.single;
+    expect(m['killingTest'], 'my killer');
+    expect(m['lineEnd'], 1);
+  });
+
+  test(
+    'U18: bailTriggered preserves unvisited planned files with zero counts',
+    () {
+      registerFiles();
+      data.bailTriggered = true;
+      writeJsonReport(
+        out.path,
+        data,
+        system,
+        scopedFiles: const ['a.dart', 'empty.dart', 'zero.dart'],
+      );
+      final doc = readReport();
+      expect((doc['summary'] as Map<String, dynamic>)['bailTriggered'], isTrue);
+      final files = (doc['files'] as List).cast<Map<String, dynamic>>();
+      final zero = files.firstWhere((f) => f['path'] == 'zero.dart');
+      expect(zero['total'], 0);
+      expect(zero['detected'], 0);
+    },
+  );
+
+  test('U19: deterministic JSON is byte-identical and carries the new summary '
+      'fields', () {
+    registerFiles();
+    final mutation = Mutation(0, RegExp('1'));
+    data.addDetectedMutation(
+      'a.dart',
+      mutatedLine(1, 'int a = 1;\n', mutation),
+    );
+    String build() => createJsonReport(data, deterministic: true);
+    final first = build();
+    final second = build();
+    expect(first, second);
+    for (final key in [
+      '"killRate"',
+      '"rating"',
+      '"success"',
+      '"bailTriggered"',
+      '"killingTest"',
+      '"lineEnd"',
+    ]) {
+      expect(first, contains(key), reason: 'missing $key');
+    }
+  });
+
   test('format enum contains JSON', () {
     expect(ReportFormat.values.contains(ReportFormat.JSON), isTrue);
   });

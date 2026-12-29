@@ -458,6 +458,125 @@ void main() {
       }
     });
   });
+
+  group('option values and the -- separator are not test roots', () {
+    MockSystemInteractions mockWithUnit() {
+      final mock = _mock();
+      mock.rvFileContents['test/a_test.dart'] = "import 'package:pkg/x.dart';";
+      mock.rvFileContents['test/unit/other_test.dart'] =
+          "import 'package:pkg/y.dart';";
+      mock.rvDirectories.addAll(['test/unit']);
+      mock.rvDirectoryContents['test/unit'] = ['test/unit/other_test.dart'];
+      mock.rvDirectoryContents['test'] = [
+        'test/domain/x_test.dart',
+        'test/data/y_test.dart',
+        'test/integration/e2e_test.dart',
+        'test/a_test.dart',
+        'test/unit/other_test.dart',
+      ];
+      return mock;
+    }
+
+    test('keeps the subcommand and replaces only the real root when a '
+        'value-taking flag precedes it', () {
+      final mock = mockWithUnit();
+      final engine = TestSelectionEngine(mock, _config(mock));
+      final rewritten = engine.commandForTests(
+        Command('dart --define foo=bar test test/unit', 'dart', [
+          '--define',
+          'foo=bar',
+          'test',
+          'test/unit',
+        ]),
+        ['test/a_test.dart'],
+      );
+      expect(rewritten.arguments, [
+        '--define',
+        'foo=bar',
+        'test',
+        'test/a_test.dart',
+      ]);
+    });
+
+    test('does not treat the -r value json as a test root', () {
+      final mock = _mock();
+      mock.rvFileContents['json/j_test.dart'] = "import 'package:pkg/x.dart';";
+      mock.rvDirectories.addAll(['json']);
+      mock.rvDirectoryContents['json'] = ['json/j_test.dart'];
+      final config = _config(mock);
+      final cmd = Command('dart test -r json test/domain', 'dart', [
+        'test',
+        '-r',
+        'json',
+        'test/domain',
+      ]);
+      config.commands.add(cmd);
+      final engine = TestSelectionEngine(mock, config);
+      final result = engine.commandFor(cmd, 'lib/x.dart')!;
+      expect(result.arguments, [
+        'test',
+        '-r',
+        'json',
+        'test/domain/x_test.dart',
+      ]);
+    });
+
+    test('stops root scanning at -- and keeps --name and its value', () {
+      final mock = _mock();
+      final config = _config(mock);
+      final cmd = Command('dart test -- --name test', 'dart', [
+        'test',
+        '--',
+        '--name',
+        'test',
+      ]);
+      config.commands.add(cmd);
+      final engine = TestSelectionEngine(mock, config);
+      final result = engine.commandFor(cmd, 'lib/x.dart')!;
+      expect(result.arguments, [
+        'test',
+        '--',
+        '--name',
+        'test',
+        'test/domain/x_test.dart',
+      ]);
+    });
+
+    test('collects the root after a boolean VM flag that takes no value', () {
+      final mock = mockWithUnit();
+      final config = _config(mock);
+      final cmd = Command('dart --observe test test/unit', 'dart', [
+        '--observe',
+        'test',
+        'test/unit',
+      ]);
+      config.commands.add(cmd);
+      final engine = TestSelectionEngine(mock, config);
+      final rewritten = engine.commandForTests(cmd, ['test/a_test.dart']);
+      expect(rewritten.arguments, ['--observe', 'test', 'test/a_test.dart']);
+    });
+
+    test('keeps a value option\'s value out of the roots and collects the '
+        'root after it', () {
+      final mock = mockWithUnit();
+      final config = _config(mock);
+      final cmd = Command('dart --packages relpkg test test/unit', 'dart', [
+        '--packages',
+        'relpkg',
+        'test',
+        'test/unit',
+      ]);
+      config.commands.add(cmd);
+      final engine = TestSelectionEngine(mock, config);
+      final rewritten = engine.commandForTests(cmd, ['test/a_test.dart']);
+      expect(rewritten.arguments, [
+        '--packages',
+        'relpkg',
+        'test',
+        'test/a_test.dart',
+      ]);
+    });
+  });
 }
 
 void _writeFile(String path, String text) {

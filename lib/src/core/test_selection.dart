@@ -282,13 +282,32 @@ class TestSelectionEngine {
     if (cached != null) {
       return cached;
     }
+    // Value-taking options live in one shared, SDK-verified list so the two
+    // scanners cannot drift (commands.dart.valueTakingDartOptions).
     final roots = <String>[];
     final rootIndexes = <int>{};
     final workingDirectory = _workingDirectory(command);
     final needsSubcommand = _isDartOrFlutter(command.command);
     var skippedSubcommand = false;
+    var skipValue = false;
     for (var i = 0; i < command.arguments.length; i += 1) {
       final argument = command.arguments[i];
+      if (skipValue) {
+        // The separate value token of a value-taking option.
+        skipValue = false;
+        continue;
+      }
+      if (argument == '--') {
+        // Everything after `--` is handed to the runner, not a test root.
+        break;
+      }
+      if (valueTakingDartOptions.contains(argument)) {
+        // Skip the separate value token; an inline `=value` needs none.
+        if (!argument.contains('=')) {
+          skipValue = true;
+        }
+        continue;
+      }
       if (argument.startsWith('-') ||
           argument.contains(Command.testsPlaceholder)) {
         continue;
