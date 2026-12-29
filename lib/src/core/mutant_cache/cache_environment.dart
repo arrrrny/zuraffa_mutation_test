@@ -137,8 +137,19 @@ String _commandDigest(Configuration configuration) {
     buffer.writeln('retry:${command.retry}');
     buffer.writeln('reporter:${command.reporter}');
     buffer.writeln('failFast:${command.failFast}');
+    buffer.writeln('maxMemoryMb:${command.maxMemoryMb}');
+    buffer.writeln(
+      'testStallTimeout:${command.testStallTimeout?.inMilliseconds}',
+    );
+    buffer.writeln('selectTests:${command.selectTests?.name}');
   }
   buffer.writeln('failFastTests:${configuration.failFastTests}');
+  buffer.writeln('globalSelectTests:${configuration.selectTests.name}');
+  buffer.writeln('untestedPolicy:${configuration.untestedPolicy.name}');
+  final alwaysRun =
+      configuration.alwaysRunTests.map((m) => m.normalizedPath).toList()
+        ..sort();
+  buffer.writeln('alwaysRunTests:${alwaysRun.join(',')}');
   return sha256Hex(buffer.toString());
 }
 

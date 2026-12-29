@@ -45,6 +45,8 @@ MutationTest _build(
   String helper = "import 'package:pkg/dep.dart';\nint fixture() => 0;",
   String unrelatedTest = 'void main() {}',
   String fixture = '{"value": 0}',
+  String customRoot = '',
+  String customFixture = '{"custom": 0}',
 }) {
   final factory = MockPlatformFactory();
   final system =
@@ -62,7 +64,25 @@ MutationTest _build(
     'test/helpers': ['test/helpers/fixtures.dart'],
   };
   system.rvFileContents['pubspec.yaml'] = 'name: pkg\n';
-  system.rvFileContents[_configPath] = _config;
+  if (customRoot.isEmpty) {
+    system.rvFileContents[_configPath] = _config;
+  } else {
+    // The custom root is a non-option directory argument of the command, so
+    // the scoped asset digest covers it once the fix lands.
+    system.rvFileContents[_configPath] =
+        '''<?xml version="1.0" encoding="UTF-8"?>
+<mutations version="1.0">
+  <files>
+    <file>lib/a.dart</file>
+  </files>
+  <commands>
+    <command group="test" expected-return="0" working-directory=".">dart test $customRoot</command>
+  </commands>
+</mutations>''';
+    system.rvDirectories.add(customRoot);
+    system.rvDirectoryContents[customRoot] = ['$customRoot/fixtures/data.json'];
+    system.rvFileContents['$customRoot/fixtures/data.json'] = customFixture;
+  }
   system.rvFileContents[_secondConfigPath] = _secondConfig;
   system.rvFileContents['lib/a.dart'] = "import 'dep.dart';\nint a() => 1 + 2;";
   system.rvFileContents['lib/dep.dart'] = dependency;
@@ -194,6 +214,27 @@ void main() {
       cacheDir,
       selection: TestSelection.imports,
       fixture: '{"value": 1}',
+    );
+    await second.runMutationTest();
+    expect(second.reporter.cacheHits, 0);
+    expect(second.reporter.cacheMisses, first.total);
+  });
+
+  test('A2: an edited non-Dart fixture under a custom test root invalidates the scoped cache', () async {
+    final cacheDir = '${scratch.path}/cache';
+    final first = _build(
+      cacheDir,
+      selection: TestSelection.imports,
+      customRoot: 'integration_test',
+    );
+    await first.runMutationTest();
+    expect(first.total, greaterThan(0));
+
+    final second = _build(
+      cacheDir,
+      selection: TestSelection.imports,
+      customRoot: 'integration_test',
+      customFixture: '{"custom": 1}',
     );
     await second.runMutationTest();
     expect(second.reporter.cacheHits, 0);
