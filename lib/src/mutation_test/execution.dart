@@ -38,7 +38,7 @@ extension _MutationTestExecution on MutationTest {
       );
     }
     if (schemata && !data.configuration.dry) {
-      final mutants = _collectMutants(data, planned, lineIndex);
+      final mutants = await _collectMutants(data, planned, lineIndex);
       final end = limit == null ? mutants.length : skip + limit;
       return _doSchemataTests(
         data,
@@ -66,7 +66,7 @@ extension _MutationTestExecution on MutationTest {
       data.filename.whitelist,
       data.configuration.exclusions,
     );
-    for (final mutation in _activeMutations(data)) {
+    for (final mutation in await _activeMutations(data)) {
       data.results.system.verboseWriteLine('Pattern: ${mutation.pattern}');
       try {
         for (final m in mutation.allMutations(
@@ -201,6 +201,8 @@ Future<bool> _runTest(MutationData data, MutatedCode mutated) async {
     verdict: MutantVerdict(
       outcome.report.result,
       killingTest: outcome.report.killingTest,
+      killingTestFile: outcome.report.killingTestFile,
+      killingTestDurationMs: outcome.report.killingTestDurationMs,
       elapsedMs: outcome.elapsed?.inMilliseconds ?? 0,
       command: outcome.report.command?.original,
       group: outcome.report.command?.group ?? '',
@@ -283,6 +285,18 @@ bool _replayVerdict(
 ) {
   final verdict = replay.verdict;
   final report = verdict.toTestReport(data.configuration);
+  if (data.perTestCoverage != null && report.killingTestFile != null) {
+    data.perTestCoverage!.recordKill(
+      data.filename.path,
+      mutated.line.line,
+      _rootRelativeTestPath(
+        report.command,
+        report.killingTestFile!,
+        data.projectRoot,
+      ),
+      report.killingTestDurationMs?.toDouble(),
+    );
+  }
   if (!replay.fromResume) {
     // A cache hit is a completed mutant too: keep the checkpoint complete.
     session.record(

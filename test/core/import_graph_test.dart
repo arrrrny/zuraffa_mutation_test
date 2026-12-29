@@ -2,8 +2,12 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
 import 'package:zuraffa_mutation_test/src/configuration/path_matcher.dart';
 import 'package:zuraffa_mutation_test/src/core/import_graph.dart';
+import 'package:zuraffa_mutation_test/src/core/system_interactions.dart';
 import 'package:test/test.dart';
 
 import 'mock_system_interactions.dart';
@@ -276,6 +280,51 @@ export 'c.dart';
       },
     );
 
+    test('part transitive dependencies include the owning library imports', () {
+      final graph = _graph(
+        files: {
+          'lib/a.dart': "import 'package:pkg/x.dart';\npart 'a_part.dart';",
+          'lib/a_part.dart': "part of 'a.dart';",
+          'lib/x.dart': 'int x = 1;',
+          'test/a_test.dart': "import 'package:pkg/a.dart';",
+        },
+        directories: {
+          'lib': ['lib/a.dart', 'lib/a_part.dart', 'lib/x.dart'],
+          'test': ['test/a_test.dart'],
+        },
+      );
+      // A part's closure must include its library and everything the library
+      // imports, so a library import change invalidates the part's mutants.
+      expect(graph.transitiveDependencies('lib/a_part.dart'), [
+        'lib/a.dart',
+        'lib/x.dart',
+      ]);
+      // negative control: the reverse query is unchanged (no duplicate/self)
+      expect(graph.impactedTests('lib/a.dart'), ['test/a_test.dart']);
+      expect(graph.impactedTests('lib/a_part.dart'), ['test/a_test.dart']);
+    });
+
+    test('part of by name: transitive dependencies include the owning library imports', () {
+      final graph = _graph(
+        files: {
+          'lib/a.dart':
+              "library a;\nimport 'package:pkg/x.dart';\npart 'a_part.dart';",
+          'lib/a_part.dart': 'part of a;',
+          'lib/x.dart': 'int x = 1;',
+          'test/a_test.dart': "import 'package:pkg/a.dart';",
+        },
+        directories: {
+          'lib': ['lib/a.dart', 'lib/a_part.dart', 'lib/x.dart'],
+          'test': ['test/a_test.dart'],
+        },
+      );
+      expect(graph.transitiveDependencies('lib/a_part.dart'), [
+        'lib/a.dart',
+        'lib/x.dart',
+      ]);
+      expect(graph.impactedTests('lib/a.dart'), ['test/a_test.dart']);
+    });
+
     test(
       'hasUnresolvedDependencies flags missing imports and unknown targets',
       () {
@@ -306,6 +355,84 @@ export 'c.dart';
         expect(clean.hasUnresolvedDependencies('lib/a.dart'), isFalse);
       },
     );
+  });
+
+  group('projectRoot resolution', () {
+    test('reads lib/test under projectRoot, not the CWD-relative defaults', () {
+      final mock = MockSystemInteractions()..useRealFileSystem = false;
+      mock.rvFileContents.addAll({
+        'proj/pubspec.yaml': 'name: pkg\n',
+        'proj/lib/a.dart': "import 'b.dart';",
+        'proj/lib/b.dart': 'int b = 1;',
+        'proj/test/a_test.dart': "import 'package:pkg/a.dart';",
+        // CWD-relative decoys the unfixed code would read instead
+        'pubspec.yaml': 'name: decoy\n',
+        'lib/decoy.dart': 'int decoy() => 0;',
+        'test/decoy_test.dart': 'void main() {}',
+      });
+      mock.rvDirectories.addAll({
+        'proj',
+        'proj/lib',
+        'proj/test',
+        'lib',
+        'test',
+      });
+      mock.rvDirectoryContents.addAll({
+        'proj/lib': ['proj/lib/a.dart', 'proj/lib/b.dart'],
+        'proj/test': ['proj/test/a_test.dart'],
+        'lib': ['lib/decoy.dart'],
+        'test': ['test/decoy_test.dart'],
+      });
+      final graph = ImportGraph(mock, packageName: 'pkg', projectRoot: 'proj');
+      graph.addTestRoot('proj/test');
+      graph.build();
+      expect(graph.testFiles, ['proj/test/a_test.dart']);
+      expect(graph.impactedTests('proj/lib/a.dart'), ['proj/test/a_test.dart']);
+      expect(graph.testFiles, isNot(contains('test/decoy_test.dart')));
+      expect(graph.testFiles, isNot(contains('lib/decoy.dart')));
+    });
+
+    test('a foreign Directory.current outside projectRoot is not read', () {
+      final project = Directory.systemTemp.createTempSync('zmt-ig-project-');
+      final decoy = Directory.systemTemp.createTempSync('zmt-ig-decoy-');
+      _writeFile('${project.path}/pubspec.yaml', 'name: pkg\n');
+      _writeFile(
+        '${project.path}/lib/a.dart',
+        "import 'b.dart';\nint a() => 1;",
+      );
+      _writeFile('${project.path}/lib/b.dart', 'int b() => 2;');
+      _writeFile(
+        '${project.path}/test/a_test.dart',
+        "import 'package:pkg/a.dart';\nvoid main() {}",
+      );
+      _writeFile('${decoy.path}/pubspec.yaml', 'name: decoy\n');
+      _writeFile('${decoy.path}/lib/decoy.dart', 'int decoy() => 0;');
+      _writeFile('${decoy.path}/test/decoy_test.dart', 'void main() {}');
+      final original = Directory.current.path;
+      Directory.current = decoy;
+      try {
+        final system = SystemInteractions(false, false);
+        final graph = ImportGraph(
+          system,
+          packageName: 'pkg',
+          projectRoot: project.path,
+        );
+        graph.addTestRoot(p.join(project.path, 'test'));
+        graph.build();
+        expect(graph.testFiles, [p.join(project.path, 'test/a_test.dart')]);
+        expect(graph.impactedTests(p.join(project.path, 'lib/a.dart')), [
+          p.join(project.path, 'test/a_test.dart'),
+        ]);
+        expect(
+          graph.testFiles,
+          isNot(contains(p.join(decoy.path, 'test/decoy_test.dart'))),
+        );
+      } finally {
+        Directory.current = original;
+        project.deleteSync(recursive: true);
+        decoy.deleteSync(recursive: true);
+      }
+    });
   });
 
   group('regression: analyzer directive parsing (issue 124)', () {
@@ -341,4 +468,10 @@ export 'c.dart';
       expect(directives.dependencies, isEmpty);
     });
   });
+}
+
+void _writeFile(String path, String text) {
+  final file = File(path);
+  file.parent.createSync(recursive: true);
+  file.writeAsStringSync(text);
 }

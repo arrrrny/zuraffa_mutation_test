@@ -18,6 +18,15 @@ enum MutationEngine {
 
   /// Dart AST aware mutations driven by the rules in [astRuleDefinitions].
   ast,
+
+  /// AST aware mutations resolved with static types via an
+  /// [AnalysisContextCollection] (`package:analyzer`).
+  ///
+  /// Uncompilable mutants are filtered before they are produced: `String + String`,
+  /// `List + List` and mismatched argument swaps are skipped, `*` only becomes
+  /// `/` where the context accepts a `double`, and collection literals are
+  /// cleared to an empty literal carrying the resolved element type.
+  astResolved,
 }
 
 /// Stable identifiers of the AST mutation rules.
@@ -168,6 +177,13 @@ class _AstParseCache {
   }
 }
 
+/// Clears the static parse cache so a run does not retain the last file's
+/// parsed source and matches after it finishes.
+void clearAstParseCache() {
+  _AstParseCache._source = null;
+  _AstParseCache._matches = null;
+}
+
 /// A match produced by an AST rule.
 ///
 /// The match carries the exact span in the original source and the text that
@@ -300,10 +316,20 @@ class _AstMutationCollector extends RecursiveAstVisitor<void> {
   void visitSimpleStringLiteral(SimpleStringLiteral node) {}
 
   @override
-  void visitStringInterpolation(StringInterpolation node) {}
+  void visitStringInterpolation(StringInterpolation node) {
+    for (final element in node.elements) {
+      if (element is InterpolationExpression) {
+        element.expression.accept(this);
+      }
+    }
+  }
 
   @override
-  void visitAdjacentStrings(AdjacentStrings node) {}
+  void visitAdjacentStrings(AdjacentStrings node) {
+    for (final string in node.strings) {
+      string.accept(this);
+    }
+  }
 
   // --- executable code ---------------------------------------------------
 
@@ -311,11 +337,26 @@ class _AstMutationCollector extends RecursiveAstVisitor<void> {
   void visitBinaryExpression(BinaryExpression node) {
     final operator = node.operator;
     final mutation = _binaryMutation(operator.type);
-    if (mutation != null && !_hasStringOperand(node)) {
+    if (mutation != null && !_stringOperandBreaks(operator.type, node)) {
       _add(mutation.$1, operator.offset, operator.end, mutation.$2);
     }
     super.visitBinaryExpression(node);
   }
+
+  /// Arithmetic on a `String` operand does not compile after mutation, so
+  /// those operators skip string-like operands. Equality, ordering and
+  /// logical operators stay valid for any operand type and must mutate.
+  static const _arithmeticOps = <TokenType>{
+    TokenType.PLUS,
+    TokenType.MINUS,
+    TokenType.STAR,
+    TokenType.SLASH,
+    TokenType.TILDE_SLASH,
+    TokenType.PERCENT,
+  };
+
+  bool _stringOperandBreaks(TokenType type, BinaryExpression node) =>
+      _arithmeticOps.contains(type) && _hasStringOperand(node);
 
   bool _hasStringOperand(BinaryExpression node) =>
       _isStringLike(node.leftOperand) || _isStringLike(node.rightOperand);

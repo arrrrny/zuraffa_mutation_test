@@ -5,7 +5,6 @@
 import 'dart:io';
 
 import 'package:test/test.dart';
-import 'package:zuraffa_mutation_test/src/core/mutant_plan.dart';
 import 'package:zuraffa_mutation_test/src/core/range.dart';
 import 'package:zuraffa_mutation_test/src/core/text_literal_ranges.dart';
 import 'package:zuraffa_mutation_test/zuraffa_mutation_test.dart';

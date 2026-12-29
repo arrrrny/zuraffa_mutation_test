@@ -5,6 +5,8 @@ class MutantVerdict {
   MutantVerdict(
     this.result, {
     this.killingTest,
+    this.killingTestFile,
+    this.killingTestDurationMs,
     this.elapsedMs = 0,
     this.command,
     this.group = '',
@@ -20,12 +22,18 @@ class MutantVerdict {
           )
         : TestResult.Undetected;
     final killingTest = json['killingTest'];
+    final killingTestFile = json['killingTestFile'];
+    final killingTestDurationMs = json['killingTestDurationMs'];
     final elapsedMs = json['elapsedMs'];
     final command = json['command'];
     final group = json['group'];
     return MutantVerdict(
       result,
       killingTest: killingTest is String ? killingTest : null,
+      killingTestFile: killingTestFile is String ? killingTestFile : null,
+      killingTestDurationMs: killingTestDurationMs is int
+          ? killingTestDurationMs
+          : null,
       elapsedMs: elapsedMs is int ? elapsedMs : 0,
       command: command is String ? command : null,
       group: group is String ? group : '',
@@ -34,6 +42,8 @@ class MutantVerdict {
 
   final TestResult result;
   final String? killingTest;
+  final String? killingTestFile;
+  final int? killingTestDurationMs;
   final int elapsedMs;
   final String? command;
   final String group;
@@ -41,6 +51,8 @@ class MutantVerdict {
   Map<String, dynamic> toJson() => {
     'verdict': result.name,
     'killingTest': killingTest,
+    'killingTestFile': killingTestFile,
+    'killingTestDurationMs': killingTestDurationMs,
     'elapsedMs': elapsedMs,
     'command': command,
     'group': group,
@@ -66,7 +78,13 @@ class MutantVerdict {
         )..group = group;
       }
     }
-    return TestReport(result, command: resolved, killingTest: killingTest);
+    return TestReport(
+      result,
+      command: resolved,
+      killingTest: killingTest,
+      killingTestFile: killingTestFile,
+      killingTestDurationMs: killingTestDurationMs,
+    );
   }
 }
 

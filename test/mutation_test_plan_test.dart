@@ -3,8 +3,6 @@
 // See LICENSE for the full text of the license
 
 import 'package:zuraffa_mutation_test/zuraffa_mutation_test.dart';
-import 'package:zuraffa_mutation_test/src/core/commands.dart';
-import 'package:zuraffa_mutation_test/src/core/mutant_plan.dart';
 import 'package:test/test.dart';
 
 import 'core/mock_platform_factory.dart';

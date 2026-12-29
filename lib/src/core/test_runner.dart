@@ -100,10 +100,24 @@ class TestRunner {
       }
       var effective = cmd;
       if (testTargets != null && testTargets.isNotEmpty) {
-        effective = _selectionEngine(
-          config,
-          system,
-        ).commandForTests(cmd, testTargets);
+        if (targetFile != null) {
+          // Per-test coverage: run the recorded killers first and then the
+          // rest of the eligible suite, so a mutant killed by a test the
+          // index does not know about is still detected.
+          final prioritized = _selectionEngine(
+            config,
+            system,
+          ).commandForPrioritizedTests(cmd, testTargets, targetFile);
+          if (prioritized == null) {
+            return TestReport(TestResult.NotCovered, command: cmd);
+          }
+          effective = prioritized;
+        } else {
+          effective = _selectionEngine(
+            config,
+            system,
+          ).commandForTests(cmd, testTargets);
+        }
       } else if (targetFile != null) {
         final selected = _selectionEngine(
           config,
@@ -172,6 +186,8 @@ class TestRunner {
     var timeout = false;
     var memoryExceeded = false;
     var stalled = false;
+    _killRequested = false;
+    _starting = false;
     final stopwatch = Stopwatch();
     stopwatch.start();
     final workingDirectory = mapWorkingDirectory != null
@@ -180,22 +196,50 @@ class TestRunner {
     if (!_allowsProcess(config)) {
       throw MutationError(GitMutationScopePolicy.localFullRefusal);
     }
+    _starting = true;
+    // POSIX: spawn the command in a new session/process group when a launcher
+    // exists, so the child pid is the pgid and the timeout/abort kill can
+    // signal the whole tree with one negative-pgid signal (issue #142). With
+    // no launcher (Windows, or a host without setsid/perl) spawn directly and
+    // keep the existing ps-based tree kill.
+    final launcher = _processLauncher;
+    final inNewSession = launcher != null && !Platform.isWindows;
     final process = await Process.start(
-      cmd.command,
-      arguments,
+      launcher?.executable ?? cmd.command,
+      launcher == null
+          ? arguments
+          : [...launcher.prefix, cmd.command, ...arguments],
       workingDirectory: workingDirectory,
       environment: environment,
-      runInShell: Platform.isWindows,
+      runInShell: Platform.isWindows && !inNewSession,
     );
     _pid = process.pid;
+    _processGroupLeader = inNewSession;
     _system = system;
     _started = true;
     _treeKill = null;
+    _starting = false;
 
     // One kill future per run: the abort, early termination, timeout,
     // memory and stall paths must never signal the same pid twice.
     Future<void> killTree() {
-      return _treeKill ??= system.killProcessTree(process.pid);
+      return _treeKill ??= system.killProcessTree(
+        process.pid,
+        isProcessGroupLeader: inNewSession,
+      );
+    }
+
+    if (_killRequested) {
+      // kill() arrived while Process.start was still pending: the process now
+      // exists, so terminate it immediately instead of letting it run to
+      // completion.
+      await killTree();
+      await process.exitCode.timeout(
+        const Duration(seconds: 5),
+        onTimeout: () => -1,
+      );
+      _started = false;
+      return TestReport(TestResult.Timeout, command: cmd);
     }
 
     final stdoutCapture = _BoundedCapture();
@@ -262,7 +306,7 @@ class TestRunner {
       });
     }
 
-    final awaitableStdout = drainProcessStream(
+    final stdoutDrain = _startDrain(
       process.stdout,
       (chunk) {
         stdoutCapture.write(chunk);
@@ -287,7 +331,7 @@ class TestRunner {
         system.verboseWriteLine('stdout stream error: $error');
       },
     );
-    final awaitableStderr = drainProcessStream(
+    final stderrDrain = _startDrain(
       process.stderr,
       stderrCapture.write,
       onError: (error, _) {
@@ -317,8 +361,12 @@ class TestRunner {
       memoryWatch?.cancel();
       stallWatch?.cancel();
       const drainGrace = Duration(seconds: 2);
-      await awaitableStdout.timeout(drainGrace, onTimeout: () {});
-      await awaitableStderr.timeout(drainGrace, onTimeout: () {});
+      // Let the pipes flush for the grace period after the process exits, then
+      // cancel the subscriptions so an escaped stdout/stderr holder cannot
+      // leak the decoder listeners past the grace period.
+      stdoutDrain.startGrace(drainGrace);
+      stderrDrain.startGrace(drainGrace);
+      await Future.wait([stdoutDrain.done, stderrDrain.done]);
       if (monitor != null) {
         final failedAtEnd = monitor.finish();
         if (monitorJson && !earlyKilled && failedAtEnd) {
@@ -398,8 +446,56 @@ class TestRunner {
     return allowLocalFull || decision != null;
   }
 
+  static _SessionLauncher? _launcherCache;
+  static bool _launcherProbed = false;
+
+  /// The POSIX session/process-group launcher, probed once per process and
+  /// cached, or null when neither `setsid` nor a `perl POSIX::setsid` shim
+  /// exists. Null makes the runner spawn directly and keep the ps-based tree
+  /// kill (issue #142).
+  static _SessionLauncher? get _processLauncher {
+    if (_launcherProbed) return _launcherCache;
+    _launcherProbed = true;
+    if (Platform.isWindows) return _launcherCache = null;
+    if (_onPath('setsid')) {
+      // setsid execs the command in a new session in place, so the child pid
+      // is the session/process-group id.
+      return _launcherCache = _SessionLauncher('setsid', const ['--']);
+    }
+    if (_onPath('perl')) {
+      // macOS fallback: perl's POSIX::setsid() then exec in place, the same
+      // pid == pgid guarantee, with no compiled helper and no new dependency.
+      return _launcherCache = _SessionLauncher('perl', const [
+        '-MPOSIX',
+        '-e',
+        'POSIX::setsid() or die; exec @ARGV',
+        '--',
+      ]);
+    }
+    return _launcherCache = null;
+  }
+
+  static bool _onPath(String name) {
+    final path = Platform.environment['PATH'] ?? '';
+    for (final directory in path.split(':')) {
+      if (directory.isEmpty) continue;
+      final file = File('$directory/$name');
+      try {
+        if (file.existsSync() && (file.statSync().mode & 0x111) != 0) {
+          return true;
+        }
+      } on FileSystemException {
+        // not present or not executable here
+      }
+    }
+    return false;
+  }
+
   int _pid = 0;
+  bool _processGroupLeader = false;
   bool _started = false;
+  bool _starting = false;
+  bool _killRequested = false;
   SystemInteractions? _system;
   Future<void>? _treeKill;
 
@@ -408,6 +504,10 @@ class TestRunner {
   /// The termination runs asynchronously; await [whenKilled] to wait for the
   /// SIGKILL escalation to finish.
   bool kill() {
+    if (_starting) {
+      _killRequested = true;
+      return true;
+    }
     if (!_started) {
       return false;
     }
@@ -415,7 +515,10 @@ class TestRunner {
     if (system == null) {
       return false;
     }
-    _treeKill ??= system.killProcessTree(_pid);
+    _treeKill ??= system.killProcessTree(
+      _pid,
+      isProcessGroupLeader: _processGroupLeader,
+    );
     return true;
   }
 
@@ -425,6 +528,15 @@ class TestRunner {
   Future<void> whenKilled() async {
     await _treeKill;
   }
+}
+
+/// A POSIX launcher that runs [executable] with [prefix] in a new
+/// session/process group, so the spawned child's pid is its pgid.
+class _SessionLauncher {
+  const _SessionLauncher(this.executable, this.prefix);
+
+  final String executable;
+  final List<String> prefix;
 }
 
 /// Captures stream output while retaining at most the last 64 KiB of text,
@@ -472,4 +584,76 @@ Future<void> drainProcessStream(
       .catchError((Object error, StackTrace stackTrace) {
         onError?.call(error, stackTrace);
       });
+}
+
+// A subscription-backed drain handle returned by _startDrain.
+//
+// done completes when the underlying stream closes or errors, or - once
+// startGrace is armed - when the grace period elapses, at which point the
+// subscription is cancelled (firing onCancel) so an escaped pipe holder
+// cannot leak the decoder listener past the grace period.
+class _DrainHandle {
+  _DrainHandle(this._controller);
+
+  final Completer<void> _controller;
+  StreamSubscription<String>? _subscription;
+  Timer? _graceTimer;
+
+  // Completes when the stream is done or the armed grace has elapsed.
+  Future<void> get done => _controller.future;
+
+  // Arms grace: when it elapses with the stream still open, the subscription
+  // is cancelled so an escaped holder cannot leak the listener.
+  void startGrace(Duration grace) {
+    if (_controller.isCompleted) {
+      return;
+    }
+    _graceTimer?.cancel();
+    _graceTimer = Timer(grace, () {
+      final subscription = _subscription;
+      if (subscription != null) {
+        unawaited(subscription.cancel());
+      }
+      if (!_controller.isCompleted) {
+        _controller.complete();
+      }
+    });
+  }
+
+  void _bind(StreamSubscription<String> subscription) =>
+      _subscription = subscription;
+
+  void _finish() {
+    _graceTimer?.cancel();
+    _graceTimer = null;
+    if (!_controller.isCompleted) {
+      _controller.complete();
+    }
+  }
+}
+
+// Subscribes to stream, decoding UTF-8 and delivering chunks to onChunk.
+//
+// Unlike drainProcessStream, which keeps the subscription until the stream
+// closes, the returned handle can cancel the subscription after drainGrace
+// via startGrace, so an escaped stdout/stderr holder cannot leak the listener
+// past the grace period.
+_DrainHandle _startDrain(
+  Stream<List<int>> stream,
+  void Function(String chunk) onChunk, {
+  void Function(Object error, StackTrace stackTrace)? onError,
+}) {
+  final handle = _DrainHandle(Completer<void>());
+  final subscription = stream
+      .transform(Utf8Decoder(allowMalformed: true))
+      .listen(
+        (String text) => onChunk(text),
+        onError: (Object error, StackTrace stackTrace) {
+          onError?.call(error, stackTrace);
+          handle._finish();
+        },
+        onDone: () => handle._finish(),
+      );
+  handle._bind(subscription);
+  return handle;
 }

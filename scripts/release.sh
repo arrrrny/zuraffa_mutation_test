@@ -93,7 +93,7 @@ print_skipped_steps() {
   printf '  SKIPPED %s: pristine clone of %s\n' "$SKIP_LABEL" "$RELEASE_COMMIT"
   printf '  SKIPPED %s: dart pub get --enforce-lockfile\n' "$SKIP_LABEL"
   printf '  SKIPPED %s: dart format --output=none --set-exit-if-changed .\n' "$SKIP_LABEL"
-  printf '  SKIPPED %s: dart analyze\n' "$SKIP_LABEL"
+  printf '  SKIPPED %s: dart analyze --fatal-infos\n' "$SKIP_LABEL"
   printf '  SKIPPED %s: dart test (full suite + flake retry)\n' "$SKIP_LABEL"
   printf '  SKIPPED %s: dart compile exe (both binaries) + --version/--help\n' "$SKIP_LABEL"
   printf '  SKIPPED %s: dart pub publish --dry-run\n' "$SKIP_LABEL"
@@ -191,7 +191,7 @@ else
   # The steps and their order are .github/workflows/dart.yml's.
   run dart pub get --enforce-lockfile
   run dart format --output=none --set-exit-if-changed .
-  run dart analyze
+  run dart analyze --fatal-infos
 
   log "Running the full test suite (this is the long step)"
   set +e

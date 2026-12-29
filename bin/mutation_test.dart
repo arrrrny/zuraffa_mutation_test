@@ -3,8 +3,6 @@
 // See LICENSE for the full text of the license
 
 import 'package:zuraffa_mutation_test/zuraffa_mutation_test.dart';
-import 'package:zuraffa_mutation_test/src/core/errors.dart';
-import 'package:zuraffa_mutation_test/src/core/shard.dart';
 import 'package:args/args.dart';
 
 import 'dart:io';
@@ -225,8 +223,8 @@ void main(List<String> arguments) async {
     )
     ..addOption(
       engine,
-      help: 'Selects the mutation engine for Dart source files: regex (text replacements, default) or ast (AST aware mutations that skip comments, annotations and string literals)',
-      allowed: ['regex', 'ast'],
+      help: 'Selects the mutation engine for Dart source files: regex (text replacements, default) or ast (AST aware mutations that skip comments, annotations and string literals) or ast-resolved (AST mutations filtered with static types via AnalysisContextCollection so uncompilable mutants are not produced)',
+      allowed: ['regex', 'ast', 'ast-resolved'],
       defaultsTo: 'regex',
     )
     ..addOption(
@@ -396,9 +394,11 @@ void main(List<String> arguments) async {
       schemata: useSchemata,
       shard: shardSelection,
       deterministic: argResults[deterministic] as bool,
-      engine: argResults[engine] == 'ast'
-          ? MutationEngine.ast
-          : MutationEngine.regex,
+engine: switch (argResults[engine] as String?) {
+        'ast' => MutationEngine.ast,
+        'ast-resolved' => MutationEngine.astResolved,
+        _ => MutationEngine.regex,
+      },
       engineExplicit: argResults.wasParsed(engine),
       failFastTests: argResults[failFastTests] as bool,
       maxSurvivors: survivorLimit,
@@ -507,6 +507,17 @@ the rules from the documents provided via "--rules".
 The rules documents and the input xml files use the same syntax, so both 
 files may define mutation rules, inputs, exclusions or test commands.
 However, a quality threshold may only be defined once. 
+
+The engine can be selected per run with `--engine=ast` (AST aware, skips
+comments, annotations and string literals) or the default `--engine=regex`.
+By default a local run without a scope is refused: pass `--changed-since <ref>`
+to run only files changed since a Git ref, or `--allow-local-full` for one
+deliberate full run; both are required for local automation, and GitHub Actions
+is exempted automatically.
+
+Exit codes: `0` all mutations were detected (threshold met), `1` the quality
+gate failed (a mutation survived or the rating is below threshold), `2` usage,
+configuration or processing error.
 
 
 Options:''');
