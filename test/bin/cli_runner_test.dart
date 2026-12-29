@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:test/test.dart';
 
 import 'package:zuraffa_mutation_test/src/cli/cli_runner.dart' as cli;
+import 'package:zuraffa_mutation_test/src/version.dart';
 
 /// Runs the CLI in-process with [arguments], capturing the stdout/stderr
 /// sinks the runner was given, and returns (exitCode, stdout, stderr).
@@ -77,7 +78,7 @@ void main() {
       () async {
         final (code, out, err) = await runCliCaptured(['--about']);
         expect(code, 0);
-        expect(out, contains('2.0.10'));
+        expect(out, contains(mutationTestVersion()));
         expect(err, isEmpty);
       },
     );
