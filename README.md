@@ -225,6 +225,14 @@ be disabled individually:
 text based rules. A Dart file that cannot be parsed fails the run with a
 `MutationError` that names the file and the parse diagnostics.
 
+The AST engine is syntactic only: it parses the Dart file but does not type-check
+it, so it cannot prove types across variable operands (for example `String +
+String`), mixed-type argument swaps, or unannotated contexts. A mutant that is
+type-correct under the real types but changes under this syntactic view — or
+vice versa — can therefore be reported detected or undetected without reflecting
+full type information. Use `--engine=regex` when type-level confidence is
+required and treat AST-only results as an approximation.
+
 ## Features
   - Fully configurable mutation rules via XML documents and regular expressions
   - Sections of files can be whitelisted on a per file basis
@@ -380,7 +388,9 @@ The commands block lets you specify the command line programs to verify that a m
        command. Must be an integer -->
   <!-- working-directory: Where the program is executed. Defaults to . -->
   <!-- timeout: Timeout in seconds. Must be an integer. If not present, 
-       the commands will run until they are finished. -->
+       defaults to 600 seconds (overridable via default-timeout-seconds on <mutations>). -->
+  <!-- max-memory-mb: Kills the command's whole process tree when its combined memory exceeds this many megabytes. Must be a positive integer. POSIX only. -->
+  <!-- test-stall-timeout: Seconds a single test may run before the whole process tree is killed. Needs the json test events; dart/flutter test commands get the json reporter automatically. Must be a positive integer. -->
   <command group="compile" expected-return="0" 
     working-directory=".">make -j8</command>
   <command group="test" expected-return="0" working-directory="."
@@ -472,7 +482,7 @@ Here is a table of all XML elements that are parsed by this program:
 
 | Element     | Children                        | Attributes  | Description |
 | ---------   | ------------------------------- | ----------- | ----------- |
-| mutations   | files, rules, exclude, commands, engine | version     | Top level element |
+| mutations   | files, rules, exclude, commands, engine | version, default-timeout-seconds | Top level element; default-timeout-seconds sets the default per-command timeout in seconds (600 when omitted). |
 | engine      | rule                            | mode        | Selects the mutation engine for Dart files (`regex` or `ast`). |
 | rule        |                                 | id, enabled | Enables (`true`, default) or disables (`false`) one AST rule by its `builtin.ast.*` id. |
 | files       | file                            |             | Holds the list of files to mutate |
@@ -483,7 +493,7 @@ Here is a table of all XML elements that are parsed by this program:
 | file        | lines                           |             | Contains the path the to file as text. If there are lines children present, only the given lines are mutated. |
 | lines       |                                 | begin, end  | Specifies an interval of lines \[begin,end\] in the source file. |
 | matching    |                                 | pattern     | Specifies the pattern for the file names in the directory.
-| command     |                                 | name, group, expected-return, timeout, fail-fast, reporter, retry      | Contains the command to execute as text. All attributes are optional. |
+| command     |                                 | name, group, expected-return, timeout, max-memory-mb, test-stall-timeout, fail-fast, reporter, retry      | Contains the command to execute as text. All attributes are optional. |
 | token       |                                 | begin, end  | A range in the source file delimited by the begin and end tokens. |
 | literal     | mutation                        | id, text    | Matches the string in attribute text and replaces it with its children. |
 | regex       | mutation                        | id, pattern, dotAll | A pattern for a regular expression. The expression is always multiline and processes the complete file. You can use "." to match newlines if the optional attribute dotAll is set to true. |
@@ -523,6 +533,19 @@ The program accepts the following command line arguments:
 |                | --max-survivors=<N>       | Stops the mutation test run after N surviving mutants                                                    |
 | -j             | --concurrency=<N or auto> | Number of mutations that run in parallel. "auto" uses the number of processors (defaults to 1)            |
 |                | --sandbox                 | Runs every mutation in an isolated copy of the project instead of the working tree                       |
+|                | --select-tests=<none\|imports>       | Static Dart test selection. "imports" runs only the test files that transitively import the mutated file (default none). |
+|                | --untested-policy=<full-suite\|skip> | What to do when no test depends on a mutated file: run the full suite (default) or skip it and report the mutation as uncovered. |
+|                | --always-run-tests=<glob>            | Test file globs that are always run (e.g. integration tests). |
+|                | --schemata                          | (experimental) inject all mutants of a file at once and switch them at runtime by setting MUTATION_TEST_ACTIVE_ID - saves the recompilation per mutant. |
+|                | --mode=<classic\|schemata>           | Sets the execution mode (default classic). |
+|                | --cache=<directory>                 | Enables the content-addressed mutant result cache in the given directory. |
+|                | --no-cache                          | Disables the mutant result cache. |
+|                | --cache-read-only                   | Reads the mutant result cache but never writes new entries. |
+|                | --resume=<file>                     | Resumes an interrupted run from the given checkpoint journal. |
+|                | --per-test-coverage=<path>           | Provides the per-test coverage index (JSON) so every mutant runs only the test files executing its line, ordered by past kills and duration. Lines without recorded tests run the file-level suite. |
+|                | --write-per-test-coverage=<path>     | Writes the updated per-test coverage index (recorded kills and durations) to the given file when the run ends. |
+|                | --changed-since=<ref>               | Runs only files changed since this Git ref, including working-tree and untracked files. This is the default local automation path. |
+|                | --allow-local-full                  | Explicitly permits a full local mutation run for this invocation only. Automation must use --changed-since instead; never enable this by default. |
 
 The rest are excepted to be paths to input XML configuration files.
 

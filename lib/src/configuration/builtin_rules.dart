@@ -5,6 +5,7 @@
 /// Start of a XML file.
 String _xmlStart() {
   return '''<?xml version="1.0" encoding="UTF-8"?>
+<!-- default-timeout-seconds: root default for the per-command timeout, in seconds; defaults to 600 when omitted. -->
 <mutations version="1.2">\n''';
 }
 
@@ -53,7 +54,7 @@ String _xmlInputs() {
     <!-- group: is used to show statistics for the commands -->
     <!-- expected-return: this value is compared to the return value of the command. Must be an integer -->
     <!-- working-directory: Where the program is executed. Defaults to . -->
-    <!-- timeout: Timeout in seconds. Must be an integer. If not present, the commands will run until they are finished. -->
+    <!-- timeout: Timeout in seconds. Must be an integer. If not present, defaults to 600 seconds (overridable via default-timeout-seconds on <mutations>). -->
     <!-- max-memory-mb: Kills the command's whole process tree when its combined memory exceeds this many megabytes. Must be a positive integer. POSIX only. -->
     <!-- test-stall-timeout: Seconds a single test may run before the whole process tree is killed. Needs the json test events; dart/flutter test commands get the json reporter automatically. Must be a positive integer. -->
     <!-- select-tests: static Dart test selection for this command. "imports" runs only the -->
