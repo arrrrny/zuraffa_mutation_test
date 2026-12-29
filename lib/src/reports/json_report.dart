@@ -114,6 +114,8 @@ String createJsonReport(
         'original': line.original,
         'mutated': line.mutated,
         'status': status,
+        'lineEnd': line.lineEnd,
+        'killingTest': line.killingTest,
         'elapsedMs': deterministic ? 0 : line.elapsed.inMilliseconds,
       });
     }
@@ -148,7 +150,10 @@ String createJsonReport(
       'undetected': undetected,
       'timeout': timeouts,
       'notCovered': notCovered,
-      'killRate': total > 0 ? detected / total : 0.0,
+      'killRate': total > 0 ? detected / total : 1.0,
+      'rating': data.rating,
+      'success': data.success,
+      'bailTriggered': data.bailTriggered,
     },
     'files': files,
     'mutants': mutants,

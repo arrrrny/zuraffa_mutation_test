@@ -398,10 +398,11 @@ class MutationTest {
         reporter,
         outputPath,
         format,
-        coverageData,
-        shard,
-        deterministic,
-        planTotal,
+        coverage: coverageData,
+        shard: shard,
+        deterministic: deterministic,
+        planTotal: planTotal,
+        scopedFiles: [for (final p in _plannedFiles) p.target.path],
       );
       if (writePerTestCoverage != null) {
         final index = perTestCoverage;
