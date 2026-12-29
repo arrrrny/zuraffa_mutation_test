@@ -44,7 +44,7 @@ void main() {
         '{"type":"suite","suite":{"id":0,"path":"test/a_test.dart"}}\n',
       );
       monitor.feedChunk(
-        '{"type":"testStart","test":{"id":1,"name":"slow","suiteID":0}}\n',
+        '{"type":"testStart","test":{"id":1,"name":"slow","suiteID":0},"time":0}\n',
       );
       monitor.feedChunk(
         '{"type":"testDone","testID":1,"result":"failure","time":42}\n',
