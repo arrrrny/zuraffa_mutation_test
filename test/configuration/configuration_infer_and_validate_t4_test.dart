@@ -52,20 +52,22 @@ void main() {
       expect(mock.argLine, isEmpty);
     });
 
-    test('logs CWD warning when pubspec.yaml is missing with null projectRoot',
-        () {
-      final config = Configuration(mock, false);
+    test(
+      'logs CWD warning when pubspec.yaml is missing with null projectRoot',
+      () {
+        final config = Configuration(mock, false);
 
-      config.inferCommandsIfEmpty();
+        config.inferCommandsIfEmpty();
 
-      expect(config.commands, isEmpty);
-      expect(
-        mock.argLine,
-        contains(
-          'Failed to detect test commands: no "pubspec.yaml" found in the current working directory!',
-        ),
-      );
-    });
+        expect(config.commands, isEmpty);
+        expect(
+          mock.argLine,
+          contains(
+            'Failed to detect test commands: no "pubspec.yaml" found in the current working directory!',
+          ),
+        );
+      },
+    );
 
     test('logs CWD warning when projectRoot is "."', () {
       final config = Configuration(mock, false, projectRoot: '.');
@@ -81,20 +83,22 @@ void main() {
       );
     });
 
-    test('normalizes trailing slash on projectRoot when pubspec is missing',
-        () {
-      final config = Configuration(mock, false, projectRoot: 'packages/app/');
+    test(
+      'normalizes trailing slash on projectRoot when pubspec is missing',
+      () {
+        final config = Configuration(mock, false, projectRoot: 'packages/app/');
 
-      config.inferCommandsIfEmpty();
+        config.inferCommandsIfEmpty();
 
-      expect(config.commands, isEmpty);
-      expect(
-        mock.argLine,
-        contains(
-          'Failed to detect test commands: no "packages/app/pubspec.yaml" found in the project root!',
-        ),
-      );
-    });
+        expect(config.commands, isEmpty);
+        expect(
+          mock.argLine,
+          contains(
+            'Failed to detect test commands: no "packages/app/pubspec.yaml" found in the project root!',
+          ),
+        );
+      },
+    );
 
     test('infers dart test with full command metadata and custom timeout', () {
       mock.rvFileContents['pubspec.yaml'] =
@@ -115,48 +119,53 @@ void main() {
       expect(cmd.timeout, const Duration(seconds: 90));
     });
 
-    test('infers flutter test when flutter: and sdk: flutter are both present',
-        () {
-      mock.rvFileContents['packages/ui/pubspec.yaml'] =
-          'name: ui\ndependencies:\n  flutter:\n    sdk:\tflutter\n';
-      final config = Configuration(mock, false, projectRoot: 'packages/ui/');
+    test(
+      'infers flutter test when flutter: and sdk: flutter are both present',
+      () {
+        mock.rvFileContents['packages/ui/pubspec.yaml'] =
+            'name: ui\ndependencies:\n  flutter:\n    sdk:\tflutter\n';
+        final config = Configuration(mock, false, projectRoot: 'packages/ui/');
 
-      config.inferCommandsIfEmpty();
+        config.inferCommandsIfEmpty();
 
-      expect(config.commands, hasLength(1));
-      final cmd = config.commands.single;
-      expect(cmd.original, 'flutter test');
-      expect(cmd.command, 'flutter');
-      expect(cmd.arguments, ['test']);
-      expect(cmd.expectedReturnValue, 0);
-      expect(cmd.group, 'test');
-      expect(cmd.directory, '.');
-      expect(cmd.timeout, const Duration(seconds: 600));
-    });
+        expect(config.commands, hasLength(1));
+        final cmd = config.commands.single;
+        expect(cmd.original, 'flutter test');
+        expect(cmd.command, 'flutter');
+        expect(cmd.arguments, ['test']);
+        expect(cmd.expectedReturnValue, 0);
+        expect(cmd.group, 'test');
+        expect(cmd.directory, '.');
+        expect(cmd.timeout, const Duration(seconds: 600));
+      },
+    );
 
-    test('falls back to dart test when flutter: appears without sdk: flutter',
-        () {
-      mock.rvFileContents['pubspec.yaml'] =
-          'name: sample\nflutter:\n  uses-material-design: true\n';
-      final config = Configuration(mock, false);
+    test(
+      'falls back to dart test when flutter: appears without sdk: flutter',
+      () {
+        mock.rvFileContents['pubspec.yaml'] =
+            'name: sample\nflutter:\n  uses-material-design: true\n';
+        final config = Configuration(mock, false);
 
-      config.inferCommandsIfEmpty();
+        config.inferCommandsIfEmpty();
 
-      expect(config.commands.single.original, 'dart test');
-      expect(config.commands.single.command, 'dart');
-    });
+        expect(config.commands.single.original, 'dart test');
+        expect(config.commands.single.command, 'dart');
+      },
+    );
 
-    test('falls back to dart test when sdk: flutter appears without flutter:',
-        () {
-      mock.rvFileContents['pubspec.yaml'] =
-          'name: sample\n# comment: sdk: flutter\nenvironment:\n  sdk: ^3.5.0\n';
-      final config = Configuration(mock, false);
+    test(
+      'falls back to dart test when sdk: flutter appears without flutter:',
+      () {
+        mock.rvFileContents['pubspec.yaml'] = 'name: sample\n# comment: sdk: flutter\nenvironment:\n  sdk: ^3.5.0\n';
+        final config = Configuration(mock, false);
 
-      config.inferCommandsIfEmpty();
+        config.inferCommandsIfEmpty();
 
-      expect(config.commands.single.original, 'dart test');
-      expect(config.commands.single.command, 'dart');
-    });
+        expect(config.commands.single.original, 'dart test');
+        expect(config.commands.single.command, 'dart');
+      },
+    );
 
     test('falls back to dart test on malformed pubspec content', () {
       mock.rvFileContents['pubspec.yaml'] = ':::not valid yaml[[[';
@@ -192,21 +201,23 @@ void main() {
       );
     });
 
-    test('throws MutationError when both mutations and astMutations are empty',
-        () {
-      final config = buildValidBase()..mutations.clear();
+    test(
+      'throws MutationError when both mutations and astMutations are empty',
+      () {
+        final config = buildValidBase()..mutations.clear();
 
-      expect(
-        config.validate,
-        throwsA(
-          isA<MutationError>().having(
-            (e) => e.toString(),
-            'message',
-            contains('files: 1 mutation rules: 0 verification commands: 1'),
+        expect(
+          config.validate,
+          throwsA(
+            isA<MutationError>().having(
+              (e) => e.toString(),
+              'message',
+              contains('files: 1 mutation rules: 0 verification commands: 1'),
+            ),
           ),
-        ),
-      );
-    });
+        );
+      },
+    );
 
     test('throws MutationError when commands is empty', () {
       final config = buildValidBase()..commands.clear();
@@ -223,26 +234,25 @@ void main() {
       );
     });
 
-    test('passes when astMutations are populated and sanitizes default ratings',
-        () {
-      final config = buildValidBase()..mutations.clear();
-      final disabledId = astRuleDefinitions.first.id;
-      config.disabledAstRules.add(disabledId);
-      config.addAstBuiltinRules();
+    test(
+      'passes when astMutations are populated and sanitizes default ratings',
+      () {
+        final config = buildValidBase()..mutations.clear();
+        final disabledId = astRuleDefinitions.first.id;
+        config.disabledAstRules.add(disabledId);
+        config.addAstBuiltinRules();
 
-      expect(config.astMutations, isNotEmpty);
-      expect(
-        config.astMutations.any((m) => m.id == disabledId),
-        isFalse,
-      );
+        expect(config.astMutations, isNotEmpty);
+        expect(config.astMutations.any((m) => m.id == disabledId), isFalse);
 
-      config.validate();
+        config.validate();
 
-      expect(config.ratings.initialized, isFalse);
-      expect(config.ratings.failure, 80.0);
-      expect(config.ratings.rating(85.0), 'B');
-      expect(config.ratings.rating(15.0), 'F');
-    });
+        expect(config.ratings.initialized, isFalse);
+        expect(config.ratings.failure, 80.0);
+        expect(config.ratings.rating(85.0), 'B');
+        expect(config.ratings.rating(15.0), 'F');
+      },
+    );
 
     test('preserves explicitly configured ratings during validate', () {
       final config = buildValidBase();
@@ -257,12 +267,13 @@ void main() {
   });
 
   group('Configuration.fromFile and excluded source pruning', () {
-    test('loads XML via system.readFile and prunes excluded files/directories',
-        () {
-      mock.rvFileContents['lib/keep.dart'] = 'int a = 1;';
-      mock.rvFileContents['lib/drop.dart'] = 'int b = 2;';
-      mock.rvFileContents['lib/gen/auto.dart'] = 'int c = 3;';
-      mock.rvFileContents['mutation.xml'] = '''
+    test(
+      'loads XML via system.readFile and prunes excluded files/directories',
+      () {
+        mock.rvFileContents['lib/keep.dart'] = 'int a = 1;';
+        mock.rvFileContents['lib/drop.dart'] = 'int b = 2;';
+        mock.rvFileContents['lib/gen/auto.dart'] = 'int c = 3;';
+        mock.rvFileContents['mutation.xml'] = '''
 <mutations version="1.2">
   <files>
     <file>lib/keep.dart</file>
@@ -279,11 +290,12 @@ void main() {
 </mutations>
 ''';
 
-      final config = Configuration.fromFile('mutation.xml', mock, false);
+        final config = Configuration.fromFile('mutation.xml', mock, false);
 
-      expect(config.topLevelFound, isTrue);
-      expect(config.files.map((f) => f.path).toList(), ['lib/keep.dart']);
-      expect(config.commands.single.original, 'dart test');
-    });
+        expect(config.topLevelFound, isTrue);
+        expect(config.files.map((f) => f.path).toList(), ['lib/keep.dart']);
+        expect(config.commands.single.original, 'dart test');
+      },
+    );
   });
 }
