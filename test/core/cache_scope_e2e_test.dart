@@ -267,11 +267,20 @@ void main() {
   group('projectRoot with a foreign Directory.current', () {
     late Directory project;
     late Directory decoy;
-    late String original;
 
     setUp(() {
       project = Directory.systemTemp.createTempSync('zmt-cs-project-');
+      addTearDown(() {
+        if (project.existsSync()) {
+          project.deleteSync(recursive: true);
+        }
+      });
       decoy = Directory.systemTemp.createTempSync('zmt-cs-decoy-');
+      addTearDown(() {
+        if (decoy.existsSync()) {
+          decoy.deleteSync(recursive: true);
+        }
+      });
       _writeFile('${project.path}/pubspec.yaml', 'name: pkg\n');
       _writeFile('${project.path}/lib/a.dart', 'int a() => 1;');
       _writeFile('${project.path}/test/a_test.dart', 'void main() {}');
@@ -283,14 +292,10 @@ void main() {
       );
       _writeFile('${decoy.path}/lib/decoy.dart', 'int decoy() => 0;');
       _writeFile('${decoy.path}/test/decoy_test.dart', 'void main() {}');
-      original = Directory.current.path;
+      final original = Directory.current.path;
+      // Registered last so LIFO runs it before the temp dirs are deleted.
+      addTearDown(() => Directory.current = original);
       Directory.current = decoy;
-    });
-
-    tearDown(() {
-      Directory.current = original;
-      project.deleteSync(recursive: true);
-      decoy.deleteSync(recursive: true);
     });
 
     test(
