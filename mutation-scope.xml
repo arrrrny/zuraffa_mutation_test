@@ -63,6 +63,7 @@
     <file>lib/src/core/system_interactions.dart</file>
     <file>lib/src/core/test_events.dart</file>
     <file>lib/src/core/test_runner.dart</file>
+    <file>lib/src/core/test_runner_helpers.dart</file>
     <file>lib/src/core/test_selection.dart</file>
     <file>lib/src/core/text_literal_ranges.dart</file>
     <file>lib/src/core/worker_workspace.dart</file>
@@ -71,6 +72,7 @@
     <file>lib/src/mutation_test/cache_scope.dart</file>
     <file>lib/src/mutation_test/configuration_setup.dart</file>
     <file>lib/src/mutation_test/execution.dart</file>
+    <file>lib/src/mutation_test/mutation_test_class.dart</file>
     <file>lib/src/mutation_test/parallel_execution.dart</file>
     <file>lib/src/mutation_test/planning.dart</file>
     <file>lib/src/mutation_test/schemata_execution.dart</file>

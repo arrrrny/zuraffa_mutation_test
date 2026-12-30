@@ -4,7 +4,7 @@ lib/src/configuration/builtin_rules.dart 58
 lib/src/cli/cli_runner.dart 42
 lib/src/configuration/configuration.dart 1
 lib/src/configuration/configuration/command_line.dart 49
-lib/src/configuration/configuration/configuration_class.dart 63
+lib/src/configuration/configuration/configuration_class.dart 116
 lib/src/configuration/configuration/configuration_rules.dart 179
 lib/src/configuration/coverage.dart 39
 lib/src/configuration/path_matcher.dart 87
@@ -41,11 +41,13 @@ lib/src/core/shard.dart 61
 lib/src/core/system_interactions.dart 84
 lib/src/core/test_events.dart 62
 lib/src/core/test_runner.dart 161
+lib/src/core/test_runner_helpers.dart 0
 lib/src/core/test_selection.dart 44
 lib/src/core/text_literal_ranges.dart 5
 lib/src/core/worker_workspace.dart 108
 lib/src/create_license_text.dart 9
-lib/src/mutation_test.dart 134
+lib/src/mutation_test.dart 0
+lib/src/mutation_test/mutation_test_class.dart 134
 lib/src/mutation_test/cache_scope.dart 23
 lib/src/mutation_test/configuration_setup.dart 73
 lib/src/mutation_test/execution.dart 137
