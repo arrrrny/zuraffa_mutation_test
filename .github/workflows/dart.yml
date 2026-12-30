@@ -41,10 +41,22 @@ jobs:
       - name: Analyze project source
         run: dart analyze --fatal-infos
 
+      # ubuntu-latest runs the full suite once here, via
+      # coverage:test_with_coverage: it executes every test, fails on any test
+      # failure, and writes coverage/lcov.info for the coverage floor check
+      # below. Plain `dart test` is gated off on ubuntu (see Run tests) so the
+      # suite does not run twice.
+      - name: Coverage information
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          dart pub global activate coverage
+          dart pub global run coverage:test_with_coverage
+
       # Your project will need to have tests in test/ and a dependency on
       # package:test for this step to succeed. Note that Flutter projects will
       # want to change this to 'flutter test'.
       - name: Run tests
+        if: matrix.os != 'ubuntu-latest'
         run: dart test
       - name: Run release.sh skip regression test
         if: matrix.os == 'ubuntu-latest'
@@ -70,12 +82,6 @@ jobs:
           path: |
             bin
             !bin/**/*.dart
-      - name: Coverage information
-        if: matrix.os == 'ubuntu-latest'
-        run: |
-          dart pub global activate coverage
-          dart pub global run coverage:test_with_coverage
-
       - name: Check coverage floor
         if: matrix.os == 'ubuntu-latest'
         run: |
