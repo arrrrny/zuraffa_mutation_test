@@ -376,6 +376,25 @@ void main() {
       expect(names, contains('key1.json'));
     });
 
+    test('leaves no temporary file when the rename fails', () {
+      final cache = MutationCache(dir.path);
+      // Make the target path a directory so the rename cannot replace it.
+      Directory('${dir.path}/key1.json').createSync();
+      expect(
+        () => cache.store('key1', MutantVerdict(TestResult.Detected)),
+        throwsA(isA<FileSystemException>()),
+      );
+      final names = dir
+          .listSync()
+          .map((entry) => p.basename(entry.path))
+          .toList();
+      expect(
+        names.where((name) => name.endsWith('.tmp')),
+        isEmpty,
+        reason: 'a failed store must not leave its temporary file behind',
+      );
+    });
+
     test('ignores corrupt entries instead of crashing', () {
       File('${dir.path}/broken.json').writeAsStringSync('{not json');
       final cache = MutationCache(dir.path);
@@ -800,6 +819,92 @@ void main() {
         ),
       );
       expect(replay!.result, TestResult.Undetected);
+    });
+
+    test('a Timeout verdict is journaled but not cached', () {
+      final dir = Directory.systemTemp.createTempSync('mutant-timeout-');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final journal = ResumeJournal.open('${dir.path}/journal.ndjson');
+      final cache = MutationCache(dir.path);
+      final session = MutantSession(
+        environment: environment,
+        journal: journal,
+        cache: cache,
+      );
+      session.record(
+        file: 'lib/f.dart',
+        sourceHash: sha256Hex(source),
+        mutant: current,
+        verdict: MutantVerdict(TestResult.Timeout),
+      );
+      journal.close();
+      // The journal still records the timed-out mutant, so a resumed sweep
+      // does not re-hang on it...
+      final entries = ResumeJournal.readEntries('${dir.path}/journal.ndjson');
+      expect(entries.length, 1);
+      expect(entries.values.single.verdict.result, TestResult.Timeout);
+      // ...but the persistent cache must not hold it.
+      expect(
+        cache.lookup(
+          mutantCacheKey(
+            file: 'lib/f.dart',
+            mutant: current,
+            environment: environment,
+          ),
+        ),
+        isNull,
+        reason: 'a transient Timeout verdict must not poison the cache',
+      );
+      expect(
+        dir.listSync().where((e) => p.basename(e.path).endsWith('.tmp')),
+        isEmpty,
+      );
+    });
+
+    test('Detected and Undetected verdicts are still journaled and cached', () {
+      final dir = Directory.systemTemp.createTempSync('mutant-session-');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final journal = ResumeJournal.open('${dir.path}/journal.ndjson');
+      final cache = MutationCache(dir.path);
+      final session = MutantSession(
+        environment: environment,
+        journal: journal,
+        cache: cache,
+      );
+      final undetected = mutant(source, '1', '3');
+      session.record(
+        file: 'lib/f.dart',
+        sourceHash: sha256Hex(source),
+        mutant: current,
+        verdict: MutantVerdict(TestResult.Detected),
+      );
+      session.record(
+        file: 'lib/f.dart',
+        sourceHash: sha256Hex(source),
+        mutant: undetected,
+        verdict: MutantVerdict(TestResult.Undetected),
+      );
+      journal.close();
+      final entries = ResumeJournal.readEntries('${dir.path}/journal.ndjson');
+      expect(entries.length, 2);
+      expect(
+        entries.values.map((entry) => entry.verdict.result),
+        containsAll([TestResult.Detected, TestResult.Undetected]),
+      );
+      final reader = MutationCache(dir.path);
+      for (final mutant in [current, undetected]) {
+        expect(
+          reader.lookup(
+            mutantCacheKey(
+              file: 'lib/f.dart',
+              mutant: mutant,
+              environment: environment,
+            ),
+          ),
+          isNotNull,
+          reason: 'Detected and Undetected verdicts must stay cached',
+        );
+      }
     });
   });
 
