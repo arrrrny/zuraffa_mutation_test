@@ -232,7 +232,15 @@ class TestRunner {
     if (_killRequested) {
       // kill() arrived while Process.start was still pending: the process now
       // exists, so terminate it immediately instead of letting it run to
-      // completion.
+      // completion. The launcher may not have called setsid() yet when the
+      // start resolves (perl's startup window on macOS), so the pid may not
+      // be the process-group leader yet and a group-only kill would miss it:
+      // terminate the process directly, then the group for any descendants.
+      try {
+        process.kill();
+      } on ProcessException {
+        // already gone
+      }
       await killTree();
       await process.exitCode.timeout(
         const Duration(seconds: 5),
