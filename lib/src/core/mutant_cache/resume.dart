@@ -177,7 +177,8 @@ class MutantSession {
   }
 
   /// Records the [verdict] of a completed mutant in the journal and the
-  /// cache.
+  /// cache; a [TestResult.Timeout] verdict is journaled but not cached
+  /// (transient, host-load sensitive).
   void record({
     required String file,
     required String sourceHash,
@@ -194,9 +195,14 @@ class MutantSession {
         verdict: verdict,
       ),
     );
-    cache?.store(
-      mutantCacheKey(file: file, mutant: mutant, environment: environment),
-      verdict,
-    );
+    // A transient Timeout is host-load sensitive: caching it would poison
+    // the persistent cache until manually deleted, while the journal keeps
+    // it for a single resumed sweep.
+    if (verdict.result != TestResult.Timeout) {
+      cache?.store(
+        mutantCacheKey(file: file, mutant: mutant, environment: environment),
+        verdict,
+      );
+    }
   }
 }

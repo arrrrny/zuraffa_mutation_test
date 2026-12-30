@@ -151,19 +151,31 @@ class MutationCache {
     final target = File(_pathFor(key));
     target.parent.createSync(recursive: true);
     final temporary = File('${target.path}.$pid.${_sequence++}.tmp');
-    temporary.writeAsStringSync(
-      jsonEncode({'version': 1, 'key': key, ...verdict.toJson()}),
-      flush: true,
-    );
     try {
-      temporary.renameSync(target.path);
-    } on FileSystemException {
-      // Windows cannot rename over an existing file. The entry is content
-      // addressed, so replacing it is idempotent.
-      if (target.existsSync()) {
-        target.deleteSync();
+      temporary.writeAsStringSync(
+        jsonEncode({'version': 1, 'key': key, ...verdict.toJson()}),
+        flush: true,
+      );
+      try {
+        temporary.renameSync(target.path);
+      } on FileSystemException {
+        // Windows cannot rename over an existing file. The entry is content
+        // addressed, so replacing it is idempotent.
+        if (target.existsSync()) {
+          target.deleteSync();
+        }
+        temporary.renameSync(target.path);
       }
-      temporary.renameSync(target.path);
+    } catch (_) {
+      // A failed write or rename must not leave the temporary file behind.
+      if (temporary.existsSync()) {
+        try {
+          temporary.deleteSync();
+        } on FileSystemException {
+          // Cleanup is best-effort: the original error is rethrown below.
+        }
+      }
+      rethrow;
     }
   }
 }
