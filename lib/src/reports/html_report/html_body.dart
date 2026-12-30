@@ -296,8 +296,8 @@ String createFileReportLine(
 ) {
   final percentage = mutations > 0 ? 100.0 * detected / mutations : 100.0;
   final timeoutPercentage = mutations > 0 ? 100.0 * blocked / mutations : 0.0;
-  final hrefPath = path.startsWith('/')
-      ? './${path.replaceFirst(RegExp(r'^/+'), '')}.html'
+  final hrefPath = isAbsoluteReportPath(path)
+      ? './${reportRelativePath(path)}.html'
       : '$path.html';
   final href = hrefPath.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
   return '''

@@ -13,6 +13,12 @@ import 'package:zuraffa_mutation_test/zuraffa_mutation_test.dart';
 import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
 import 'package:zuraffa_mutation_test/src/core/core.dart';
 
+/// These regressions exercise POSIX process semantics (`ps`/`kill`/`pgrep`/
+/// `pkill`, `sh` fixtures, setsid/trap/SIGTERM, `sleep`). windows-latest
+/// ships no WSL or POSIX process tools, so they are skipped there, matching
+/// the U35/U36 "POSIX-only process test" precedent.
+final _posixOnly = Platform.isWindows ? 'POSIX-only process test' : null;
+
 const _source = '''
 String alpha() => 'one';
 String beta() => 'two';
@@ -107,40 +113,45 @@ void main() {
     }
   });
 
-  test('U99: a mutant-induced timeout does not freeze the sweep and reaps the tree', () async {
-    final mutations = MutationTest(
-      [p.join(project.path, 'config.xml')],
-      p.join(project.path, 'out'),
-      false,
-      false,
-      ReportFormat.ALL,
-      ruleFiles: [],
-      builtinRules: false,
-      quiet: true,
-      allowLocalFull: true,
-      concurrency: 2,
-      projectRoot: project.path,
-      sandboxBasePath: p.join(project.path, 'sandbox'),
-      useCopyOnWrite: true,
-    );
-    final stopwatch = Stopwatch()..start();
-    await mutations.runMutationTest();
-    stopwatch.stop();
-    // The sweep must complete instead of freezing on the first timeout.
-    expect(
-      stopwatch.elapsed,
-      lessThan(const Duration(seconds: 120)),
-      reason: 'the sweep must finish after a timeout instead of freezing',
-    );
-    // The killed trees must be reaped: nothing from the hang script survived.
-    final survivors =
-        Process.runSync('pgrep', ['-f', hangScript]).exitCode == 0;
-    expect(
-      survivors,
-      isFalse,
-      reason: 'the killed process trees must not survive the timeout',
-    );
-  }, timeout: const Timeout(Duration(seconds: 180)));
+  test(
+    'U99: a mutant-induced timeout does not freeze the sweep and reaps the tree',
+    () async {
+      final mutations = MutationTest(
+        [p.join(project.path, 'config.xml')],
+        p.join(project.path, 'out'),
+        false,
+        false,
+        ReportFormat.ALL,
+        ruleFiles: [],
+        builtinRules: false,
+        quiet: true,
+        allowLocalFull: true,
+        concurrency: 2,
+        projectRoot: project.path,
+        sandboxBasePath: p.join(project.path, 'sandbox'),
+        useCopyOnWrite: true,
+      );
+      final stopwatch = Stopwatch()..start();
+      await mutations.runMutationTest();
+      stopwatch.stop();
+      // The sweep must complete instead of freezing on the first timeout.
+      expect(
+        stopwatch.elapsed,
+        lessThan(const Duration(seconds: 120)),
+        reason: 'the sweep must finish after a timeout instead of freezing',
+      );
+      // The killed trees must be reaped: nothing from the hang script survived.
+      final survivors =
+          Process.runSync('pgrep', ['-f', hangScript]).exitCode == 0;
+      expect(
+        survivors,
+        isFalse,
+        reason: 'the killed process trees must not survive the timeout',
+      );
+    },
+    skip: _posixOnly,
+    timeout: const Timeout(Duration(seconds: 180)),
+  );
 
   test(
     'U99c: an escaped stdout holder under a timeout does not freeze the drain',
@@ -183,6 +194,7 @@ sleep 300
             'escaped holder',
       );
     },
+    skip: _posixOnly,
     timeout: const Timeout(Duration(seconds: 60)),
   );
 
@@ -218,6 +230,7 @@ sleep 300
         reason: 'no killed tree may survive',
       );
     },
+    skip: _posixOnly,
     timeout: const Timeout(Duration(seconds: 180)),
   );
 
@@ -251,6 +264,7 @@ sleep 300
         reason: 'the drain under backpressure must be bounded, not freeze',
       );
     },
+    skip: _posixOnly,
     timeout: const Timeout(Duration(seconds: 60)),
   );
 
@@ -282,6 +296,7 @@ sleep 300
         reason: 'the killed tree must be reaped',
       );
     },
+    skip: _posixOnly,
     timeout: const Timeout(Duration(seconds: 60)),
   );
 
@@ -355,69 +370,78 @@ void main() async {
         reason: 'the killed process must actually die',
       );
     },
+    skip: _posixOnly,
     timeout: const Timeout(Duration(seconds: 40)),
   );
 
-  test('U99b: a SIGTERM-resisting command that times out returns Timeout and reaps the tree', () async {
-    final system = SystemInteractions(false, false);
-    final config = Configuration(system, false);
-    final cmd = Command('hang', 'sh', [hangScript, 'always', project.path]);
-    cmd.timeout = const Duration(seconds: 2);
-    config.commands.add(cmd);
-    final stopwatch = Stopwatch()..start();
-    final report = await (TestRunner()..allowLocalFull = true).run(
-      config,
-      system,
-      outputOnFailure: false,
-    );
-    stopwatch.stop();
-    expect(report.result, TestResult.Timeout);
-    expect(
-      stopwatch.elapsed,
-      lessThan(const Duration(seconds: 30)),
-      reason: 'the timeout path must return within a bound instead of hanging',
-    );
-    expect(
-      _alive(p.join(project.path, 'sh.pid')),
-      isFalse,
-      reason: 'the SIGTERM-resisting direct child must be killed',
-    );
-    expect(
-      _alive(p.join(project.path, 'sleep.pid')),
-      isFalse,
-      reason: 'the descendant must be killed too',
-    );
-  }, timeout: const Timeout(Duration(seconds: 60)));
+  test(
+    'U99b: a SIGTERM-resisting command that times out returns Timeout and reaps the tree',
+    () async {
+      final system = SystemInteractions(false, false);
+      final config = Configuration(system, false);
+      final cmd = Command('hang', 'sh', [hangScript, 'always', project.path]);
+      cmd.timeout = const Duration(seconds: 2);
+      config.commands.add(cmd);
+      final stopwatch = Stopwatch()..start();
+      final report = await (TestRunner()..allowLocalFull = true).run(
+        config,
+        system,
+        outputOnFailure: false,
+      );
+      stopwatch.stop();
+      expect(report.result, TestResult.Timeout);
+      expect(
+        stopwatch.elapsed,
+        lessThan(const Duration(seconds: 30)),
+        reason:
+            'the timeout path must return within a bound instead of hanging',
+      );
+      expect(
+        _alive(p.join(project.path, 'sh.pid')),
+        isFalse,
+        reason: 'the SIGTERM-resisting direct child must be killed',
+      );
+      expect(
+        _alive(p.join(project.path, 'sleep.pid')),
+        isFalse,
+        reason: 'the descendant must be killed too',
+      );
+    },
+    skip: _posixOnly,
+    timeout: const Timeout(Duration(seconds: 60)),
+  );
 
-  test('U99i: a null survivors read on the first check escalates to SIGKILL '
-      'instead of leaking the tree', () async {
-    final dir = Directory.systemTemp.createTempSync('zmt_issue99i_');
-    addTearDown(() {
-      // Clean up a wedged (unfixed) run's leftovers.
-      Process.runSync('pkill', ['-f', p.join(dir.path, 'hang.sh')]);
-      Process.runSync('pkill', ['-f', p.join(dir.path, 'driver99i.dart')]);
-      if (dir.existsSync()) {
-        dir.deleteSync(recursive: true);
-      }
-    });
-    final fakeBin = p.join(dir.path, 'fakebin');
-    Directory(fakeBin).createSync();
-    // The snapshot read (`-o pid=,ppid=,lstart=`) works; the identities read
-    // (`-o pid=,lstart=`) fails immediately after it — the exact window the
-    // review finding describes: the tree is SIGTERM'd but the escalation
-    // never runs and the survivors leak.
-    final realPs = Process.runSync('which', ['ps']).stdout.trim();
-    File(p.join(fakeBin, 'ps')).writeAsStringSync(
-      '#!/bin/sh\n'
-      'for arg in "\$@"; do\n'
-      '  case "\$arg" in\n'
-      '    *ppid=*) exec $realPs "\$@" ;;\n'
-      '  esac\n'
-      'done\n'
-      'exit 1\n',
-    );
-    Process.runSync('chmod', ['+x', p.join(fakeBin, 'ps')]);
-    final driver = r"""
+  test(
+    'U99i: a null survivors read on the first check escalates to SIGKILL '
+    'instead of leaking the tree',
+    () async {
+      final dir = Directory.systemTemp.createTempSync('zmt_issue99i_');
+      addTearDown(() {
+        // Clean up a wedged (unfixed) run's leftovers.
+        Process.runSync('pkill', ['-f', p.join(dir.path, 'hang.sh')]);
+        Process.runSync('pkill', ['-f', p.join(dir.path, 'driver99i.dart')]);
+        if (dir.existsSync()) {
+          dir.deleteSync(recursive: true);
+        }
+      });
+      final fakeBin = p.join(dir.path, 'fakebin');
+      Directory(fakeBin).createSync();
+      // The snapshot read (`-o pid=,ppid=,lstart=`) works; the identities read
+      // (`-o pid=,lstart=`) fails immediately after it — the exact window the
+      // review finding describes: the tree is SIGTERM'd but the escalation
+      // never runs and the survivors leak.
+      final realPs = Process.runSync('which', ['ps']).stdout.trim();
+      File(p.join(fakeBin, 'ps')).writeAsStringSync(
+        '#!/bin/sh\n'
+        'for arg in "\$@"; do\n'
+        '  case "\$arg" in\n'
+        '    *ppid=*) exec $realPs "\$@" ;;\n'
+        '  esac\n'
+        'done\n'
+        'exit 1\n',
+      );
+      Process.runSync('chmod', ['+x', p.join(fakeBin, 'ps')]);
+      final driver = r"""
 import 'dart:io';
 import 'package:zuraffa_mutation_test/src/core/system_interactions.dart';
 
@@ -442,59 +466,64 @@ wait
   exit(alive ? 1 : 0);
 }
 """;
-    final driverPath = p.join(dir.path, 'driver99i.dart');
-    File(driverPath).writeAsStringSync(driver);
-    final pkgConfig = p.join(
-      Directory.current.path,
-      '.dart_tool',
-      'package_config.json',
-    );
-    // The subprocess gets the fake ps first on PATH and runs the real kill
-    // path against it: the snapshot succeeds, the identities read fails, so
-    // the first survivors read returns null. The fixed kill path must
-    // SIGKILL the known targets then; unfixed code leaks the tree.
-    final proc = await Process.start('bash', [
-      '-c',
-      'PATH=$fakeBin:\$PATH dart --packages=$pkgConfig run "$driverPath"',
-    ]);
-    final outBytes = <int>[];
-    proc.stdout.listen((d) => outBytes.addAll(d));
-    proc.stderr.listen((d) => outBytes.addAll(d));
-    final completed = await proc.exitCode.timeout(
-      const Duration(seconds: 20),
-      onTimeout: () {
-        proc.kill();
-        return -1;
-      },
-    );
-    expect(
-      completed,
-      0,
-      reason:
-          'killProcessTree must escalate to SIGKILL when the first '
-          'survivors read returns null; without the fix the '
-          'SIGTERM-resisting tree leaks',
-    );
-    expect(
-      String.fromCharCodes(outBytes),
-      contains('DONE_KILLED'),
-      reason: 'the killed tree must actually die',
-    );
-  }, timeout: const Timeout(Duration(seconds: 60)));
+      final driverPath = p.join(dir.path, 'driver99i.dart');
+      File(driverPath).writeAsStringSync(driver);
+      final pkgConfig = p.join(
+        Directory.current.path,
+        '.dart_tool',
+        'package_config.json',
+      );
+      // The subprocess gets the fake ps first on PATH and runs the real kill
+      // path against it: the snapshot succeeds, the identities read fails, so
+      // the first survivors read returns null. The fixed kill path must
+      // SIGKILL the known targets then; unfixed code leaks the tree.
+      final proc = await Process.start('bash', [
+        '-c',
+        'PATH=$fakeBin:\$PATH dart --packages=$pkgConfig run "$driverPath"',
+      ]);
+      final outBytes = <int>[];
+      proc.stdout.listen((d) => outBytes.addAll(d));
+      proc.stderr.listen((d) => outBytes.addAll(d));
+      final completed = await proc.exitCode.timeout(
+        const Duration(seconds: 20),
+        onTimeout: () {
+          proc.kill();
+          return -1;
+        },
+      );
+      expect(
+        completed,
+        0,
+        reason:
+            'killProcessTree must escalate to SIGKILL when the first '
+            'survivors read returns null; without the fix the '
+            'SIGTERM-resisting tree leaks',
+      );
+      expect(
+        String.fromCharCodes(outBytes),
+        contains('DONE_KILLED'),
+        reason: 'the killed tree must actually die',
+      );
+    },
+    skip: _posixOnly,
+    timeout: const Timeout(Duration(seconds: 60)),
+  );
 
-  test('U105: a command without a timeout is bounded by the default and the '
-      'sweep completes instead of waiting forever', () async {
-    final dir = Directory.systemTemp.createTempSync('zmt_issue105_');
-    addTearDown(() {
-      Process.runSync('pkill', ['-f', p.join(dir.path, 'hang105.sh')]);
-      if (dir.existsSync()) {
-        dir.deleteSync(recursive: true);
-      }
-    });
-    final hang = p.join(dir.path, 'hang105.sh');
-    // Hangs only when the (absolute) source carries a mutant marker; the
-    // baseline passes, mutants hang and must be killed by the default timeout.
-    File(hang).writeAsStringSync(r'''#!/bin/sh
+  test(
+    'U105: a command without a timeout is bounded by the default and the '
+    'sweep completes instead of waiting forever',
+    () async {
+      final dir = Directory.systemTemp.createTempSync('zmt_issue105_');
+      addTearDown(() {
+        Process.runSync('pkill', ['-f', p.join(dir.path, 'hang105.sh')]);
+        if (dir.existsSync()) {
+          dir.deleteSync(recursive: true);
+        }
+      });
+      final hang = p.join(dir.path, 'hang105.sh');
+      // Hangs only when the (absolute) source carries a mutant marker; the
+      // baseline passes, mutants hang and must be killed by the default timeout.
+      File(hang).writeAsStringSync(r'''#!/bin/sh
 SRC="$2"
 PIDDIR="$3"
 if ! grep -qE 'uno|dos|tres' "$SRC"; then
@@ -506,14 +535,14 @@ sleep 300 &
 echo $! > "$PIDDIR/sleep.pid"
 wait
 ''');
-    Directory(p.join(dir.path, 'lib')).createSync(recursive: true);
-    Directory(p.join(dir.path, 'pids')).createSync();
-    File(p.join(dir.path, 'lib', 'a.dart')).writeAsStringSync(_source);
-    // The hang command OMITS the per-command timeout; the root
-    // default-timeout-seconds bounds it. Before the fix the command had no
-    // effective timeout, so the first hanging mutant stalled the sweep
-    // forever (unbounded 0-CPU stall, issue #105).
-    File(p.join(dir.path, 'config.xml')).writeAsStringSync('''
+      Directory(p.join(dir.path, 'lib')).createSync(recursive: true);
+      Directory(p.join(dir.path, 'pids')).createSync();
+      File(p.join(dir.path, 'lib', 'a.dart')).writeAsStringSync(_source);
+      // The hang command OMITS the per-command timeout; the root
+      // default-timeout-seconds bounds it. Before the fix the command had no
+      // effective timeout, so the first hanging mutant stalled the sweep
+      // forever (unbounded 0-CPU stall, issue #105).
+      File(p.join(dir.path, 'config.xml')).writeAsStringSync('''
 <?xml version="1.0" encoding="UTF-8"?>
 <mutations version="1.2" default-timeout-seconds="5">
   <files>
@@ -529,44 +558,48 @@ wait
   </rules>
 </mutations>
 ''');
-    File(p.join(dir.path, 'pubspec.yaml')).writeAsStringSync('name: fixture\n');
-    Directory(p.join(dir.path, '.dart_tool')).createSync();
-    File(p.join(dir.path, '.dart_tool', 'package_config.json'))
-        .writeAsStringSync(
-          '{"configVersion":2,"packages":[{"name":"fixture","rootUri":"../",'
-          '"packageUri":"lib/","languageVersion":"3.0"}]}',
-        );
+      File(p.join(dir.path, 'pubspec.yaml'))
+          .writeAsStringSync('name: fixture\n');
+      Directory(p.join(dir.path, '.dart_tool')).createSync();
+      File(p.join(dir.path, '.dart_tool', 'package_config.json'))
+          .writeAsStringSync(
+            '{"configVersion":2,"packages":[{"name":"fixture","rootUri":"../",'
+            '"packageUri":"lib/","languageVersion":"3.0"}]}',
+          );
 
-    final mutations = MutationTest(
-      [p.join(dir.path, 'config.xml')],
-      p.join(dir.path, 'out'),
-      false,
-      false,
-      ReportFormat.ALL,
-      ruleFiles: [],
-      builtinRules: false,
-      quiet: true,
-      allowLocalFull: true,
-      concurrency: 1,
-      projectRoot: dir.path,
-      useCopyOnWrite: false,
-    );
-    final stopwatch = Stopwatch()..start();
-    await mutations.runMutationTest();
-    stopwatch.stop();
-    // The no-timeout command must be killed by the 5s default and the sweep
-    // must complete; before the fix it waited forever and this test hung.
-    expect(
-      stopwatch.elapsed,
-      lessThan(const Duration(seconds: 60)),
-      reason:
-          'a command without a timeout must be bounded by the default, not '
-          'wait forever',
-    );
-    expect(
-      Process.runSync('pgrep', ['-f', hang]).exitCode == 0,
-      isFalse,
-      reason: 'the killed tree must be reaped',
-    );
-  }, timeout: const Timeout(Duration(seconds: 120)));
+      final mutations = MutationTest(
+        [p.join(dir.path, 'config.xml')],
+        p.join(dir.path, 'out'),
+        false,
+        false,
+        ReportFormat.ALL,
+        ruleFiles: [],
+        builtinRules: false,
+        quiet: true,
+        allowLocalFull: true,
+        concurrency: 1,
+        projectRoot: dir.path,
+        useCopyOnWrite: false,
+      );
+      final stopwatch = Stopwatch()..start();
+      await mutations.runMutationTest();
+      stopwatch.stop();
+      // The no-timeout command must be killed by the 5s default and the sweep
+      // must complete; before the fix it waited forever and this test hung.
+      expect(
+        stopwatch.elapsed,
+        lessThan(const Duration(seconds: 60)),
+        reason:
+            'a command without a timeout must be bounded by the default, not '
+            'wait forever',
+      );
+      expect(
+        Process.runSync('pgrep', ['-f', hang]).exitCode == 0,
+        isFalse,
+        reason: 'the killed tree must be reaped',
+      );
+    },
+    skip: _posixOnly,
+    timeout: const Timeout(Duration(seconds: 120)),
+  );
 }
