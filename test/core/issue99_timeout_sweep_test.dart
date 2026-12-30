@@ -54,11 +54,6 @@ const _configTemplate = r'''<?xml version="1.0" encoding="UTF-8"?>
 </mutations>
 ''';
 
-/// POSIX-only process tests: they spawn `sh`/`setsid` scripts and inspect the
-/// tree with `ps`/`pgrep`/`pkill`/`kill -0`, which do not exist on Windows.
-/// Skipped there per the repo's existing `_posixOnly` convention.
-final _posixOnly = Platform.isWindows ? 'POSIX-only process test' : null;
-
 bool _alive(String pidFile) {
   final pid = int.tryParse(File(pidFile).readAsStringSync().trim());
   if (pid == null) {
@@ -155,7 +150,7 @@ void main() {
       isFalse,
       reason: 'the killed process trees must not survive the timeout',
     );
-  }, skip: _posixOnly, timeout: const Timeout(Duration(seconds: 180)));
+  }, timeout: const Timeout(Duration(seconds: 180)));
 
   posixTest(
     'U99c: an escaped stdout holder under a timeout does not freeze the drain',
@@ -198,7 +193,6 @@ sleep 300
             'escaped holder',
       );
     },
-    skip: _posixOnly,
     timeout: const Timeout(Duration(seconds: 60)),
   );
 
@@ -234,7 +228,6 @@ sleep 300
         reason: 'no killed tree may survive',
       );
     },
-    skip: _posixOnly,
     timeout: const Timeout(Duration(seconds: 180)),
   );
 
@@ -372,7 +365,6 @@ void main() async {
         reason: 'the killed process must actually die',
       );
     },
-    skip: _posixOnly,
     timeout: const Timeout(Duration(seconds: 40)),
   );
 
@@ -405,7 +397,7 @@ void main() async {
       isFalse,
       reason: 'the descendant must be killed too',
     );
-  }, skip: _posixOnly, timeout: const Timeout(Duration(seconds: 60)));
+  }, timeout: const Timeout(Duration(seconds: 60)));
 
   posixTest(
     'U99i: a null survivors read on the first check escalates to SIGKILL '
@@ -613,7 +605,6 @@ void main() async {
         reason: 'the driver must report its elapsed time',
       );
     },
-    skip: _posixOnly,
     timeout: const Timeout(Duration(seconds: 60)),
   );
 
@@ -703,7 +694,7 @@ wait
       isFalse,
       reason: 'the killed tree must be reaped',
     );
-}, skip: _posixOnly, timeout: const Timeout(Duration(seconds: 120)));
+  }, timeout: const Timeout(Duration(seconds: 120)));
 
   test('U142: a per-command timeout kills the child and its grandchild even '
       'when ps hangs, via the process group (issue #142)', () async {

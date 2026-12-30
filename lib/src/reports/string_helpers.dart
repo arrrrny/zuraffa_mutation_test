@@ -118,13 +118,6 @@ String basename(String path) {
   return path.substring(start);
 }
 
-/// Whether [path] is absolute on any platform (POSIX, Windows drive, or
-/// UNC), so callers can avoid nesting it under a relative output directory.
-bool _isAbsolutePath(String path) =>
-    path.startsWith('/') ||
-    path.startsWith('\\\\') ||
-    RegExp(r'^[A-Za-z]:[\\/]').hasMatch(path);
-
 String defaultReportName() {
   return 'mutation-test';
 }
