@@ -255,4 +255,40 @@ void main() {
       },
     );
   });
+
+  group('F1 constructor projectRoot wiring', () {
+    test(
+      'constructor resolves LCOV paths against projectRoot, not CWD (E3)',
+      () {
+        const lcov = 'SF:lib/sample.dart\nDA:1,0\nend_of_record\n';
+        final projectDir = Directory.systemTemp.createTempSync('mt_ctor_root_');
+        addTearDown(() => projectDir.deleteSync(recursive: true));
+        final lcovFile = File('${projectDir.path}/coverage.info')
+          ..writeAsStringSync(lcov);
+        final saved = Directory.current;
+        addTearDown(() => Directory.current = saved);
+        Directory.current = Directory.systemTemp.resolveSymbolicLinksSync();
+
+        final mutations = MutationTest(
+          ['lib/sample.dart'],
+          'out.json',
+          false,
+          false,
+          ReportFormat.NONE,
+          coverage: lcovFile.path,
+          projectRoot: projectDir.path,
+        );
+        expect(
+          mutations.coverageData.isCoveredByTests(
+            '${projectDir.path}/lib/sample.dart',
+            1,
+          ),
+          isFalse,
+          reason:
+              'uncovered line 1 must not fail open when the constructor omits '
+              'projectRoot from ProjectLineCoverage.fromLCOV',
+        );
+      },
+    );
+  });
 }

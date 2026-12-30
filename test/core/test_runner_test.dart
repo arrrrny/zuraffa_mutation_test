@@ -327,5 +327,17 @@ void main() {
         );
       },
     );
+
+    test('test commands never opt into a shared shell (cmd.exe injection)', () {
+      // Wave-1 audit A1: a blanket `runInShell: true` routes composed test
+      // commands through cmd.exe on Windows. Launches stay direct; the
+      // Windows-only shell escape must remain off unless a session demands it.
+      final source = File('lib/src/core/test_runner.dart').readAsStringSync();
+      expect(
+        RegExp(r'runInShell\s*:\s*true').hasMatch(source),
+        isFalse,
+        reason: 'runInShell: true exposes cmd.exe metacharacter injection',
+      );
+    });
   });
 }

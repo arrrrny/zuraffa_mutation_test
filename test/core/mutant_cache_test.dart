@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
 import 'package:zuraffa_mutation_test/src/configuration/path_matcher.dart';
+import 'package:zuraffa_mutation_test/src/core/ast_mutation.dart';
 import 'package:zuraffa_mutation_test/src/core/commands.dart';
 import 'package:zuraffa_mutation_test/src/core/mutant_cache.dart';
 import 'package:zuraffa_mutation_test/src/core/mutation.dart';
@@ -94,6 +95,48 @@ void main() {
   });
 
   group('CacheEnvironment', () {
+    test('changes when the mutation engine changes (E4)', () {
+      final system = createSystem();
+      final base = createConfiguration(system);
+      final other = createConfiguration(system)
+        ..engine = MutationEngine.astResolved;
+      expect(
+        _digestOf(system, base),
+        isNot(_digestOf(system, other)),
+        reason: 'a stale killed verdict from another engine must not be reused',
+      );
+    });
+
+    test('changes when analysis_options.yaml changes (E4)', () {
+      final systemA = createSystem()
+        ..rvFileContents['analysis_options.yaml'] = 'linter:\n  rules: []\n';
+      final systemB = createSystem()
+        ..rvFileContents['analysis_options.yaml'] =
+            'linter:\n  rules: [prefer_const_constructors]\n';
+      expect(
+        _digestOf(systemA, createConfiguration(systemA)),
+        isNot(_digestOf(systemB, createConfiguration(systemB))),
+        reason: 'analysis_options.yaml changes how the tests behave',
+      );
+    });
+
+    test('command argument framing does not collide on spaces (E5)', () {
+      final system = createSystem();
+      final first = createConfiguration(
+        system,
+        commandArguments: const <String>['a b', 'c'],
+      );
+      final second = createConfiguration(
+        system,
+        commandArguments: const <String>['a', 'b c'],
+      );
+      expect(
+        _digestOf(system, first),
+        isNot(_digestOf(system, second)),
+        reason: '["a b", "c"] and ["a", "b c"] are different command lines',
+      );
+    });
+
     test('is stable for identical inputs', () {
       final system = createSystem();
       expect(

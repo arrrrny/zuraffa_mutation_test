@@ -261,7 +261,10 @@ class MutationTest {
     bar = AppProgressBar(0, 0.8, system);
     if (coverage != null) {
       coveragePath = coverage;
-      coverageData = ProjectLineCoverage.fromLCOV(system.readFile(coverage));
+      coverageData = ProjectLineCoverage.fromLCOV(
+        system.readFile(coverage),
+        projectRoot: projectRoot,
+      );
     } else {
       coverageData = ProjectLineCoverage();
     }

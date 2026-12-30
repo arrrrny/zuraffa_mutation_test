@@ -189,7 +189,7 @@ int _maskString(String source, int start, List<bool> mask) {
         if (depth == 0) {
           mask[j] = false; // closes the interpolation; back to string body
           j++;
-          break;
+          continue;
         }
         mask[j] = true;
         j++;

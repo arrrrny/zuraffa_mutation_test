@@ -273,7 +273,7 @@ class _ResolvedCollector extends RecursiveAstVisitor<void> {
     TokenType.LT => (AstRuleIds.opLt, '<='),
     TokenType.LT_EQ => (AstRuleIds.opLeq, '<'),
     TokenType.GT => (AstRuleIds.opGt, '>='),
-    TokenType.GT_EQ => (AstRuleIds.opGeq, '<'),
+    TokenType.GT_EQ => (AstRuleIds.opGeq, '>'),
     _ => null,
   };
 
