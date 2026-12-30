@@ -368,7 +368,10 @@ class TestSelectionEngine {
     final base = command.directory ?? '.';
     final root = projectRoot;
     if (root == null || root == '.') return base;
-    return p.join(root, base);
+    // Canonical to forward slashes so the graph keys (which are canonical) and
+    // the forward-slash paths registered by callers/tests match on Windows,
+    // where a native `p.join` would use backslashes and miss them.
+    return canonicalPath(p.join(root, base));
   }
 
   /// The package root the import graph serves: the single test command
@@ -381,12 +384,16 @@ class TestSelectionEngine {
     for (final command in configuration.commands) {
       if (effectiveSelection(command) != TestSelection.imports) continue;
       if (!_isTestCommand(command)) continue;
-      final candidate = p.join(projectRoot!, command.directory ?? '.');
+      final candidate = canonicalPath(
+        p.join(projectRoot!, command.directory ?? '.'),
+      );
       if (system.fileExists(p.join(candidate, 'pubspec.yaml'))) {
         roots.add(candidate);
       }
     }
-    return roots.length == 1 ? roots.first : projectRoot!;
+    return roots.length == 1
+        ? canonicalPath(roots.first)
+        : canonicalPath(projectRoot!);
   }
 
   _TestArguments _testArguments(Command command) {

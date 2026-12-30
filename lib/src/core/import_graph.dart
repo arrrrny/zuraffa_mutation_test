@@ -136,10 +136,12 @@ class ImportGraph {
     }
     _built = true;
     final initial = <String>[];
-    final libRoot = _libRoot;
+    final libRoot = canonicalPath(_libRoot);
     if (_isDirectory(libRoot)) {
       initial.addAll(
-        system.listDirectoryContents(libRoot, true, [RegExp(r'\.dart$')]),
+        system
+            .listDirectoryContents(libRoot, true, [RegExp(r'\.dart$')])
+            .map(_normalize),
       );
     }
     for (final root in _testRoots) {
@@ -149,9 +151,13 @@ class ImportGraph {
           _testFiles.add(root);
         }
       } else if (_isDirectory(root)) {
-        final files = system.listDirectoryContents(root, true, [
-          RegExp(r'\.dart$'),
-        ]);
+        // Canonical to forward slashes: on Windows a native listing mixes
+        // separators with the forward-slash graph keys, which broke lookups
+        // and returned a directory where a file was expected.
+        final files = system
+            .listDirectoryContents(root, true, [RegExp(r'\.dart$')])
+            .map(_normalize)
+            .toList();
         initial.addAll(files);
         _testFiles.addAll(files.where((file) => file.endsWith('_test.dart')));
       }

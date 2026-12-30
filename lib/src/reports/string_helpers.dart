@@ -68,7 +68,14 @@ String createReportFileName(
   bool removePathsFromInput = true,
   bool removeInputExt = true,
 }) {
-  final fixed = removePathsFromInput ? basename(input) : input;
+  var fixed = removePathsFromInput ? basename(input) : input;
+  if (!removePathsFromInput && _isAbsolutePath(fixed)) {
+    // An absolute input cannot be nested under [outPath]; fall back to its
+    // basename so the name stays a valid path inside the output directory.
+    // Without this the name splices the absolute input after a separator
+    // ('<out>/C:\...\lib'), which is an invalid Windows path.
+    fixed = basename(fixed);
+  }
   var end = -1;
   if (removeInputExt) {
     end = fixed.lastIndexOf('.');
@@ -98,6 +105,13 @@ String basename(String path) {
   }
   return path.substring(start);
 }
+
+/// Whether [path] is absolute on any platform (POSIX, Windows drive, or
+/// UNC), so callers can avoid nesting it under a relative output directory.
+bool _isAbsolutePath(String path) =>
+    path.startsWith('/') ||
+    path.startsWith('\\\\') ||
+    RegExp(r'^[A-Za-z]:[\\/]').hasMatch(path);
 
 String defaultReportName() {
   return 'mutation-test';
