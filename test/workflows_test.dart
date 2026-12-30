@@ -74,6 +74,32 @@ void main() {
       expect(run, contains('dart analyze --fatal-infos'));
       expect(run, contains('dart run bin/zuraffa_mutation_test_example.dart'));
     });
+
+    test(
+      'gates plain Run tests to non-ubuntu so ubuntu does not run it twice',
+      () {
+        final runTests = _step(_workflow('dart.yml'), 'Run tests');
+        expect(runTests['if'], isNotNull, reason: 'Run tests must be gated');
+        expect(runTests['if'], contains('matrix.os'));
+        expect(runTests['if'], contains("!= 'ubuntu-latest'"));
+        expect((runTests['run'] as String).trim(), 'dart test');
+      },
+    );
+
+    test(
+      'runs the coverage suite on ubuntu-latest instead of a second plain run',
+      () {
+        final coverage = _step(_workflow('dart.yml'), 'Coverage information');
+        expect(coverage['if'], contains('matrix.os'));
+        expect(coverage['if'], contains('ubuntu-latest'));
+        final run = coverage['run'] as String;
+        expect(run, contains('dart pub global activate coverage'));
+        expect(
+          run,
+          contains('dart pub global run coverage:test_with_coverage'),
+        );
+      },
+    );
   });
 
   group('release.yml', () {
