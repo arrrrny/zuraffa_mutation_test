@@ -337,11 +337,26 @@ class _AstMutationCollector extends RecursiveAstVisitor<void> {
   void visitBinaryExpression(BinaryExpression node) {
     final operator = node.operator;
     final mutation = _binaryMutation(operator.type);
-    if (mutation != null && !_hasStringOperand(node)) {
+    if (mutation != null && !_stringOperandBreaks(operator.type, node)) {
       _add(mutation.$1, operator.offset, operator.end, mutation.$2);
     }
     super.visitBinaryExpression(node);
   }
+
+  /// Arithmetic on a `String` operand does not compile after mutation, so
+  /// those operators skip string-like operands. Equality, ordering and
+  /// logical operators stay valid for any operand type and must mutate.
+  static const _arithmeticOps = <TokenType>{
+    TokenType.PLUS,
+    TokenType.MINUS,
+    TokenType.STAR,
+    TokenType.SLASH,
+    TokenType.TILDE_SLASH,
+    TokenType.PERCENT,
+  };
+
+  bool _stringOperandBreaks(TokenType type, BinaryExpression node) =>
+      _arithmeticOps.contains(type) && _hasStringOperand(node);
 
   bool _hasStringOperand(BinaryExpression node) =>
       _isStringLike(node.leftOperand) || _isStringLike(node.rightOperand);
@@ -473,10 +488,13 @@ class _AstMutationCollector extends RecursiveAstVisitor<void> {
   @override
   void visitExpressionStatement(ExpressionStatement node) {
     final expression = node.expression;
+    final awaited = expression is AwaitExpression
+        ? expression.expression
+        : expression;
     if (node.parent is Block &&
         node.semicolon != null &&
-        (expression is MethodInvocation ||
-            expression is FunctionExpressionInvocation)) {
+        (awaited is MethodInvocation ||
+            awaited is FunctionExpressionInvocation)) {
       _add(AstRuleIds.removeVoidCall, node.offset, node.end, '');
     }
     super.visitExpressionStatement(node);
@@ -495,17 +513,31 @@ class _AstMutationCollector extends RecursiveAstVisitor<void> {
   }
 
   void _addArgumentSwaps(ArgumentList list) {
-    final positional = list.arguments
-        .where((argument) => argument is! NamedArgument)
-        .toList();
-    for (var index = 0; index + 1 < positional.length; index++) {
-      final first = positional[index];
-      final second = positional[index + 1];
+    final arguments = list.arguments;
+    for (var index = 0; index < arguments.length; index++) {
+      final first = arguments[index];
+      if (first is NamedArgument) continue;
+      var secondIndex = -1;
+      for (var next = index + 1; next < arguments.length; next++) {
+        if (arguments[next] is! NamedArgument) {
+          secondIndex = next;
+          break;
+        }
+      }
+      if (secondIndex == -1) continue;
+      final second = arguments[secondIndex];
+      if (_text(first) == _text(second)) continue;
+      final namedInBetween = arguments
+          .sublist(index + 1, secondIndex)
+          .map((argument) => _text(argument))
+          .join(', ');
       _add(
         AstRuleIds.swapArguments,
         first.offset,
         second.end,
-        '${_text(second)}, ${_text(first)}',
+        namedInBetween.isEmpty
+            ? '${_text(second)}, ${_text(first)}'
+            : '${_text(second)}, $namedInBetween, ${_text(first)}',
       );
     }
   }

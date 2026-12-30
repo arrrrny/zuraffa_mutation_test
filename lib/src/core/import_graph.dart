@@ -116,6 +116,9 @@ class ImportGraph {
   final Set<String> _missing = {};
   final Map<String, List<String>> _librariesByName = {};
   final Map<String, List<String>> _partsByLibraryName = {};
+
+  /// Uri-based parts mapped to their resolved library file.
+  final Map<String, String> _uriPartLibraries = {};
   bool _built = false;
 
   /// All test files found under the registered test roots.
@@ -136,24 +139,35 @@ class ImportGraph {
     }
     _built = true;
     final initial = <String>[];
-    final libRoot = _libRoot;
+    // Canonicalize every root and listed file to the forward-slash form so a
+    // Windows checkout (native backslashes) can't produce mixed-separator
+    // nodes that miss the normalized target lookups (issue #198, Windows CI).
+    final libRoot = canonicalPath(_libRoot);
     if (_isDirectory(libRoot)) {
       initial.addAll(
-        system.listDirectoryContents(libRoot, true, [RegExp(r'\.dart$')]),
+        system
+            .listDirectoryContents(libRoot, true, [RegExp(r'\.dart$')])
+            .map(_normalize),
       );
     }
-    for (final root in _testRoots) {
+    for (final rawRoot in _testRoots) {
+      final root = canonicalPath(rawRoot);
       if (_isFile(root)) {
         initial.add(root);
         if (root.endsWith('_test.dart')) {
-          _testFiles.add(root);
+          _testFiles.add(_normalize(root));
         }
       } else if (_isDirectory(root)) {
-        final files = system.listDirectoryContents(root, true, [
-          RegExp(r'\.dart$'),
-        ]);
+        final files = system
+            .listDirectoryContents(root, true, [RegExp(r'\.dart$')])
+            .map(_normalize)
+            .toList();
         initial.addAll(files);
-        _testFiles.addAll(files.where((file) => file.endsWith('_test.dart')));
+        // Store canonical (forward-slash) paths so lookups, which normalize the
+        // target, match on Windows where listings return native separators.
+        _testFiles.addAll(
+          files.map(_normalize).where((file) => file.endsWith('_test.dart')),
+        );
       }
     }
     _parseAll(initial);
@@ -262,6 +276,7 @@ class ImportGraph {
       if (directives.partOfUri != null) {
         final library = _resolveUri(directives.partOfUri!, file);
         if (library != null) {
+          _uriPartLibraries[file] = library;
           _addDependency(library, file, queue);
         }
       }
@@ -275,6 +290,9 @@ class ImportGraph {
   }
 
   void _resolveNamedParts() {
+    // Reverse edges: a part's transitive closure must include its library's
+    // imports, otherwise a change to a library import never invalidates the
+    // mutants cached for its part files (issue #156).
     for (final entry in _partsByLibraryName.entries) {
       final libraries = _librariesByName[entry.key];
       if (libraries == null) {
@@ -283,8 +301,12 @@ class ImportGraph {
       for (final library in libraries) {
         for (final part in entry.value) {
           _addEdge(library, part);
+          _addEdge(part, library);
         }
       }
+    }
+    for (final entry in _uriPartLibraries.entries) {
+      _addEdge(entry.key, entry.value);
     }
   }
 

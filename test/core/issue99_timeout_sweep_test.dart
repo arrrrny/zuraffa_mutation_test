@@ -5,6 +5,7 @@
 // Faithful to the report: a mutant introduces a hang, the test command runs
 // past its timeout, the engine kills the tree and must continue with the next
 // mutant instead of freezing at 0 CPU with the counter stuck.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
@@ -21,6 +22,7 @@ String gamma() => 'three';
 // contains a mutant marker - mutation-induced hang). $2 = pid dir.
 // The hung process ignores SIGTERM so the tree killer must escalate to
 // SIGKILL, exactly like the reported dart_web_scraper freeze.
+final _posixOnly = Platform.isWindows ? 'POSIX-only process test' : null;
 const _hangScript = r'''#!/bin/sh
 MODE="$1"
 PIDDIR="$2"
@@ -57,6 +59,16 @@ bool _alive(String pidFile) {
   }
   return Process.runSync('ps', ['-p', '$pid']).exitCode == 0;
 }
+
+/// Runs a POSIX process-integration test: skipped on Windows (no `sh`/`ps`/
+/// `kill`/`pgrep`/`pkill`), with the repo's standard reason; run elsewhere.
+/// Mirrors `test` but always carries the POSIX skip so the skip can't be
+/// dropped when a test is extended.
+void posixTest(
+  String description,
+  FutureOr<dynamic> Function() body, {
+  Timeout? timeout,
+}) => test(description, body, timeout: timeout, skip: _posixOnly);
 
 void main() {
   late Directory project;
@@ -102,7 +114,8 @@ void main() {
       project.deleteSync(recursive: true);
     }
   });
-  test('U99: a mutant-induced timeout does not freeze the sweep and reaps the tree', () async {
+
+  posixTest('U99: a mutant-induced timeout does not freeze the sweep and reaps the tree', () async {
     final mutations = MutationTest(
       [p.join(project.path, 'config.xml')],
       p.join(project.path, 'out'),
@@ -137,7 +150,7 @@ void main() {
     );
   }, timeout: const Timeout(Duration(seconds: 180)));
 
-  test(
+  posixTest(
     'U99c: an escaped stdout holder under a timeout does not freeze the drain',
     () async {
       final system = SystemInteractions(false, false);
@@ -181,7 +194,7 @@ sleep 300
     timeout: const Timeout(Duration(seconds: 60)),
   );
 
-  test(
+  posixTest(
     'U99d: the serial (non-parallel) sweep completes after a timeout',
     () async {
       final mutations = MutationTest(
@@ -216,7 +229,7 @@ sleep 300
     timeout: const Timeout(Duration(seconds: 180)),
   );
 
-  test(
+  posixTest(
     'U99e: a chatty command that hits its timeout drains and returns Timeout',
     () async {
       final system = SystemInteractions(false, false);
@@ -249,7 +262,7 @@ sleep 300
     timeout: const Timeout(Duration(seconds: 60)),
   );
 
-  test(
+  posixTest(
     'U99f: the memory watchdog active during a timeout does not freeze',
     () async {
       final system = SystemInteractions(false, false);
@@ -280,7 +293,7 @@ sleep 300
     timeout: const Timeout(Duration(seconds: 60)),
   );
 
-  test(
+  posixTest(
     'U99h: a hung process-table read does not freeze the tree kill',
     () async {
       final dir = Directory.systemTemp.createTempSync('zmt_issue99h_');

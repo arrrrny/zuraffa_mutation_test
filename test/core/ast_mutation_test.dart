@@ -241,6 +241,23 @@ void accepts(void Function(int, int) callback) {}
       mutated.forEach(_expectParses);
     });
 
+    test('awaited void call statement is removed', () {
+      const source = 'void f() async {\n  await foo();\n}\n';
+      final mutated = _mutatedBy('builtin.ast.function.removeVoidCall', source);
+      expect(mutated, hasLength(1));
+      expect(mutated[0], 'void f() async {\n  \n}\n');
+      mutated.forEach(_expectParses);
+    });
+
+    test('awaited initialization is not a void call', () {
+      const source =
+          'Future<int> f() async {\n  final x = await foo();\n  return x;\n}\n';
+      expect(
+        _mutatedBy('builtin.ast.function.removeVoidCall', source),
+        isEmpty,
+      );
+    });
+
     test('positional arguments are swapped', () {
       const source = 'int f(int a, int b) {\n  return add(a, b);\n}\n';
       final mutated = _mutatedBy('builtin.ast.function.arg2', source);
@@ -251,6 +268,26 @@ void accepts(void Function(int, int) callback) {}
     test('named arguments are not swapped', () {
       const source = 'int f(int a, int b) {\n  return add(a, named: b);\n}\n';
       expect(_mutatedBy('builtin.ast.function.arg2', source), isEmpty);
+    });
+
+    test('swap keeps a named argument between the swapped positionals', () {
+      const source = 'void wrapper() {\n  f(a, x: 1, b);\n}\n';
+      final mutated = _mutatedBy('builtin.ast.function.arg2', source);
+      expect(mutated, hasLength(1));
+      expect(mutated.single, contains('x: 1'));
+      expect(mutated.single, contains('f(b, x: 1, a)'));
+    });
+
+    test('swap skips identical adjacent arguments', () {
+      const source = 'void wrapper() {\n  f(a, a);\n}\n';
+      expect(_mutatedBy('builtin.ast.function.arg2', source), isEmpty);
+    });
+
+    test('swap of two adjacent distinct positionals is exactly one mutant', () {
+      const source = 'void wrapper() {\n  f(a, b);\n}\n';
+      final mutated = _mutatedBy('builtin.ast.function.arg2', source);
+      expect(mutated, hasLength(1));
+      expect(mutated.single, contains('f(b, a)'));
     });
 
     test('every mutation of real code parses', () {
@@ -418,6 +455,54 @@ int compute(int a, int b) {
                 .toList(),
         throwsA(isA<MutationError>()),
       );
+    });
+  });
+
+  group('AST engine string-operand guard is operator-aware (issue 153)', () {
+    test('equality with a string operand still mutates', () {
+      const source = "bool f(String a) {\n  return a == 'x';\n}\n";
+      final mutated = _mutatedBy('builtin.ast.op.eq', source);
+      expect(
+        mutated,
+        isNotEmpty,
+        reason: '== must mutate even when one operand is a string literal',
+      );
+      expect(
+        mutated.any((m) => m.contains('!=')),
+        isTrue,
+        reason: '== must flip to !=',
+      );
+      mutated.forEach(_expectParses);
+    });
+
+    test('arithmetic with a string operand is still suppressed', () {
+      const source = "String f() {\n  return 'a' + 'b';\n}\n";
+      expect(
+        _mutatedBy('builtin.ast.arith.add', source),
+        isEmpty,
+        reason: '+ must stay suppressed with a String operand (uncompilable)',
+      );
+    });
+
+    test('relational comparison with a string operand still mutates', () {
+      const source = "bool f(dynamic count) {\n  return count >= '5';\n}\n";
+      final mutated = _mutatedBy('builtin.ast.op.geq', source);
+      expect(
+        mutated,
+        isNotEmpty,
+        reason: '>= must mutate even when one operand is a string literal',
+      );
+      expect(
+        mutated,
+        contains(contains("count > '5'")),
+        reason: '>= must flip to >',
+      );
+      expect(
+        mutated,
+        isNot(contains("count >= '5'")),
+        reason: 'the original >= must be replaced, not left intact',
+      );
+      mutated.forEach(_expectParses);
     });
   });
 }

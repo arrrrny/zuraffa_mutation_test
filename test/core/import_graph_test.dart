@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:zuraffa_mutation_test/src/configuration/path_matcher.dart';
 import 'package:zuraffa_mutation_test/src/core/import_graph.dart';
+import 'package:zuraffa_mutation_test/src/core/paths.dart';
 import 'package:zuraffa_mutation_test/src/core/system_interactions.dart';
 import 'package:test/test.dart';
 
@@ -280,6 +281,51 @@ export 'c.dart';
       },
     );
 
+    test('part transitive dependencies include the owning library imports', () {
+      final graph = _graph(
+        files: {
+          'lib/a.dart': "import 'package:pkg/x.dart';\npart 'a_part.dart';",
+          'lib/a_part.dart': "part of 'a.dart';",
+          'lib/x.dart': 'int x = 1;',
+          'test/a_test.dart': "import 'package:pkg/a.dart';",
+        },
+        directories: {
+          'lib': ['lib/a.dart', 'lib/a_part.dart', 'lib/x.dart'],
+          'test': ['test/a_test.dart'],
+        },
+      );
+      // A part's closure must include its library and everything the library
+      // imports, so a library import change invalidates the part's mutants.
+      expect(graph.transitiveDependencies('lib/a_part.dart'), [
+        'lib/a.dart',
+        'lib/x.dart',
+      ]);
+      // negative control: the reverse query is unchanged (no duplicate/self)
+      expect(graph.impactedTests('lib/a.dart'), ['test/a_test.dart']);
+      expect(graph.impactedTests('lib/a_part.dart'), ['test/a_test.dart']);
+    });
+
+    test('part of by name: transitive dependencies include the owning library imports', () {
+      final graph = _graph(
+        files: {
+          'lib/a.dart':
+              "library a;\nimport 'package:pkg/x.dart';\npart 'a_part.dart';",
+          'lib/a_part.dart': 'part of a;',
+          'lib/x.dart': 'int x = 1;',
+          'test/a_test.dart': "import 'package:pkg/a.dart';",
+        },
+        directories: {
+          'lib': ['lib/a.dart', 'lib/a_part.dart', 'lib/x.dart'],
+          'test': ['test/a_test.dart'],
+        },
+      );
+      expect(graph.transitiveDependencies('lib/a_part.dart'), [
+        'lib/a.dart',
+        'lib/x.dart',
+      ]);
+      expect(graph.impactedTests('lib/a.dart'), ['test/a_test.dart']);
+    });
+
     test(
       'hasUnresolvedDependencies flags missing imports and unknown targets',
       () {
@@ -374,13 +420,20 @@ export 'c.dart';
         );
         graph.addTestRoot(p.join(project.path, 'test'));
         graph.build();
-        expect(graph.testFiles, [p.join(project.path, 'test/a_test.dart')]);
-        expect(graph.impactedTests(p.join(project.path, 'lib/a.dart')), [
-          p.join(project.path, 'test/a_test.dart'),
+        expect(graph.testFiles, [
+          canonicalPath(p.join(project.path, 'test/a_test.dart')),
         ]);
         expect(
+          graph.impactedTests(
+            canonicalPath(p.join(project.path, 'lib/a.dart')),
+          ),
+          [canonicalPath(p.join(project.path, 'test/a_test.dart'))],
+        );
+        expect(
           graph.testFiles,
-          isNot(contains(p.join(decoy.path, 'test/decoy_test.dart'))),
+          isNot(
+            contains(canonicalPath(p.join(decoy.path, 'test/decoy_test.dart'))),
+          ),
         );
       } finally {
         Directory.current = original;

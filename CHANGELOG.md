@@ -1,3 +1,28 @@
+## 2.0.11
+
+### Added
+
+- Optional type-resolved AST mutation engine (`AnalysisContextCollection`) behind `--engine ast` (#141).
+- POSIX process groups (`setsid` / `kill -PGID`) for leak-proof descendant cleanup without `ps` polling (#142).
+- Exported the `Shard` and `MutationTest` contract types from the public barrel (#133).
+- `--changed-since` with no matching changes resets per-run cursor state and emits an empty report (#168).
+- Declared the `local_ci.sh` gate-timeout budget (10800s) so the 5-job gate is not cut at 5400s (#193).
+
+### Fixed
+
+- AST engine: unwrap `AwaitExpression` for void-call removal (#154); skip named-arg spans and identical adjacent args in argument swaps (#155); limit the string-operand guard to arithmetic operators (#153); guard uncompilable `Set` and flow-promotion mutants (#126); align `StringInterpolation` handling and bound the parse cache (#143); explicit `--engine` survives an `<engine mode="...">` XML element (#157).
+- Parallel execution: wire mutant cache, resume journal and bail/max-survivors (#112); run the full eligible suite behind per-test killers (#113); forward `scopedFiles` through `createReport` and align the JSON report schema (#130); preserve `killingTestFile`/`killingTestDurationMs` in `MutantVerdict` and on cache/resume replay (#114); record the killing test duration from `testDone`/`testStart` (#158).
+- CLI/configuration: fail closed when `--schemata` is combined with `--concurrency > 1` or `--sandbox` (#116); validate XML numerics/thresholds with `MutationError` and `defaultCommandTimeout` for inferred commands (#131); fix `runsDartOrFlutterTests` detection and `_testArguments` handling (#122); propagate `projectRoot` through `ImportGraph`, `TestSelectionEngine`, `Configuration` and `CacheEnvironment` (#123); replace the hand-rolled directive lexer with `package:analyzer` `parseString` (#124); fix directive offsets and nested interpolation quotes in `codeMask` (#125); fix full-interval exclusion overlap in `positionOk`/`_isPositionOk` (#120); close the `TestRunner.kill()` pre-start race and `drainGrace` stream leaks (#128); guard `WorkerWorkspace` copy-on-write self-recursion and dispose resilience (#132); escape HTML/XML report fields and fix CRLF stripping/absolute HTML links (#129).
+- Process/cache: async `processTreeRssKb` in `memoryWatch`, drained stderr and bounded Windows `taskkill` (#117); include containment and test-selection options in the `CacheEnvironment` digest and custom-root assets (#118); add the part→library back-edge to `ImportGraph` (#156).
+- Windows CI: absolute report paths and POSIX-only scoping (#118, #149, #176, #198).
+
+### Changed
+
+- Extracted the CLI entrypoint from `bin/mutation_test.dart` into `lib/src/cli/` (#140).
+- Updated README, CLI `--help` and `-s` XML docs for the 2.0.10 timeout and v2 flags (#135); refreshed `lib/src/oss_licenses.dart` (#144); removed resolved workarounds and tightened example assertions (#134, #194, #197, #204).
+- `release.sh` runs `format --fatal-infos`, `release.yml` versions the Windows archive, and the tag/pubspec version is checked (#137).
+- CI: cancel PR runs on close and keep a per-PR concurrency group (#209, #218).
+
 ## 2.0.10
 
 ### Fixed

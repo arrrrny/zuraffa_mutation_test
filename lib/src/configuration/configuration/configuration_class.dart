@@ -179,7 +179,7 @@ class Configuration {
     final cmd = Command(text, program, args);
     cmd.expectedReturnValue = 0;
     cmd.group = 'test';
-    cmd.timeout = Duration(seconds: 60);
+    cmd.timeout = defaultCommandTimeout;
     cmd.directory = '.';
     commands.add(cmd);
   }
@@ -207,7 +207,10 @@ class Configuration {
         'No version attribute found in xml element <mutations>!',
       );
     }
-    final double version = double.parse(str);
+    final version = double.tryParse(str);
+    if (version == null) {
+      throw MutationError('Configuration file version "$str" is not a number!');
+    }
     if (version != 1.0 && version != 1.1 && version != 1.2) {
       throw MutationError(
         'Configuration file version not supported! version="$str" is not one of [1.0, 1.1, 1.2]',
@@ -270,7 +273,7 @@ class Configuration {
     String type,
     void Function(xml.XmlElement) functor,
   ) {
-    for (var element in root.findAllElements(type)) {
+    for (var element in root.findElements(type)) {
       functor(element);
     }
   }
@@ -343,6 +346,11 @@ class Configuration {
       }
       files.add(TargetFile(pattern.path, whitelist));
     } else {
+      if (!system.directoryExists(pattern.directoryBeforeFirstWildcard)) {
+        throw MutationError(
+          'Input directory "${pattern.directoryBeforeFirstWildcard}" not found!',
+        );
+      }
       final allContents = system.listDirectoryContents(
         pattern.directoryBeforeFirstWildcard,
         true,
@@ -394,7 +402,13 @@ class Configuration {
     if (failure == null) {
       throw MutationError('<threshold> needs attribute "failure"');
     }
-    ratings.failure = double.parse(failure);
+    final parsedFailure = double.tryParse(failure);
+    if (parsedFailure == null) {
+      throw MutationError(
+        'The failure attribute of <threshold> must be a number, got "$failure"!',
+      );
+    }
+    ratings.failure = parsedFailure;
 
     _processXMLNode(element, 'rating', (el) {
       final lowerBound = el.getAttribute('over');
@@ -404,7 +418,13 @@ class Configuration {
           '<rating> needs attributes "over" and "name" - got $lowerBound, $name',
         );
       }
-      ratings.addRating(double.parse(lowerBound), name);
+      final parsedOver = double.tryParse(lowerBound);
+      if (parsedOver == null) {
+        throw MutationError(
+          'The over attribute of <rating> must be a number, got "$lowerBound"!',
+        );
+      }
+      ratings.addRating(parsedOver, name);
     });
 
     system.verboseWriteLine(' $ratings');
@@ -437,7 +457,19 @@ class Configuration {
     if (begin == null || end == null) {
       throw MutationError('Every <lines> needs a begin and end attribute!');
     }
-    return LineRange(int.parse(begin), int.parse(end));
+    final beginNum = int.tryParse(begin);
+    final endNum = int.tryParse(end);
+    if (beginNum == null || endNum == null) {
+      throw MutationError(
+        'The begin/end attributes of <lines> must be integers, got "$begin" / "$end"!',
+      );
+    }
+    if (endNum < beginNum) {
+      throw MutationError(
+        'The end attribute of <lines> must not be before begin (begin=$beginNum, end=$endNum)!',
+      );
+    }
+    return LineRange(beginNum, endNum);
   }
 
   void _addLineRange(xml.XmlElement element) {
@@ -489,7 +521,13 @@ class Configuration {
     }
     final timeout = element.getAttribute('timeout');
     if (timeout != null) {
-      cmd.timeout = Duration(seconds: int.parse(timeout));
+      final parsed = int.tryParse(timeout);
+      if (parsed == null || parsed <= 0) {
+        throw MutationError(
+          'The timeout attribute of a <command> must be a positive integer, got "$timeout"!',
+        );
+      }
+      cmd.timeout = Duration(seconds: parsed);
     } else {
       // Bound commands that omit `timeout`: leaving it null made the engine
       // wait forever for a hung test (unbounded 0-CPU stall, issue #105).

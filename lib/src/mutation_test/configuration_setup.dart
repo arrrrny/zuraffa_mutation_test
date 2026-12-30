@@ -129,6 +129,11 @@ extension _MutationTestConfiguration on MutationTest {
       system.writeLine('[experimental] exclusion of strings is enabled');
       configuration.parseXMLString(dartExcludeStringsConfiguration());
     }
+    // Re-apply the CLI engine after XML parsing: an <engine mode="..."> element
+    // parsed above would otherwise override an explicitly-passed --engine (#157).
+    if (engineExplicit) {
+      configuration.engine = engine;
+    }
     if (addBuiltin) {
       if (configuration.engine == MutationEngine.ast ||
           configuration.engine == MutationEngine.astResolved) {

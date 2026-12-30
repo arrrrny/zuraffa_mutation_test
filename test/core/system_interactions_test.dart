@@ -272,7 +272,7 @@ void main() {
               'ps timeout',
         );
       },
-      skip: _posixOnly,
+      skip: _pgidOnly,
       timeout: const Timeout(Duration(seconds: 60)),
     );
 
@@ -334,7 +334,7 @@ void main() {
           Process.killPid(gc, ProcessSignal.sigkill);
         }
       },
-      skip: _posixOnly,
+      skip: _pgidOnly,
       timeout: const Timeout(Duration(seconds: 60)),
     );
   });
@@ -494,6 +494,53 @@ class _WindowsSystemInteractions extends SystemInteractions {
 }
 
 final _posixOnly = Platform.isWindows ? 'POSIX-only process test' : null;
+
+/// The process-group tests need the host to be able to create a POSIX
+/// session leader; without any launcher they cannot run.
+final _pgidOnly =
+    _posixOnly ??
+    (_sessionLauncher() == null
+        ? 'POSIX session launcher (setsid/perl) unavailable'
+        : null);
+
+bool _onPath(String name) {
+  final path = Platform.environment['PATH'] ?? '';
+  for (final directory in path.split(':')) {
+    if (directory.isEmpty) {
+      continue;
+    }
+    final file = File('$directory/$name');
+    try {
+      if (file.existsSync() && (file.statSync().mode & 0x111) != 0) {
+        return true;
+      }
+    } on FileSystemException {
+      // not present or not executable here
+    }
+  }
+  return false;
+}
+
+/// The POSIX session launcher this host can spawn a process-group leader
+/// with: `setsid` when installed, else the perl `POSIX::setsid` shim (macOS
+/// has no `setsid` binary), matching the production probe in TestRunner.
+({String executable, List<String> prefix})? _sessionLauncher() {
+  if (_onPath('setsid')) {
+    return (executable: 'setsid', prefix: const ['--']);
+  }
+  if (_onPath('perl')) {
+    return (
+      executable: 'perl',
+      prefix: const [
+        '-MPOSIX',
+        '-e',
+        'POSIX::setsid() or die; exec @ARGV',
+        '--',
+      ],
+    );
+  }
+  return null;
+}
 
 bool _isAlive(int pid) {
   final result = Process.runSync('ps', ['-p', '$pid']);
