@@ -535,6 +535,11 @@ Options:''');
     // mutant reports Undetected by construction and foundAll is false by
     // design. A census that completes is success; the quality gate must not
     // apply to it (issue #91).
+    //
+    // Exit-code contract (consumed by zuraffa_mutation_gate):
+    // - `--dry` census that completes exits 0 (this branch);
+    // - a live run exits 1 when any mutant survived (`!foundAll`);
+    // - configuration and IO errors exit 2 via handleProcessingError.
     return 0;
   }
   if (!foundAll) {

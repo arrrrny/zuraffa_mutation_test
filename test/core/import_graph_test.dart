@@ -476,6 +476,30 @@ export 'c.dart';
       expect(directives.dependencies, isEmpty);
     });
   });
+
+  group('wave 2: non-self package URIs (E8)', () {
+    test('a local path-dep import marks the file as having unresolved dependencies', () {
+      final graph = _graph(
+        packageName: 'pkg',
+        directories: const {
+          'lib': ['lib/a.dart'],
+          'test': ['test/a_test.dart'],
+        },
+        files: const {
+          'lib/a.dart':
+              "import 'package:other_local_pkg/helper.dart';\nint f() => 1;\n",
+          'test/a_test.dart': "import 'package:pkg/a.dart';\nvoid main() {}\n",
+        },
+      );
+      expect(
+        graph.hasUnresolvedDependencies('lib/a.dart'),
+        isTrue,
+        reason:
+            'a non-self package: URI (monorepo path: dep) must make the '
+            'closure unprovable so scoped cache entries invalidate',
+      );
+    });
+  });
 }
 
 void _writeFile(String path, String text) {

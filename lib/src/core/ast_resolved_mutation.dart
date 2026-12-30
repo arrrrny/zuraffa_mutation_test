@@ -437,7 +437,11 @@ class _ResolvedCollector extends RecursiveAstVisitor<void> {
 
   @override
   void visitExpressionStatement(ExpressionStatement node) {
-    final expression = node.expression;
+    // `await foo();` wraps the call in an AwaitExpression: unwrap it so the
+    // void-call rule sees the same statement syntactic ast mode sees.
+    final expression = node.expression is AwaitExpression
+        ? (node.expression as AwaitExpression).expression
+        : node.expression;
     if (node.parent is Block &&
         node.semicolon != null &&
         (expression is MethodInvocation ||
@@ -556,7 +560,15 @@ class _ResolvedCollector extends RecursiveAstVisitor<void> {
   void visitSimpleStringLiteral(SimpleStringLiteral node) {}
 
   @override
-  void visitStringInterpolation(StringInterpolation node) {}
+  void visitStringInterpolation(StringInterpolation node) {
+    // Descend into the interpolation expressions so arithmetic and other
+    // rules reach `'$a + $b'` contents exactly like syntactic ast mode.
+    for (final element in node.elements) {
+      if (element is InterpolationExpression) {
+        element.expression.accept(this);
+      }
+    }
+  }
 
   @override
   void visitAdjacentStrings(AdjacentStrings node) {}

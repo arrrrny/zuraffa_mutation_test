@@ -338,6 +338,10 @@ class ImportGraph {
       }
       final name = rest.substring(0, slash);
       if (name != packageName) {
+        // A non-self package: URI (a local monorepo path: dep) resolves to
+        // nothing here: mark the importer so its closure is unprovable and
+        // scoped cache entries invalidate when the dependency changes.
+        _missing.add(fromFile);
         return null;
       }
       return _normalize(p.join(_libRoot, rest.substring(slash + 1)));
