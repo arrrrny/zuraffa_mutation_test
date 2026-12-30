@@ -60,6 +60,23 @@ String asPercentString(int fraction, int total) {
   return '${percent.toStringAsFixed(2)}%';
 }
 
+/// Whether [path] is absolute: POSIX (`/...`) or Windows (`C:/...`).
+bool isAbsoluteReportPath(String path) {
+  if (path.startsWith('/')) {
+    return true;
+  }
+  return RegExp(r'^[A-Za-z]:[\\/]').hasMatch(path);
+}
+
+/// Returns [path] relative to the filesystem root with forward slashes, so it
+/// can be appended under an output directory and matched by report links on
+/// every platform. An absolute path loses its root/drive; a relative path is
+/// returned with separators normalized.
+String reportRelativePath(String path) {
+  final stripped = path.replaceFirst(RegExp(r'^[A-Za-z]:[\\/]'), '');
+  return stripped.replaceFirst(RegExp(r'^[\\/]+'), '').replaceAll('\\', '/');
+}
+
 /// Creates a report file name from the [input] file in directory [outPath]
 /// with the given file [ext].
 String createReportFileName(
@@ -80,7 +97,16 @@ String createReportFileName(
   if (end == -1) {
     end = fixed.length;
   }
-  var name = '$outPath/${fixed.substring(0, end)}';
+  var base = fixed.substring(0, end);
+  // An absolute source path must be mirrored under [outPath], not appended as
+  // its own absolute path: `'$outPath/$absolute'` builds an invalid Windows
+  // path like `<outPath>/C:\...`. Relative inputs are left untouched, and an
+  // absolute POSIX input yields the same effective path as before (the prior
+  // double slash was just a separator).
+  if (isAbsoluteReportPath(base)) {
+    base = reportRelativePath(base);
+  }
+  var name = '$outPath/$base';
   if (appendReport) {
     name += '-report';
   }

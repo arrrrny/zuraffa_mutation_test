@@ -231,7 +231,7 @@ sleep 300
     timeout: const Timeout(Duration(seconds: 180)),
   );
 
-  test(
+  posixTest(
     'U99e: a chatty command that hits its timeout drains and returns Timeout',
     () async {
       final system = SystemInteractions(false, false);
@@ -264,7 +264,7 @@ sleep 300
     timeout: const Timeout(Duration(seconds: 60)),
   );
 
-  test(
+  posixTest(
     'U99f: the memory watchdog active during a timeout does not freeze',
     () async {
       final system = SystemInteractions(false, false);

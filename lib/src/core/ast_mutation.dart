@@ -513,17 +513,31 @@ class _AstMutationCollector extends RecursiveAstVisitor<void> {
   }
 
   void _addArgumentSwaps(ArgumentList list) {
-    final positional = list.arguments
-        .where((argument) => argument is! NamedArgument)
-        .toList();
-    for (var index = 0; index + 1 < positional.length; index++) {
-      final first = positional[index];
-      final second = positional[index + 1];
+    final arguments = list.arguments;
+    for (var index = 0; index < arguments.length; index++) {
+      final first = arguments[index];
+      if (first is NamedArgument) continue;
+      var secondIndex = -1;
+      for (var next = index + 1; next < arguments.length; next++) {
+        if (arguments[next] is! NamedArgument) {
+          secondIndex = next;
+          break;
+        }
+      }
+      if (secondIndex == -1) continue;
+      final second = arguments[secondIndex];
+      if (_text(first) == _text(second)) continue;
+      final namedInBetween = arguments
+          .sublist(index + 1, secondIndex)
+          .map((argument) => _text(argument))
+          .join(', ');
       _add(
         AstRuleIds.swapArguments,
         first.offset,
         second.end,
-        '${_text(second)}, ${_text(first)}',
+        namedInBetween.isEmpty
+            ? '${_text(second)}, ${_text(first)}'
+            : '${_text(second)}, $namedInBetween, ${_text(first)}',
       );
     }
   }
