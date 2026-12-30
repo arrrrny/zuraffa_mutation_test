@@ -2,15 +2,17 @@
 name: CI
 on:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
   push:
     branches: [master]
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
   ci:
+    if: github.event.action != 'closed'
     # Pin to a zuraffa_ci workflow that exposes test-timeout (added in
     # ef65d52f9b). The previous pin b104cb46 hardcoded the test job to 20
     # minutes, so the ci__test job was cap-killed at 1200s on every merge
