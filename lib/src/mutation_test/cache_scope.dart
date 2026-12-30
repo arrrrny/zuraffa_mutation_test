@@ -73,12 +73,14 @@ extension _MutationTestCacheScope on MutationTest {
         tests.addAll(scope.tests);
       }
       // The import graph lists Dart files only; fixtures, goldens and
-      // templates below the same roots still change test outcomes.
+      // templates below the same roots still change test outcomes, including
+      // custom command roots such as integration_test/ or sub/test/.
       dependencies.addAll(
-        state.assets ??= nonDartFiles(system, [
-          ...defaultDependencyRoots,
-          ...defaultTestRoots,
-        ], projectRoot: effectiveProjectRoot),
+        state.assets ??= nonDartFiles(
+          system,
+          _assetRoots(system, configuration),
+          projectRoot: effectiveProjectRoot,
+        ),
       );
       return global.scopedTo(
         dependencies: scopedFilesDigest(system, dependencies),
@@ -100,6 +102,33 @@ extension _MutationTestCacheScope on MutationTest {
       _journal = ResumeJournal.open(resume);
     }
   }
+}
+
+/// The roots whose non-Dart files a scoped digest must cover: the default
+/// dependency and test roots plus every custom root a command or an
+/// always-run pattern points at (integration_test/, sub/test/, ...).
+///
+/// A root that does not exist is skipped: a command argument or pattern that
+/// names nothing contributes no assets. The result is deduplicated.
+List<String> _assetRoots(
+  SystemInteractions system,
+  Configuration configuration,
+) {
+  final roots = <String>{...defaultDependencyRoots, ...defaultTestRoots};
+  for (final matcher in configuration.alwaysRunTests) {
+    final directory = matcher.directoryBeforeFirstWildcard;
+    if (directory != '.') {
+      roots.add(directory);
+    }
+  }
+  for (final command in configuration.commands) {
+    for (final argument in command.arguments) {
+      if (argument.startsWith('-')) continue;
+      if (!system.directoryExists(argument)) continue;
+      roots.add(argument);
+    }
+  }
+  return roots.toList();
 }
 
 /// The cache environment and per-file scope memo of one configuration.
