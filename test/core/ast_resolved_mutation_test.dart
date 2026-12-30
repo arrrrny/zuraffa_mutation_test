@@ -379,6 +379,32 @@ void main() {
       expect(mutants.single, contains('a - b'));
     });
   });
+
+  group('wave 2: expression parity (E6)', () {
+    test(
+      'await statements and interpolation expressions mutate like ast mode',
+      () async {
+        final result = await _runResolvedCase('''
+Future<String> run(Future<void> Function() task, int a, int b) async {
+  await task();
+  return 'sum=\${a + b}';
+}
+''', 'await_and_interp');
+        expect(
+          result.mutantsByRule['builtin.ast.function.removeVoidCall'] ??
+              const [],
+          isNotEmpty,
+          reason: 'await task(); must yield the void-call removal',
+        );
+        expect(
+          result.mutantsByRule['builtin.ast.arith.add'] ?? const [],
+          anyElement(contains('a - b')),
+          reason: 'the interpolation expression must be reached and mutated',
+        );
+        expect(result.errors, isEmpty, reason: 'all mutants must compile');
+      },
+    );
+  });
 }
 
 String _engine(String mode) =>
