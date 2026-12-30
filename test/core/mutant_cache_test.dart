@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
+import 'package:zuraffa_mutation_test/src/configuration/path_matcher.dart';
 import 'package:zuraffa_mutation_test/src/core/commands.dart';
 import 'package:zuraffa_mutation_test/src/core/mutant_cache.dart';
 import 'package:zuraffa_mutation_test/src/core/mutation.dart';
@@ -37,16 +38,28 @@ MockSystemInteractions createSystem() {
   return system;
 }
 
-Configuration createConfiguration(MockSystemInteractions system) {
+Configuration createConfiguration(
+  MockSystemInteractions system, {
+  List<String> commandArguments = const <String>['test'],
+}) {
   final configuration = Configuration(system, false);
   configuration.commands.add(
-    Command('dart test', 'dart', ['test'])
+    Command('dart test', 'dart', commandArguments)
       ..expectedReturnValue = 0
       ..timeout = const Duration(seconds: 60)
       ..group = 'test'
       ..directory = '.',
   );
   return configuration;
+}
+
+String _digestOf(MockSystemInteractions system, Configuration configuration) {
+  return createCacheEnvironment(
+    system: system,
+    configuration: configuration,
+    sdkVersion: 'sdk-1',
+    toolVersion: 'tool-1',
+  ).digest;
 }
 
 CacheEnvironment createEnvironment(
@@ -128,6 +141,78 @@ void main() {
         toolVersion: 'tool-1',
       ).digest;
       expect(afterExpected, isNot(afterTimeout));
+    });
+
+    test('changes when the command memory cap changes', () {
+      final system = createSystem();
+      final configuration = createConfiguration(system);
+      final before = _digestOf(system, configuration);
+      configuration.commands.first.maxMemoryMb = 512;
+      expect(_digestOf(system, configuration), isNot(before));
+    });
+
+    test('changes when the command test stall timeout changes, even with a json reporter', () {
+      final system = createSystem();
+      final configuration = createConfiguration(
+        system,
+        commandArguments: const ['test', '-r', 'json'],
+      );
+      final before = _digestOf(system, configuration);
+      configuration.commands.first.testStallTimeout = const Duration(
+        seconds: 30,
+      );
+      expect(_digestOf(system, configuration), isNot(before));
+    });
+
+    test('changes when the global test selection changes', () {
+      final system = createSystem();
+      final configuration = createConfiguration(system);
+      final before = _digestOf(system, configuration);
+      configuration.selectTests = TestSelection.imports;
+      expect(_digestOf(system, configuration), isNot(before));
+    });
+
+    test('changes when a command test selection overrides the global one', () {
+      final system = createSystem();
+      final configuration = createConfiguration(system);
+      final before = _digestOf(system, configuration);
+      configuration.commands.first.selectTests = TestSelection.imports;
+      expect(_digestOf(system, configuration), isNot(before));
+    });
+
+    test('changes when the untested policy changes', () {
+      final system = createSystem();
+      final configuration = createConfiguration(system);
+      final before = _digestOf(system, configuration);
+      configuration.untestedPolicy = UntestedPolicy.skip;
+      expect(_digestOf(system, configuration), isNot(before));
+    });
+
+    test('changes when the always-run patterns change', () {
+      final system = createSystem();
+      final configuration = createConfiguration(system);
+      final before = _digestOf(system, configuration);
+      configuration.alwaysRunTests.add(
+        PathMatcher('integration_test/**', true),
+      );
+      expect(_digestOf(system, configuration), isNot(before));
+    });
+
+    test('is stable when always-run patterns are reordered', () {
+      final system = createSystem();
+      final configuration = createConfiguration(system);
+      configuration.alwaysRunTests.addAll(<PathMatcher>[
+        PathMatcher('integration_test/**', true),
+        PathMatcher('test/b_test.dart', true),
+      ]);
+      final before = _digestOf(system, configuration);
+      configuration.alwaysRunTests
+        ..clear()
+        ..addAll(<PathMatcher>[
+          PathMatcher('test/b_test.dart', true),
+          PathMatcher('integration_test/**', true),
+        ]);
+      expect(_digestOf(system, configuration), before);
     });
 
     test('changes when the toolchain version changes', () {
