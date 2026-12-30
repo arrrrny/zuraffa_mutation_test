@@ -513,7 +513,7 @@ void main() async {
         isNot(0),
         reason: 'the spawned process must be terminated by the abort',
       );
-    }, timeout: const Timeout(Duration(seconds: 20)));
+    }, skip: _posixOnly, timeout: const Timeout(Duration(seconds: 20)));
   });
 
   group('drainGrace cancels the drain for escaped holders', () {
@@ -575,6 +575,7 @@ void main() async {
               'write succeeds silently',
         );
       },
+      skip: _posixOnly,
       timeout: const Timeout(Duration(seconds: 40)),
     );
   });
@@ -620,7 +621,7 @@ void main() async {
             'the second run\'s process must die with its own timeout; a stale '
             '_treeKill from the first run would leave it alive (leak)',
       );
-    }, timeout: const Timeout(Duration(seconds: 40)));
+    }, skip: _posixOnly, timeout: const Timeout(Duration(seconds: 40)));
 
     test('kill() on a reused runner kills the second process', () async {
       final dir = Directory.systemTemp.createTempSync('zmt-reuse-kill-');
@@ -669,6 +670,6 @@ void main() async {
             'kill() on a reused runner must terminate the second process; a '
             'stale _treeKill from the first run would leave it alive (leak)',
       );
-    }, timeout: const Timeout(Duration(seconds: 40)));
+    }, skip: _posixOnly, timeout: const Timeout(Duration(seconds: 40)));
   });
 }
