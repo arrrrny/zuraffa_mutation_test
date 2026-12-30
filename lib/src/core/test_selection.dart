@@ -368,7 +368,9 @@ class TestSelectionEngine {
     final base = command.directory ?? '.';
     final root = projectRoot;
     if (root == null || root == '.') return base;
-    return p.join(root, base);
+    // Canonicalize (forward slashes) so graph roots, mock lookups and the
+    // rewritten arguments all share one separator style on Windows.
+    return _normalize(p.join(root, base));
   }
 
   /// The package root the import graph serves: the single test command
@@ -381,7 +383,9 @@ class TestSelectionEngine {
     for (final command in configuration.commands) {
       if (effectiveSelection(command) != TestSelection.imports) continue;
       if (!_isTestCommand(command)) continue;
-      final candidate = p.join(projectRoot!, command.directory ?? '.');
+      final candidate = _normalize(
+        p.join(projectRoot!, command.directory ?? '.'),
+      );
       if (system.fileExists(p.join(candidate, 'pubspec.yaml'))) {
         roots.add(candidate);
       }

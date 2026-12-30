@@ -5,16 +5,12 @@
 // Faithful to the report: a mutant introduces a hang, the test command runs
 // past its timeout, the engine kills the tree and must continue with the next
 // mutant instead of freezing at 0 CPU with the counter stuck.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:zuraffa_mutation_test/zuraffa_mutation_test.dart';
-
-/// POSIX-only process tests (ps/kill/pgrep/pkill, sh fixtures, setsid/trap/
-/// SIGTERM, sleep): windows-latest ships no WSL or POSIX process tools, so
-/// they are skipped there, matching the U35/U36 precedent.
-final _posixOnly = Platform.isWindows ? 'POSIX-only process test' : null;
 
 const _source = '''
 String alpha() => 'one';
@@ -26,6 +22,7 @@ String gamma() => 'three';
 // contains a mutant marker - mutation-induced hang). $2 = pid dir.
 // The hung process ignores SIGTERM so the tree killer must escalate to
 // SIGKILL, exactly like the reported dart_web_scraper freeze.
+final _posixOnly = Platform.isWindows ? 'POSIX-only process test' : null;
 const _hangScript = r'''#!/bin/sh
 MODE="$1"
 PIDDIR="$2"
@@ -64,6 +61,16 @@ bool _alive(String pidFile) {
   }
   return Process.runSync('ps', ['-p', '$pid']).exitCode == 0;
 }
+
+/// Runs a POSIX process-integration test: skipped on Windows (no `sh`/`ps`/
+/// `kill`/`pgrep`/`pkill`), with the repo's standard reason; run elsewhere.
+/// Mirrors `test` but always carries the POSIX skip so the skip can't be
+/// dropped when a test is extended.
+void posixTest(
+  String description,
+  FutureOr<dynamic> Function() body, {
+  Timeout? timeout,
+}) => test(description, body, timeout: timeout, skip: _posixOnly);
 
 void main() {
   late Directory project;
@@ -110,49 +117,43 @@ void main() {
     }
   });
 
-  test(
-    'U99: a mutant-induced timeout does not freeze the sweep and reaps the tree',
-    skip: _posixOnly,
-    () async {
-      final mutations = MutationTest(
-        [p.join(project.path, 'config.xml')],
-        p.join(project.path, 'out'),
-        false,
-        false,
-        ReportFormat.ALL,
-        ruleFiles: [],
-        builtinRules: false,
-        quiet: true,
-        allowLocalFull: true,
-        concurrency: 2,
-        projectRoot: project.path,
-        sandboxBasePath: p.join(project.path, 'sandbox'),
-        useCopyOnWrite: true,
-      );
-      final stopwatch = Stopwatch()..start();
-      await mutations.runMutationTest();
-      stopwatch.stop();
-      // The sweep must complete instead of freezing on the first timeout.
-      expect(
-        stopwatch.elapsed,
-        lessThan(const Duration(seconds: 120)),
-        reason: 'the sweep must finish after a timeout instead of freezing',
-      );
-      // The killed trees must be reaped: nothing from the hang script survived.
-      final survivors =
-          Process.runSync('pgrep', ['-f', hangScript]).exitCode == 0;
-      expect(
-        survivors,
-        isFalse,
-        reason: 'the killed process trees must not survive the timeout',
-      );
-    },
-    timeout: const Timeout(Duration(seconds: 180)),
-  );
+  posixTest('U99: a mutant-induced timeout does not freeze the sweep and reaps the tree', () async {
+    final mutations = MutationTest(
+      [p.join(project.path, 'config.xml')],
+      p.join(project.path, 'out'),
+      false,
+      false,
+      ReportFormat.ALL,
+      ruleFiles: [],
+      builtinRules: false,
+      quiet: true,
+      allowLocalFull: true,
+      concurrency: 2,
+      projectRoot: project.path,
+      sandboxBasePath: p.join(project.path, 'sandbox'),
+      useCopyOnWrite: true,
+    );
+    final stopwatch = Stopwatch()..start();
+    await mutations.runMutationTest();
+    stopwatch.stop();
+    // The sweep must complete instead of freezing on the first timeout.
+    expect(
+      stopwatch.elapsed,
+      lessThan(const Duration(seconds: 120)),
+      reason: 'the sweep must finish after a timeout instead of freezing',
+    );
+    // The killed trees must be reaped: nothing from the hang script survived.
+    final survivors =
+        Process.runSync('pgrep', ['-f', hangScript]).exitCode == 0;
+    expect(
+      survivors,
+      isFalse,
+      reason: 'the killed process trees must not survive the timeout',
+    );
+  }, timeout: const Timeout(Duration(seconds: 180)));
 
-  test(
+  posixTest(
     'U99c: an escaped stdout holder under a timeout does not freeze the drain',
-    skip: _posixOnly,
     () async {
       final system = SystemInteractions(false, false);
       final dir = Directory.systemTemp.createTempSync('zmt_issue99c_');
@@ -195,9 +196,8 @@ sleep 300
     timeout: const Timeout(Duration(seconds: 60)),
   );
 
-  test(
+  posixTest(
     'U99d: the serial (non-parallel) sweep completes after a timeout',
-    skip: _posixOnly,
     () async {
       final mutations = MutationTest(
         [p.join(project.path, 'config.xml')],
@@ -231,9 +231,8 @@ sleep 300
     timeout: const Timeout(Duration(seconds: 180)),
   );
 
-  test(
+  posixTest(
     'U99e: a chatty command that hits its timeout drains and returns Timeout',
-    skip: _posixOnly,
     () async {
       final system = SystemInteractions(false, false);
       final dir = Directory.systemTemp.createTempSync('zmt_issue99e_');
@@ -265,9 +264,8 @@ sleep 300
     timeout: const Timeout(Duration(seconds: 60)),
   );
 
-  test(
+  posixTest(
     'U99f: the memory watchdog active during a timeout does not freeze',
-    skip: _posixOnly,
     () async {
       final system = SystemInteractions(false, false);
       final config = Configuration(system, false);
@@ -297,9 +295,8 @@ sleep 300
     timeout: const Timeout(Duration(seconds: 60)),
   );
 
-  test(
+  posixTest(
     'U99h: a hung process-table read does not freeze the tree kill',
-    skip: _posixOnly,
     () async {
       final dir = Directory.systemTemp.createTempSync('zmt_issue99h_');
       addTearDown(() {
@@ -371,47 +368,40 @@ void main() async {
     timeout: const Timeout(Duration(seconds: 40)),
   );
 
-  test(
-    'U99b: a SIGTERM-resisting command that times out returns Timeout and reaps the tree',
-    skip: _posixOnly,
-    () async {
-      final system = SystemInteractions(false, false);
-      final config = Configuration(system, false);
-      final cmd = Command('hang', 'sh', [hangScript, 'always', project.path]);
-      cmd.timeout = const Duration(seconds: 2);
-      config.commands.add(cmd);
-      final stopwatch = Stopwatch()..start();
-      final report = await (TestRunner()..allowLocalFull = true).run(
-        config,
-        system,
-        outputOnFailure: false,
-      );
-      stopwatch.stop();
-      expect(report.result, TestResult.Timeout);
-      expect(
-        stopwatch.elapsed,
-        lessThan(const Duration(seconds: 30)),
-        reason:
-            'the timeout path must return within a bound instead of hanging',
-      );
-      expect(
-        _alive(p.join(project.path, 'sh.pid')),
-        isFalse,
-        reason: 'the SIGTERM-resisting direct child must be killed',
-      );
-      expect(
-        _alive(p.join(project.path, 'sleep.pid')),
-        isFalse,
-        reason: 'the descendant must be killed too',
-      );
-    },
-    timeout: const Timeout(Duration(seconds: 60)),
-  );
+  posixTest('U99b: a SIGTERM-resisting command that times out returns Timeout and reaps the tree', () async {
+    final system = SystemInteractions(false, false);
+    final config = Configuration(system, false);
+    final cmd = Command('hang', 'sh', [hangScript, 'always', project.path]);
+    cmd.timeout = const Duration(seconds: 2);
+    config.commands.add(cmd);
+    final stopwatch = Stopwatch()..start();
+    final report = await (TestRunner()..allowLocalFull = true).run(
+      config,
+      system,
+      outputOnFailure: false,
+    );
+    stopwatch.stop();
+    expect(report.result, TestResult.Timeout);
+    expect(
+      stopwatch.elapsed,
+      lessThan(const Duration(seconds: 30)),
+      reason: 'the timeout path must return within a bound instead of hanging',
+    );
+    expect(
+      _alive(p.join(project.path, 'sh.pid')),
+      isFalse,
+      reason: 'the SIGTERM-resisting direct child must be killed',
+    );
+    expect(
+      _alive(p.join(project.path, 'sleep.pid')),
+      isFalse,
+      reason: 'the descendant must be killed too',
+    );
+  }, timeout: const Timeout(Duration(seconds: 60)));
 
-  test(
+  posixTest(
     'U99i: a null survivors read on the first check escalates to SIGKILL '
     'instead of leaking the tree',
-    skip: _posixOnly,
     () async {
       final dir = Directory.systemTemp.createTempSync('zmt_issue99i_');
       addTearDown(() {
@@ -618,22 +608,19 @@ void main() async {
     timeout: const Timeout(Duration(seconds: 60)),
   );
 
-  test(
-    'U105: a command without a timeout is bounded by the default and the '
-    'sweep completes instead of waiting forever',
-    skip: _posixOnly,
-    () async {
-      final dir = Directory.systemTemp.createTempSync('zmt_issue105_');
-      addTearDown(() {
-        Process.runSync('pkill', ['-f', p.join(dir.path, 'hang105.sh')]);
-        if (dir.existsSync()) {
-          dir.deleteSync(recursive: true);
-        }
-      });
-      final hang = p.join(dir.path, 'hang105.sh');
-      // Hangs only when the (absolute) source carries a mutant marker; the
-      // baseline passes, mutants hang and must be killed by the default timeout.
-      File(hang).writeAsStringSync(r'''#!/bin/sh
+  posixTest('U105: a command without a timeout is bounded by the default and the '
+      'sweep completes instead of waiting forever', () async {
+    final dir = Directory.systemTemp.createTempSync('zmt_issue105_');
+    addTearDown(() {
+      Process.runSync('pkill', ['-f', p.join(dir.path, 'hang105.sh')]);
+      if (dir.existsSync()) {
+        dir.deleteSync(recursive: true);
+      }
+    });
+    final hang = p.join(dir.path, 'hang105.sh');
+    // Hangs only when the (absolute) source carries a mutant marker; the
+    // baseline passes, mutants hang and must be killed by the default timeout.
+    File(hang).writeAsStringSync(r'''#!/bin/sh
 SRC="$2"
 PIDDIR="$3"
 if ! grep -qE 'uno|dos|tres' "$SRC"; then
@@ -645,14 +632,14 @@ sleep 300 &
 echo $! > "$PIDDIR/sleep.pid"
 wait
 ''');
-      Directory(p.join(dir.path, 'lib')).createSync(recursive: true);
-      Directory(p.join(dir.path, 'pids')).createSync();
-      File(p.join(dir.path, 'lib', 'a.dart')).writeAsStringSync(_source);
-      // The hang command OMITS the per-command timeout; the root
-      // default-timeout-seconds bounds it. Before the fix the command had no
-      // effective timeout, so the first hanging mutant stalled the sweep
-      // forever (unbounded 0-CPU stall, issue #105).
-      File(p.join(dir.path, 'config.xml')).writeAsStringSync('''
+    Directory(p.join(dir.path, 'lib')).createSync(recursive: true);
+    Directory(p.join(dir.path, 'pids')).createSync();
+    File(p.join(dir.path, 'lib', 'a.dart')).writeAsStringSync(_source);
+    // The hang command OMITS the per-command timeout; the root
+    // default-timeout-seconds bounds it. Before the fix the command had no
+    // effective timeout, so the first hanging mutant stalled the sweep
+    // forever (unbounded 0-CPU stall, issue #105).
+    File(p.join(dir.path, 'config.xml')).writeAsStringSync('''
 <?xml version="1.0" encoding="UTF-8"?>
 <mutations version="1.2" default-timeout-seconds="5">
   <files>
@@ -668,49 +655,46 @@ wait
   </rules>
 </mutations>
 ''');
-      File(p.join(dir.path, 'pubspec.yaml'))
-          .writeAsStringSync('name: fixture\n');
-      Directory(p.join(dir.path, '.dart_tool')).createSync();
-      File(p.join(dir.path, '.dart_tool', 'package_config.json'))
-          .writeAsStringSync(
-            '{"configVersion":2,"packages":[{"name":"fixture","rootUri":"../",'
-            '"packageUri":"lib/","languageVersion":"3.0"}]}',
-          );
+    File(p.join(dir.path, 'pubspec.yaml')).writeAsStringSync('name: fixture\n');
+    Directory(p.join(dir.path, '.dart_tool')).createSync();
+    File(p.join(dir.path, '.dart_tool', 'package_config.json'))
+        .writeAsStringSync(
+          '{"configVersion":2,"packages":[{"name":"fixture","rootUri":"../",'
+          '"packageUri":"lib/","languageVersion":"3.0"}]}',
+        );
 
-      final mutations = MutationTest(
-        [p.join(dir.path, 'config.xml')],
-        p.join(dir.path, 'out'),
-        false,
-        false,
-        ReportFormat.ALL,
-        ruleFiles: [],
-        builtinRules: false,
-        quiet: true,
-        allowLocalFull: true,
-        concurrency: 1,
-        projectRoot: dir.path,
-        useCopyOnWrite: false,
-      );
-      final stopwatch = Stopwatch()..start();
-      await mutations.runMutationTest();
-      stopwatch.stop();
-      // The no-timeout command must be killed by the 5s default and the sweep
-      // must complete; before the fix it waited forever and this test hung.
-      expect(
-        stopwatch.elapsed,
-        lessThan(const Duration(seconds: 60)),
-        reason:
-            'a command without a timeout must be bounded by the default, not '
-            'wait forever',
-      );
-      expect(
-        Process.runSync('pgrep', ['-f', hang]).exitCode == 0,
-        isFalse,
-        reason: 'the killed tree must be reaped',
-      );
-    },
-    timeout: const Timeout(Duration(seconds: 120)),
-  );
+    final mutations = MutationTest(
+      [p.join(dir.path, 'config.xml')],
+      p.join(dir.path, 'out'),
+      false,
+      false,
+      ReportFormat.ALL,
+      ruleFiles: [],
+      builtinRules: false,
+      quiet: true,
+      allowLocalFull: true,
+      concurrency: 1,
+      projectRoot: dir.path,
+      useCopyOnWrite: false,
+    );
+    final stopwatch = Stopwatch()..start();
+    await mutations.runMutationTest();
+    stopwatch.stop();
+    // The no-timeout command must be killed by the 5s default and the sweep
+    // must complete; before the fix it waited forever and this test hung.
+    expect(
+      stopwatch.elapsed,
+      lessThan(const Duration(seconds: 60)),
+      reason:
+          'a command without a timeout must be bounded by the default, not '
+          'wait forever',
+    );
+    expect(
+      Process.runSync('pgrep', ['-f', hang]).exitCode == 0,
+      isFalse,
+      reason: 'the killed tree must be reaped',
+    );
+  }, timeout: const Timeout(Duration(seconds: 120)));
 
   test('U142: a per-command timeout kills the child and its grandchild even '
       'when ps hangs, via the process group (issue #142)', () async {
