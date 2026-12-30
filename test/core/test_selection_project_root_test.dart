@@ -111,6 +111,59 @@ void main() {
       },
     );
 
+    test(
+      'monorepo subdir command canonicalizes a Windows-style projectRoot',
+      () {
+        final mock = MockSystemInteractions()..useRealFileSystem = false;
+        mock.rvFileContents.addAll({
+          'C:/repo/mono/packages/foo/pubspec.yaml': 'name: foo\n',
+          'C:/repo/mono/packages/foo/lib/a.dart': "import 'b.dart';",
+          'C:/repo/mono/packages/foo/lib/b.dart': 'int b = 1;',
+          'C:/repo/mono/packages/foo/test/a_test.dart':
+              "import 'package:foo/a.dart';",
+        });
+        mock.rvDirectories.addAll({
+          'C:/repo/mono',
+          'C:/repo/mono/packages',
+          'C:/repo/mono/packages/foo',
+          'C:/repo/mono/packages/foo/lib',
+          'C:/repo/mono/packages/foo/test',
+        });
+        mock.rvDirectoryContents.addAll({
+          'C:/repo/mono/packages/foo/lib': [
+            'C:/repo/mono/packages/foo/lib/a.dart',
+            'C:/repo/mono/packages/foo/lib/b.dart',
+          ],
+          'C:/repo/mono/packages/foo/test': [
+            'C:/repo/mono/packages/foo/test/a_test.dart',
+          ],
+        });
+        final config = Configuration(mock, false);
+        config.selectTests = TestSelection.imports;
+        final cmd = Command('dart test', 'dart', ['test']);
+        cmd.directory = 'packages/foo';
+        config.commands.add(cmd);
+        final engine = TestSelectionEngine(
+          mock,
+          config,
+          projectRoot: r'C:\repo\mono',
+        );
+        final scope = engine.cacheScopeFor(
+          cmd,
+          'C:/repo/mono/packages/foo/lib/a.dart',
+        );
+        expect(scope, isNotNull);
+        expect(
+          scope!.dependencies,
+          contains('C:/repo/mono/packages/foo/lib/b.dart'),
+        );
+        expect(
+          scope.tests,
+          contains('C:/repo/mono/packages/foo/test/a_test.dart'),
+        );
+      },
+    );
+
     test('a foreign Directory.current outside projectRoot is not read', () {
       final project = Directory.systemTemp.createTempSync('zmt-ts-project-');
       addTearDown(() {

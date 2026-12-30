@@ -386,7 +386,8 @@ class TestSelectionEngine {
       final candidate = _normalize(
         p.join(projectRoot!, command.directory ?? '.'),
       );
-      if (system.fileExists(p.join(candidate, 'pubspec.yaml'))) {
+      // WORKAROUND(windows-ci-regression): https://github.com/arrrrny/zuraffa_mutation_test/issues/229 — .workarounds/windows-ci-regression/workaround.md
+      if (system.fileExists(canonicalPath(p.join(candidate, 'pubspec.yaml')))) {
         roots.add(candidate);
       }
     }
