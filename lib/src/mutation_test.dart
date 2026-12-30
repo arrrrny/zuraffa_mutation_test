@@ -163,7 +163,7 @@ class MutationTest {
   /// The mutation engine used for Dart source files.
   final MutationEngine engine;
 
-/// Whether [engine] was set explicitly on the command line.
+  /// Whether [engine] was set explicitly on the command line.
   ///
   /// When true, an `<engine mode="...">` element in the XML configuration must
   /// not override it (issue #157). Defaults to false so the historical
