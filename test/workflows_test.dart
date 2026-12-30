@@ -112,4 +112,30 @@ void main() {
       );
     });
   });
+
+  group('cancel-on-close behavior', () {
+    test('pull_request includes closed and the job skips it', () {
+      for (final f in ['ci.yml', 'dart.yml']) {
+        final wf = _workflow(f);
+        final types =
+            ((wf['on'] as YamlMap)['pull_request'] as YamlMap)['types'];
+        expect(types, contains('closed'), reason: '$f must fire on closed');
+        final job = (wf['jobs'] as YamlMap).values.first as YamlMap;
+        expect(
+          job['if'],
+          contains("!= 'closed'"),
+          reason: '$f must skip the job on closed',
+        );
+      }
+    });
+
+    test('concurrency group keys by PR number, falling back to ref', () {
+      for (final f in ['ci.yml', 'dart.yml']) {
+        final group =
+            (_workflow(f)['concurrency'] as YamlMap)['group'] as String;
+        expect(group, contains('github.event.pull_request.number'));
+        expect(group, contains('github.ref'));
+      }
+    });
+  });
 }
