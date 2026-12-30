@@ -1366,22 +1366,25 @@ Future<void> _runReq09(_TempSampleProject project) async {
 }
 
 /// Runs [args] (first element the executable) with GITHUB_ACTIONS and CI
-/// removed from the child environment, to simulate a local (non-hosted) run.
+/// cleared in the child environment, to simulate a local (non-hosted) run.
 ///
 /// Dart merges the parent environment into `Process.run`'s `environment` map,
-/// so deleting keys from that map does not stop a child from inheriting them
-/// when the parent (e.g. a CI runner) has them set — a map can only overlay,
-/// not remove. A wrapper process with `-u` is required to truly strip them.
+/// and a map can only overlay, not remove, so the two keys are set to the
+/// empty string in a copy of the parent environment: the CLI treats anything
+/// other than `GITHUB_ACTIONS=true` as local (`_allowsProcess`), so an empty
+/// value is exactly the local case. Passing the full parent environment with
+/// those keys overridden is correct whether the map merges over or replaces
+/// the parent. This is cross-platform — no POSIX-only `env` binary, which is
+/// what made the previous `env -u` wrapper fail on Windows.
 Future<ProcessResult> _runLocal(
   List<String> args, {
   String? workingDirectory,
-}) => Process.run('env', [
-  '-u',
-  'GITHUB_ACTIONS',
-  '-u',
-  'CI',
-  ...args,
-], workingDirectory: workingDirectory);
+}) => Process.run(
+  args.first,
+  args.skip(1).toList(),
+  workingDirectory: workingDirectory,
+  environment: {...Platform.environment, 'GITHUB_ACTIONS': '', 'CI': ''},
+);
 
 Future<void> _runReq10() async {
   final snap = runCompatBarrelSmokeCheck();
