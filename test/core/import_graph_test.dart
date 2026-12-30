@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:zuraffa_mutation_test/src/configuration/path_matcher.dart';
 import 'package:zuraffa_mutation_test/src/core/import_graph.dart';
+import 'package:zuraffa_mutation_test/src/core/paths.dart';
 import 'package:zuraffa_mutation_test/src/core/system_interactions.dart';
 import 'package:test/test.dart';
 
@@ -374,9 +375,11 @@ export 'c.dart';
         );
         graph.addTestRoot(p.join(project.path, 'test'));
         graph.build();
-        expect(graph.testFiles, [p.join(project.path, 'test/a_test.dart')]);
+        expect(graph.testFiles, [
+          canonicalPath(p.join(project.path, 'test/a_test.dart')),
+        ]);
         expect(graph.impactedTests(p.join(project.path, 'lib/a.dart')), [
-          p.join(project.path, 'test/a_test.dart'),
+          canonicalPath(p.join(project.path, 'test/a_test.dart')),
         ]);
         expect(
           graph.testFiles,

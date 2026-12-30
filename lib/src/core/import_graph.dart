@@ -146,14 +146,18 @@ class ImportGraph {
       if (_isFile(root)) {
         initial.add(root);
         if (root.endsWith('_test.dart')) {
-          _testFiles.add(root);
+          _testFiles.add(_normalize(root));
         }
       } else if (_isDirectory(root)) {
         final files = system.listDirectoryContents(root, true, [
           RegExp(r'\.dart$'),
         ]);
         initial.addAll(files);
-        _testFiles.addAll(files.where((file) => file.endsWith('_test.dart')));
+        // Store canonical (forward-slash) paths so lookups, which normalize the
+        // target, match on Windows where listings return native separators.
+        _testFiles.addAll(
+          files.map(_normalize).where((file) => file.endsWith('_test.dart')),
+        );
       }
     }
     _parseAll(initial);

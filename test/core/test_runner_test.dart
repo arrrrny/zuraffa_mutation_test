@@ -60,6 +60,14 @@ Future<bool> _processIsAlive(int pid) async {
   return result.exitCode == 0;
 }
 
+/// Runs a POSIX process-integration test: skipped on Windows (no `sh`/`ps`/
+/// `kill`/`pgrep`/`pkill`), with the repo's standard reason; run elsewhere.
+void posixTest(
+  String description,
+  FutureOr<dynamic> Function() body, {
+  Timeout? timeout,
+}) => test(description, body, timeout: timeout, skip: _posixOnly);
+
 void main() async {
   test('Run simple process', () async {
     final mock = MockSystemInteractions();
@@ -473,7 +481,7 @@ void main() async {
   });
 
   group('kill during an in-flight _start', () {
-    test('kill() during Process.start terminates the spawned process immediately', () async {
+    posixTest('kill() during Process.start terminates the spawned process immediately', () async {
       final dir = Directory.systemTemp.createTempSync('zmt-kill-start-');
       final script = '${dir.path}/spawn.sh';
       addTearDown(() {
@@ -517,7 +525,7 @@ void main() async {
   });
 
   group('drainGrace cancels the drain for escaped holders', () {
-    test(
+    posixTest(
       'an escaped stdout holder triggers cancellation after drainGrace',
       () async {
         final dir = Directory.systemTemp.createTempSync('zmt-drain-grace-');
