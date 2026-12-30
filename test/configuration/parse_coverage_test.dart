@@ -2,11 +2,32 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
+import 'dart:io';
+
 import 'package:zuraffa_mutation_test/src/configuration/coverage.dart';
 import 'package:zuraffa_mutation_test/src/core/system_interactions.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('relative LCOV paths resolve against projectRoot, not CWD (E3)', () {
+    const lcov = 'SF:lib/sample.dart\nDA:1,0\nend_of_record\n';
+    final projectDir = Directory.systemTemp.createTempSync('mt_cov_e3_');
+    addTearDown(() => projectDir.deleteSync(recursive: true));
+    final saved = Directory.current;
+    addTearDown(() => Directory.current = saved);
+    Directory.current = Directory.systemTemp.resolveSymbolicLinksSync();
+
+    final coverage = ProjectLineCoverage.fromLCOV(
+      lcov,
+      projectRoot: projectDir.path,
+    );
+    expect(
+      coverage.isCoveredByTests('${projectDir.path}/lib/sample.dart', 1),
+      isFalse,
+      reason: 'uncovered line 1 must not fail open when projectRoot != CWD',
+    );
+  });
+
   final reader = SystemInteractions(true, true);
   group('Dart coverage', () {
     final contents = reader.readFile(

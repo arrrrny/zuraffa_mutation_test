@@ -3,6 +3,7 @@
 // See LICENSE for the full text of the license
 
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:path/path.dart';
 
@@ -104,7 +105,14 @@ class ProjectLineCoverage {
   ProjectLineCoverage() : coveredFiles = {};
 
   /// Creates the class by parsing a given string with the lcov file contents.
-  ProjectLineCoverage.fromLCOV(String lcov) : coveredFiles = {} {
+  ///
+  /// Relative `SF:` paths resolve against [projectRoot] when given, so a run
+  /// whose working directory differs from the project root still matches the
+  /// scanned absolute paths — resolving against `Directory.current` instead
+  /// fails open and skips uncovered mutants (E3).
+  ProjectLineCoverage.fromLCOV(String lcov, {String? projectRoot})
+    : coveredFiles = {} {
+    final pathContext = Context(current: projectRoot ?? Directory.current.path);
     const splitter = LineSplitter();
     bool recordStarted = false;
     int lineCounter = 0;
@@ -120,7 +128,7 @@ class ProjectLineCoverage {
         }
         recordStarted = true;
         file = line.substring(3);
-        final canonPath = canonicalize(file);
+        final canonPath = pathContext.canonicalize(file);
         fileData = coveredFiles.putIfAbsent(
           canonPath,
           () => FileCoverage(file),

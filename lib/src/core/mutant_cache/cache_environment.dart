@@ -124,11 +124,16 @@ String scopedFilesDigest(SystemInteractions system, Iterable<String> files) {
 
 String _commandDigest(Configuration configuration) {
   final buffer = StringBuffer();
+  // The engine changes which mutants exist and how verdicts are produced: a
+  // killed verdict from one engine must never satisfy another (E4).
+  buffer.writeln('engine:${configuration.engine.name}');
   for (final command in configuration.commands) {
     buffer.writeln('command:${command.command}');
-    buffer.writeln('arguments:${command.arguments.join(' ')}');
+    // JSON encoding frames every argument: ['a b', 'c'] and ['a', 'b c']
+    // digest differently instead of colliding on the joined string (E5).
+    buffer.writeln('arguments:${jsonEncode(command.arguments)}');
     buffer.writeln(
-      'resolved:${command.resolvedArguments(configuration.failFastTests).join(' ')}',
+      'resolved:${jsonEncode(command.resolvedArguments(configuration.failFastTests))}',
     );
     buffer.writeln('expected:${command.expectedReturnValue}');
     buffer.writeln('timeout:${command.timeout?.inMilliseconds}');
@@ -247,6 +252,7 @@ CacheEnvironment createCacheEnvironment({
     'pubspec.yaml',
     'pubspec.lock',
     'dart_test.yaml',
+    'analysis_options.yaml',
   ],
   String? sdkVersion,
   String? toolVersion,
