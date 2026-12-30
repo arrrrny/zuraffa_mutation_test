@@ -253,6 +253,26 @@ void accepts(void Function(int, int) callback) {}
       expect(_mutatedBy('builtin.ast.function.arg2', source), isEmpty);
     });
 
+    test('swap keeps a named argument between the swapped positionals', () {
+      const source = 'void wrapper() {\n  f(a, x: 1, b);\n}\n';
+      final mutated = _mutatedBy('builtin.ast.function.arg2', source);
+      expect(mutated, hasLength(1));
+      expect(mutated.single, contains('x: 1'));
+      expect(mutated.single, contains('f(b, x: 1, a)'));
+    });
+
+    test('swap skips identical adjacent arguments', () {
+      const source = 'void wrapper() {\n  f(a, a);\n}\n';
+      expect(_mutatedBy('builtin.ast.function.arg2', source), isEmpty);
+    });
+
+    test('swap of two adjacent distinct positionals is exactly one mutant', () {
+      const source = 'void wrapper() {\n  f(a, b);\n}\n';
+      final mutated = _mutatedBy('builtin.ast.function.arg2', source);
+      expect(mutated, hasLength(1));
+      expect(mutated.single, contains('f(b, a)'));
+    });
+
     test('every mutation of real code parses', () {
       const source = '''
 int compute(int a, int b) {
