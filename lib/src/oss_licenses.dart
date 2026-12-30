@@ -3148,14 +3148,14 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.''',
   );
 
-/// zuraffa_mutation_test 2.0.10
+/// zuraffa_mutation_test 2.0.11
 const _zuraffa_mutation_test = Package(
     name: 'zuraffa_mutation_test',
     description: 'A command line application to measure the quality of your test cases by mutating your code and checking if your tests detect the changes. Maintained fork of mutation_test with fail-fast runs, test selection, schemata, parallel workers, caching and an AST-aware engine.',
     homepage: 'https://github.com/arrrrny/zuraffa_mutation_test',
     repository: 'https://github.com/arrrrny/zuraffa_mutation_test',
     authors: [],
-    version: '2.0.10',
+    version: '2.0.11',
     spdxIdentifiers: ['BSD-3-Clause'],
     isMarkdown: false,
     isSdk: false,
