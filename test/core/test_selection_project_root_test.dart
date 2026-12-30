@@ -113,7 +113,17 @@ void main() {
 
     test('a foreign Directory.current outside projectRoot is not read', () {
       final project = Directory.systemTemp.createTempSync('zmt-ts-project-');
+      addTearDown(() {
+        if (project.existsSync()) {
+          project.deleteSync(recursive: true);
+        }
+      });
       final decoy = Directory.systemTemp.createTempSync('zmt-ts-decoy-');
+      addTearDown(() {
+        if (decoy.existsSync()) {
+          decoy.deleteSync(recursive: true);
+        }
+      });
       _writeFile('${project.path}/pubspec.yaml', 'name: pkg\n');
       _writeFile(
         '${project.path}/lib/a.dart',
@@ -128,34 +138,27 @@ void main() {
       _writeFile('${decoy.path}/lib/decoy.dart', 'int decoy() => 0;');
       _writeFile('${decoy.path}/test/decoy_test.dart', 'void main() {}');
       final original = Directory.current.path;
+      // Registered last so LIFO runs it before the temp dirs are deleted.
+      addTearDown(() => Directory.current = original);
       Directory.current = decoy;
-      try {
-        final system = SystemInteractions(false, false);
-        final config = Configuration(system, false)
-          ..selectTests = TestSelection.imports;
-        final cmd = Command('dart test', 'dart', ['test']);
-        config.commands.add(cmd);
-        final engine = TestSelectionEngine(
-          system,
-          config,
-          projectRoot: project.path,
-        );
-        final result = engine.commandFor(
-          cmd,
-          p.join(project.path, 'lib/a.dart'),
-        );
-        expect(result, isNotNull);
-        expect(result!.arguments, contains('test/a_test.dart'));
-        expect(
-          result.arguments,
-          isNot(contains(p.join('test', 'decoy_test.dart'))),
-        );
-        expect(result.arguments, isNot(contains('decoy_test.dart')));
-      } finally {
-        Directory.current = original;
-        project.deleteSync(recursive: true);
-        decoy.deleteSync(recursive: true);
-      }
+      final system = SystemInteractions(false, false);
+      final config = Configuration(system, false)
+        ..selectTests = TestSelection.imports;
+      final cmd = Command('dart test', 'dart', ['test']);
+      config.commands.add(cmd);
+      final engine = TestSelectionEngine(
+        system,
+        config,
+        projectRoot: project.path,
+      );
+      final result = engine.commandFor(cmd, p.join(project.path, 'lib/a.dart'));
+      expect(result, isNotNull);
+      expect(result!.arguments, contains('test/a_test.dart'));
+      expect(
+        result.arguments,
+        isNot(contains(p.join('test', 'decoy_test.dart'))),
+      );
+      expect(result.arguments, isNot(contains('decoy_test.dart')));
     });
   });
 

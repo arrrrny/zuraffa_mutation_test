@@ -395,7 +395,17 @@ export 'c.dart';
 
     test('a foreign Directory.current outside projectRoot is not read', () {
       final project = Directory.systemTemp.createTempSync('zmt-ig-project-');
+      addTearDown(() {
+        if (project.existsSync()) {
+          project.deleteSync(recursive: true);
+        }
+      });
       final decoy = Directory.systemTemp.createTempSync('zmt-ig-decoy-');
+      addTearDown(() {
+        if (decoy.existsSync()) {
+          decoy.deleteSync(recursive: true);
+        }
+      });
       _writeFile('${project.path}/pubspec.yaml', 'name: pkg\n');
       _writeFile(
         '${project.path}/lib/a.dart',
@@ -410,36 +420,30 @@ export 'c.dart';
       _writeFile('${decoy.path}/lib/decoy.dart', 'int decoy() => 0;');
       _writeFile('${decoy.path}/test/decoy_test.dart', 'void main() {}');
       final original = Directory.current.path;
+      // Registered last so LIFO runs it before the temp dirs are deleted.
+      addTearDown(() => Directory.current = original);
       Directory.current = decoy;
-      try {
-        final system = SystemInteractions(false, false);
-        final graph = ImportGraph(
-          system,
-          packageName: 'pkg',
-          projectRoot: project.path,
-        );
-        graph.addTestRoot(p.join(project.path, 'test'));
-        graph.build();
-        expect(graph.testFiles, [
-          canonicalPath(p.join(project.path, 'test/a_test.dart')),
-        ]);
-        expect(
-          graph.impactedTests(
-            canonicalPath(p.join(project.path, 'lib/a.dart')),
-          ),
-          [canonicalPath(p.join(project.path, 'test/a_test.dart'))],
-        );
-        expect(
-          graph.testFiles,
-          isNot(
-            contains(canonicalPath(p.join(decoy.path, 'test/decoy_test.dart'))),
-          ),
-        );
-      } finally {
-        Directory.current = original;
-        project.deleteSync(recursive: true);
-        decoy.deleteSync(recursive: true);
-      }
+      final system = SystemInteractions(false, false);
+      final graph = ImportGraph(
+        system,
+        packageName: 'pkg',
+        projectRoot: project.path,
+      );
+      graph.addTestRoot(p.join(project.path, 'test'));
+      graph.build();
+      expect(graph.testFiles, [
+        canonicalPath(p.join(project.path, 'test/a_test.dart')),
+      ]);
+      expect(
+        graph.impactedTests(canonicalPath(p.join(project.path, 'lib/a.dart'))),
+        [canonicalPath(p.join(project.path, 'test/a_test.dart'))],
+      );
+      expect(
+        graph.testFiles,
+        isNot(
+          contains(canonicalPath(p.join(decoy.path, 'test/decoy_test.dart'))),
+        ),
+      );
     });
   });
 
