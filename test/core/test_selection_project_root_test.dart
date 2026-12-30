@@ -1,0 +1,280 @@
+// Copyright 2026, domohuhn.
+// License: BSD-3-Clause
+// See LICENSE for the full text of the license
+
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
+import 'package:zuraffa_mutation_test/src/core/commands.dart';
+import 'package:zuraffa_mutation_test/src/core/system_interactions.dart';
+import 'package:zuraffa_mutation_test/src/core/test_selection.dart';
+import 'package:test/test.dart';
+
+import 'mock_system_interactions.dart';
+
+MockSystemInteractions _mock() {
+  final mock = MockSystemInteractions()..useRealFileSystem = false;
+  mock.rvFileContents.addAll({
+    'pubspec.yaml': 'name: pkg\n',
+    'lib/x.dart': 'int x = 0;',
+    'lib/y.dart': 'int y = 0;',
+    'test/domain/x_test.dart': "import 'package:pkg/x.dart';",
+    'test/data/y_test.dart': "import 'package:pkg/y.dart';",
+    'test/integration/e2e_test.dart': 'void main() {}',
+  });
+  mock.rvDirectories.addAll({
+    'lib',
+    'test',
+    'test/domain',
+    'test/data',
+    'test/integration',
+    'sub/test',
+  });
+  mock.rvDirectoryContents.addAll({
+    'lib': ['lib/x.dart', 'lib/y.dart'],
+    'test': [
+      'test/domain/x_test.dart',
+      'test/data/y_test.dart',
+      'test/integration/e2e_test.dart',
+    ],
+    'test/domain': ['test/domain/x_test.dart'],
+    'test/data': ['test/data/y_test.dart'],
+    'test/integration': ['test/integration/e2e_test.dart'],
+    'sub/test': ['sub/test/x_test.dart'],
+  });
+  return mock;
+}
+
+Configuration _config(MockSystemInteractions mock) {
+  final config = Configuration(mock, false);
+  config.selectTests = TestSelection.imports;
+  return config;
+}
+
+void _writeFile(String path, String text) {
+  final file = File(path);
+  file.parent.createSync(recursive: true);
+  file.writeAsStringSync(text);
+}
+
+void main() {
+  group('projectRoot resolution', () {
+    test(
+      'monorepo subdir command resolves package:foo under packages/foo/lib',
+      () {
+        final mock = MockSystemInteractions()..useRealFileSystem = false;
+        mock.rvFileContents.addAll({
+          'mono/packages/foo/pubspec.yaml': 'name: foo\n',
+          'mono/packages/foo/lib/a.dart': "import 'b.dart';",
+          'mono/packages/foo/lib/b.dart': 'int b = 1;',
+          'mono/packages/foo/test/a_test.dart': "import 'package:foo/a.dart';",
+          // root/decoy entries the unfixed code would use instead
+          'pubspec.yaml': 'name: decoy\n',
+          'lib/decoy.dart': 'int decoy() => 0;',
+          'test/decoy_test.dart': 'void main() {}',
+        });
+        mock.rvDirectories.addAll({
+          'mono',
+          'mono/packages',
+          'mono/packages/foo',
+          'mono/packages/foo/lib',
+          'mono/packages/foo/test',
+          'lib',
+          'test',
+        });
+        mock.rvDirectoryContents.addAll({
+          'mono/packages/foo/lib': [
+            'mono/packages/foo/lib/a.dart',
+            'mono/packages/foo/lib/b.dart',
+          ],
+          'mono/packages/foo/test': ['mono/packages/foo/test/a_test.dart'],
+          'lib': ['lib/decoy.dart'],
+          'test': ['test/decoy_test.dart'],
+        });
+        final config = Configuration(mock, false);
+        config.selectTests = TestSelection.imports;
+        final cmd = Command('dart test', 'dart', ['test']);
+        cmd.directory = 'packages/foo';
+        config.commands.add(cmd);
+        final engine = TestSelectionEngine(mock, config, projectRoot: 'mono');
+        final scope = engine.cacheScopeFor(cmd, 'mono/packages/foo/lib/a.dart');
+        expect(scope, isNotNull);
+        // a.dart's dependency closure is b.dart (the target itself is excluded)
+        expect(scope!.dependencies, contains('mono/packages/foo/lib/b.dart'));
+        expect(
+          scope.dependencies,
+          isNot(contains('mono/packages/foo/lib/a.dart')),
+        );
+        expect(scope.tests, contains('mono/packages/foo/test/a_test.dart'));
+        expect(scope.tests, isNot(contains('test/decoy_test.dart')));
+      },
+    );
+
+    test('a foreign Directory.current outside projectRoot is not read', () {
+      final project = Directory.systemTemp.createTempSync('zmt-ts-project-');
+      final decoy = Directory.systemTemp.createTempSync('zmt-ts-decoy-');
+      _writeFile('${project.path}/pubspec.yaml', 'name: pkg\n');
+      _writeFile(
+        '${project.path}/lib/a.dart',
+        "import 'b.dart';\nint a() => 1;",
+      );
+      _writeFile('${project.path}/lib/b.dart', 'int b() => 2;');
+      _writeFile(
+        '${project.path}/test/a_test.dart',
+        "import 'package:pkg/a.dart';\nvoid main() {}",
+      );
+      _writeFile('${decoy.path}/pubspec.yaml', 'name: decoy\n');
+      _writeFile('${decoy.path}/lib/decoy.dart', 'int decoy() => 0;');
+      _writeFile('${decoy.path}/test/decoy_test.dart', 'void main() {}');
+      final original = Directory.current.path;
+      Directory.current = decoy;
+      try {
+        final system = SystemInteractions(false, false);
+        final config = Configuration(system, false)
+          ..selectTests = TestSelection.imports;
+        final cmd = Command('dart test', 'dart', ['test']);
+        config.commands.add(cmd);
+        final engine = TestSelectionEngine(
+          system,
+          config,
+          projectRoot: project.path,
+        );
+        final result = engine.commandFor(
+          cmd,
+          p.join(project.path, 'lib/a.dart'),
+        );
+        expect(result, isNotNull);
+        expect(result!.arguments, contains('test/a_test.dart'));
+        expect(
+          result.arguments,
+          isNot(contains(p.join('test', 'decoy_test.dart'))),
+        );
+        expect(result.arguments, isNot(contains('decoy_test.dart')));
+      } finally {
+        Directory.current = original;
+        project.deleteSync(recursive: true);
+        decoy.deleteSync(recursive: true);
+      }
+    });
+  });
+
+  group('option values and the -- separator are not test roots', () {
+    MockSystemInteractions mockWithUnit() {
+      final mock = _mock();
+      mock.rvFileContents['test/a_test.dart'] = "import 'package:pkg/x.dart';";
+      mock.rvFileContents['test/unit/other_test.dart'] =
+          "import 'package:pkg/y.dart';";
+      mock.rvDirectories.addAll(['test/unit']);
+      mock.rvDirectoryContents['test/unit'] = ['test/unit/other_test.dart'];
+      mock.rvDirectoryContents['test'] = [
+        'test/domain/x_test.dart',
+        'test/data/y_test.dart',
+        'test/integration/e2e_test.dart',
+        'test/a_test.dart',
+        'test/unit/other_test.dart',
+      ];
+      return mock;
+    }
+
+    test('keeps the subcommand and replaces only the real root when a '
+        'value-taking flag precedes it', () {
+      final mock = mockWithUnit();
+      final engine = TestSelectionEngine(mock, _config(mock));
+      final rewritten = engine.commandForTests(
+        Command('dart --define foo=bar test test/unit', 'dart', [
+          '--define',
+          'foo=bar',
+          'test',
+          'test/unit',
+        ]),
+        ['test/a_test.dart'],
+      );
+      expect(rewritten.arguments, [
+        '--define',
+        'foo=bar',
+        'test',
+        'test/a_test.dart',
+      ]);
+    });
+
+    test('does not treat the -r value json as a test root', () {
+      final mock = _mock();
+      mock.rvFileContents['json/j_test.dart'] = "import 'package:pkg/x.dart';";
+      mock.rvDirectories.addAll(['json']);
+      mock.rvDirectoryContents['json'] = ['json/j_test.dart'];
+      final config = _config(mock);
+      final cmd = Command('dart test -r json test/domain', 'dart', [
+        'test',
+        '-r',
+        'json',
+        'test/domain',
+      ]);
+      config.commands.add(cmd);
+      final engine = TestSelectionEngine(mock, config);
+      final result = engine.commandFor(cmd, 'lib/x.dart')!;
+      expect(result.arguments, [
+        'test',
+        '-r',
+        'json',
+        'test/domain/x_test.dart',
+      ]);
+    });
+
+    test('stops root scanning at -- and keeps --name and its value', () {
+      final mock = _mock();
+      final config = _config(mock);
+      final cmd = Command('dart test -- --name test', 'dart', [
+        'test',
+        '--',
+        '--name',
+        'test',
+      ]);
+      config.commands.add(cmd);
+      final engine = TestSelectionEngine(mock, config);
+      final result = engine.commandFor(cmd, 'lib/x.dart')!;
+      expect(result.arguments, [
+        'test',
+        '--',
+        '--name',
+        'test',
+        'test/domain/x_test.dart',
+      ]);
+    });
+
+    test('collects the root after a boolean VM flag that takes no value', () {
+      final mock = mockWithUnit();
+      final config = _config(mock);
+      final cmd = Command('dart --observe test test/unit', 'dart', [
+        '--observe',
+        'test',
+        'test/unit',
+      ]);
+      config.commands.add(cmd);
+      final engine = TestSelectionEngine(mock, config);
+      final rewritten = engine.commandForTests(cmd, ['test/a_test.dart']);
+      expect(rewritten.arguments, ['--observe', 'test', 'test/a_test.dart']);
+    });
+
+    test('keeps a value option\'s value out of the roots and collects the '
+        'root after it', () {
+      final mock = mockWithUnit();
+      final config = _config(mock);
+      final cmd = Command('dart --packages relpkg test test/unit', 'dart', [
+        '--packages',
+        'relpkg',
+        'test',
+        'test/unit',
+      ]);
+      config.commands.add(cmd);
+      final engine = TestSelectionEngine(mock, config);
+      final rewritten = engine.commandForTests(cmd, ['test/a_test.dart']);
+      expect(rewritten.arguments, [
+        '--packages',
+        'relpkg',
+        'test',
+        'test/a_test.dart',
+      ]);
+    });
+  });
+}
