@@ -111,6 +111,53 @@ void main() {
       },
     );
 
+    test('monorepo subdir resolves with Windows-style separators (canonical lookup)', () {
+      final mock = MockSystemInteractions()..useRealFileSystem = false;
+      mock.rvFileContents.addAll({
+        'mono/packages/foo/pubspec.yaml': 'name: foo\n',
+        'mono/packages/foo/lib/a.dart': "import 'b.dart';",
+        'mono/packages/foo/lib/b.dart': 'int b = 1;',
+        'mono/packages/foo/test/a_test.dart': "import 'package:foo/a.dart';",
+        // root/decoy entries the unfixed lookup would use instead
+        'pubspec.yaml': 'name: decoy\n',
+        'lib/decoy.dart': 'int decoy() => 0;',
+        'test/decoy_test.dart': 'void main() {}',
+      });
+      mock.rvDirectories.addAll({
+        'mono',
+        'mono/packages',
+        'mono/packages/foo',
+        'mono/packages/foo/lib',
+        'mono/packages/foo/test',
+        'lib',
+        'test',
+      });
+      mock.rvDirectoryContents.addAll({
+        'mono/packages/foo/lib': [
+          'mono/packages/foo/lib/a.dart',
+          'mono/packages/foo/lib/b.dart',
+        ],
+        'mono/packages/foo/test': ['mono/packages/foo/test/a_test.dart'],
+        'lib': ['lib/decoy.dart'],
+        'test': ['test/decoy_test.dart'],
+      });
+      final config = Configuration(mock, false)
+        ..selectTests = TestSelection.imports;
+      final cmd = Command('dart test', 'dart', ['test']);
+      // Windows-style separators in the inputs; the mock keys are canonical
+      // forward slashes, as every other path in the engine is. Pre-fix the
+      // native p.join lookup on Windows produced backslashes and missed
+      // these keys, falling back to the root pubspec.
+      cmd.directory = 'packages\\foo';
+      config.commands.add(cmd);
+      final engine = TestSelectionEngine(mock, config, projectRoot: 'mono');
+      final scope = engine.cacheScopeFor(cmd, 'mono/packages/foo/lib/a.dart');
+      expect(scope, isNotNull);
+      expect(scope!.dependencies, contains('mono/packages/foo/lib/b.dart'));
+      expect(scope.tests, contains('mono/packages/foo/test/a_test.dart'));
+      expect(scope.tests, isNot(contains('test/decoy_test.dart')));
+    });
+
     test('a foreign Directory.current outside projectRoot is not read', () {
       final project = Directory.systemTemp.createTempSync('zmt-ts-project-');
       addTearDown(() {

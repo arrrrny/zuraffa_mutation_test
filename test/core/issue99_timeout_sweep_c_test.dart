@@ -11,6 +11,10 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:zuraffa_mutation_test/zuraffa_mutation_test.dart';
 
+/// POSIX-only process test: skipped on Windows (no `sh`/`ps`/`kill`/
+/// `pgrep`/`pkill`), with the repo's standard reason; run elsewhere.
+final _posixOnly = Platform.isWindows ? 'POSIX-only process test' : null;
+
 const _source = '''
 String alpha() => 'one';
 String beta() => 'two';
@@ -228,19 +232,21 @@ void main() {
       project.deleteSync(recursive: true);
     }
   });
-  test('U105: a command without a timeout is bounded by the default and the '
-      'sweep completes instead of waiting forever', () async {
-    final dir = Directory.systemTemp.createTempSync('zmt_issue105_');
-    addTearDown(() {
-      Process.runSync('pkill', ['-f', p.join(dir.path, 'hang105.sh')]);
-      if (dir.existsSync()) {
-        dir.deleteSync(recursive: true);
-      }
-    });
-    final hang = p.join(dir.path, 'hang105.sh');
-    // Hangs only when the (absolute) source carries a mutant marker; the
-    // baseline passes, mutants hang and must be killed by the default timeout.
-    File(hang).writeAsStringSync(r'''#!/bin/sh
+  test(
+    'U105: a command without a timeout is bounded by the default and the '
+    'sweep completes instead of waiting forever',
+    () async {
+      final dir = Directory.systemTemp.createTempSync('zmt_issue105_');
+      addTearDown(() {
+        Process.runSync('pkill', ['-f', p.join(dir.path, 'hang105.sh')]);
+        if (dir.existsSync()) {
+          dir.deleteSync(recursive: true);
+        }
+      });
+      final hang = p.join(dir.path, 'hang105.sh');
+      // Hangs only when the (absolute) source carries a mutant marker; the
+      // baseline passes, mutants hang and must be killed by the default timeout.
+      File(hang).writeAsStringSync(r'''#!/bin/sh
 SRC="$2"
 PIDDIR="$3"
 if ! grep -qE 'uno|dos|tres' "$SRC"; then
@@ -252,14 +258,14 @@ sleep 300 &
 echo $! > "$PIDDIR/sleep.pid"
 wait
 ''');
-    Directory(p.join(dir.path, 'lib')).createSync(recursive: true);
-    Directory(p.join(dir.path, 'pids')).createSync();
-    File(p.join(dir.path, 'lib', 'a.dart')).writeAsStringSync(_source);
-    // The hang command OMITS the per-command timeout; the root
-    // default-timeout-seconds bounds it. Before the fix the command had no
-    // effective timeout, so the first hanging mutant stalled the sweep
-    // forever (unbounded 0-CPU stall, issue #105).
-    File(p.join(dir.path, 'config.xml')).writeAsStringSync('''
+      Directory(p.join(dir.path, 'lib')).createSync(recursive: true);
+      Directory(p.join(dir.path, 'pids')).createSync();
+      File(p.join(dir.path, 'lib', 'a.dart')).writeAsStringSync(_source);
+      // The hang command OMITS the per-command timeout; the root
+      // default-timeout-seconds bounds it. Before the fix the command had no
+      // effective timeout, so the first hanging mutant stalled the sweep
+      // forever (unbounded 0-CPU stall, issue #105).
+      File(p.join(dir.path, 'config.xml')).writeAsStringSync('''
 <?xml version="1.0" encoding="UTF-8"?>
 <mutations version="1.2" default-timeout-seconds="5">
   <files>
@@ -275,84 +281,93 @@ wait
   </rules>
 </mutations>
 ''');
-    File(p.join(dir.path, 'pubspec.yaml')).writeAsStringSync('name: fixture\n');
-    Directory(p.join(dir.path, '.dart_tool')).createSync();
-    File(p.join(dir.path, '.dart_tool', 'package_config.json'))
-        .writeAsStringSync(
-          '{"configVersion":2,"packages":[{"name":"fixture","rootUri":"../",'
-          '"packageUri":"lib/","languageVersion":"3.0"}]}',
-        );
+      File(p.join(dir.path, 'pubspec.yaml'))
+          .writeAsStringSync('name: fixture\n');
+      Directory(p.join(dir.path, '.dart_tool')).createSync();
+      File(p.join(dir.path, '.dart_tool', 'package_config.json'))
+          .writeAsStringSync(
+            '{"configVersion":2,"packages":[{"name":"fixture","rootUri":"../",'
+            '"packageUri":"lib/","languageVersion":"3.0"}]}',
+          );
 
-    final mutations = MutationTest(
-      [p.join(dir.path, 'config.xml')],
-      p.join(dir.path, 'out'),
-      false,
-      false,
-      ReportFormat.ALL,
-      ruleFiles: [],
-      builtinRules: false,
-      quiet: true,
-      allowLocalFull: true,
-      concurrency: 1,
-      projectRoot: dir.path,
-      useCopyOnWrite: false,
-    );
-    final stopwatch = Stopwatch()..start();
-    await mutations.runMutationTest();
-    stopwatch.stop();
-    // The no-timeout command must be killed by the 5s default and the sweep
-    // must complete; before the fix it waited forever and this test hung.
-    expect(
-      stopwatch.elapsed,
-      lessThan(const Duration(seconds: 60)),
-      reason:
-          'a command without a timeout must be bounded by the default, not '
-          'wait forever',
-    );
-    expect(
-      Process.runSync('pgrep', ['-f', hang]).exitCode == 0,
-      isFalse,
-      reason: 'the killed tree must be reaped',
-    );
-  }, timeout: const Timeout(Duration(seconds: 120)));
+      final mutations = MutationTest(
+        [p.join(dir.path, 'config.xml')],
+        p.join(dir.path, 'out'),
+        false,
+        false,
+        ReportFormat.ALL,
+        ruleFiles: [],
+        builtinRules: false,
+        quiet: true,
+        allowLocalFull: true,
+        concurrency: 1,
+        projectRoot: dir.path,
+        useCopyOnWrite: false,
+      );
+      final stopwatch = Stopwatch()..start();
+      await mutations.runMutationTest();
+      stopwatch.stop();
+      // The no-timeout command must be killed by the 5s default and the sweep
+      // must complete; before the fix it waited forever and this test hung.
+      expect(
+        stopwatch.elapsed,
+        lessThan(const Duration(seconds: 60)),
+        reason:
+            'a command without a timeout must be bounded by the default, not '
+            'wait forever',
+      );
+      expect(
+        Process.runSync('pgrep', ['-f', hang]).exitCode == 0,
+        isFalse,
+        reason: 'the killed tree must be reaped',
+      );
+    },
+    skip: _posixOnly,
+    timeout: const Timeout(Duration(seconds: 120)),
+  );
 
-  test('U142: a per-command timeout kills the child and its grandchild even '
-      'when ps hangs, via the process group (issue #142)', () async {
-    final dir = Directory.systemTemp.createTempSync('zmt142_e2e_');
-    addTearDown(() => dir.deleteSync(recursive: true));
-    final script = _hangTreeScript(dir);
-    final fakeBin = _hangingPsBin();
-    addTearDown(() => Directory(fakeBin).deleteSync(recursive: true));
-    final driver = _testRunnerRunDriver();
-    // The driver's PATH has the hanging ps first but the real PATH (with
-    // setsid) after it, so the launcher still finds setsid and the pgid
-    // path must kill the tree without consulting ps.
-    final result = await _runTestRunnerDriver(
-      driver,
-      pathEnv: '$fakeBin:${Platform.environment['PATH']}',
-      hangScript: script,
-      timeout: const Duration(seconds: 240),
-    );
-    expect(
-      result.code,
-      0,
-      reason:
-          'the timeout kill must reap the child and grandchild with ps '
-          'hung: ${result.output}',
-    );
-    expect(
-      result.output,
-      contains('shAlive=false'),
-      reason: 'the direct child must be reaped',
-    );
-    expect(
-      result.output,
-      contains('sleepAlive=false'),
-      reason: 'the grandchild must be reaped without needing ps',
-    );
-    // The driver exits non-zero if the run exceeded 120s or a pid survived,
-    // so code==0 above already bounds the kill and proves both reaped.
-  }, timeout: const Timeout(Duration(seconds: 300)));
+  test(
+    'U142: a per-command timeout kills the child and its grandchild even '
+    'when ps hangs, via the process group (issue #142)',
+    () async {
+      final dir = Directory.systemTemp.createTempSync('zmt142_e2e_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final script = _hangTreeScript(dir);
+      final fakeBin = _hangingPsBin();
+      addTearDown(() => Directory(fakeBin).deleteSync(recursive: true));
+      final driver = _testRunnerRunDriver();
+      // The driver's PATH has the hanging ps first but the real PATH (with
+      // setsid) after it, so the launcher still finds setsid and the pgid
+      // path must kill the tree without consulting ps.
+      final result = await _runTestRunnerDriver(
+        driver,
+        pathEnv: '$fakeBin:${Platform.environment['PATH']}',
+        hangScript: script,
+        timeout: const Duration(seconds: 240),
+      );
+      expect(
+        result.code,
+        0,
+        reason:
+            'the timeout kill must reap the child and grandchild with ps '
+            'hung: ${result.output}',
+      );
+      expect(
+        result.output,
+        contains('shAlive=false'),
+        reason: 'the direct child must be reaped',
+      );
+      expect(
+        result.output,
+        contains('sleepAlive=false'),
+        reason: 'the grandchild must be reaped without needing ps',
+      );
+      // The driver exits non-zero if the run exceeded 120s or a pid survived,
+      // so code==0 above already bounds the kill and proves both reaped.
+    },
+    skip: _posixOnly,
+    timeout: const Timeout(Duration(seconds: 300)),
+  );
 
   test(
     'U143: without setsid/perl the runner falls back to direct spawn and '
@@ -389,6 +404,7 @@ wait
         reason: 'the grandchild must be reaped via the ps path',
       );
     },
+    skip: _posixOnly,
     timeout: const Timeout(Duration(seconds: 300)),
   );
 }

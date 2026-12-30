@@ -11,6 +11,10 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:zuraffa_mutation_test/zuraffa_mutation_test.dart';
 
+/// POSIX-only process test: skipped on Windows (no `sh`/`ps`/`kill`/
+/// `pgrep`/`pkill`), with the repo's standard reason; run elsewhere.
+final _posixOnly = Platform.isWindows ? 'POSIX-only process test' : null;
+
 const _source = '''
 String alpha() => 'one';
 String beta() => 'two';
@@ -102,66 +106,74 @@ void main() {
       project.deleteSync(recursive: true);
     }
   });
-  test('U99b: a SIGTERM-resisting command that times out returns Timeout and reaps the tree', () async {
-    final system = SystemInteractions(false, false);
-    final config = Configuration(system, false);
-    final cmd = Command('hang', 'sh', [hangScript, 'always', project.path]);
-    cmd.timeout = const Duration(seconds: 2);
-    config.commands.add(cmd);
-    final stopwatch = Stopwatch()..start();
-    final report = await (TestRunner()..allowLocalFull = true).run(
-      config,
-      system,
-      outputOnFailure: false,
-    );
-    stopwatch.stop();
-    expect(report.result, TestResult.Timeout);
-    expect(
-      stopwatch.elapsed,
-      lessThan(const Duration(seconds: 30)),
-      reason: 'the timeout path must return within a bound instead of hanging',
-    );
-    expect(
-      _alive(p.join(project.path, 'sh.pid')),
-      isFalse,
-      reason: 'the SIGTERM-resisting direct child must be killed',
-    );
-    expect(
-      _alive(p.join(project.path, 'sleep.pid')),
-      isFalse,
-      reason: 'the descendant must be killed too',
-    );
-  }, timeout: const Timeout(Duration(seconds: 60)));
+  test(
+    'U99b: a SIGTERM-resisting command that times out returns Timeout and reaps the tree',
+    () async {
+      final system = SystemInteractions(false, false);
+      final config = Configuration(system, false);
+      final cmd = Command('hang', 'sh', [hangScript, 'always', project.path]);
+      cmd.timeout = const Duration(seconds: 2);
+      config.commands.add(cmd);
+      final stopwatch = Stopwatch()..start();
+      final report = await (TestRunner()..allowLocalFull = true).run(
+        config,
+        system,
+        outputOnFailure: false,
+      );
+      stopwatch.stop();
+      expect(report.result, TestResult.Timeout);
+      expect(
+        stopwatch.elapsed,
+        lessThan(const Duration(seconds: 30)),
+        reason:
+            'the timeout path must return within a bound instead of hanging',
+      );
+      expect(
+        _alive(p.join(project.path, 'sh.pid')),
+        isFalse,
+        reason: 'the SIGTERM-resisting direct child must be killed',
+      );
+      expect(
+        _alive(p.join(project.path, 'sleep.pid')),
+        isFalse,
+        reason: 'the descendant must be killed too',
+      );
+    },
+    skip: _posixOnly,
+    timeout: const Timeout(Duration(seconds: 60)),
+  );
 
-  test('U99i: a null survivors read on the first check escalates to SIGKILL '
-      'instead of leaking the tree', () async {
-    final dir = Directory.systemTemp.createTempSync('zmt_issue99i_');
-    addTearDown(() {
-      // Clean up a wedged (unfixed) run's leftovers.
-      Process.runSync('pkill', ['-f', p.join(dir.path, 'hang.sh')]);
-      Process.runSync('pkill', ['-f', p.join(dir.path, 'driver99i.dart')]);
-      if (dir.existsSync()) {
-        dir.deleteSync(recursive: true);
-      }
-    });
-    final fakeBin = p.join(dir.path, 'fakebin');
-    Directory(fakeBin).createSync();
-    // The snapshot read (`-o pid=,ppid=,lstart=`) works; the identities read
-    // (`-o pid=,lstart=`) fails immediately after it — the exact window the
-    // review finding describes: the tree is SIGTERM'd but the escalation
-    // never runs and the survivors leak.
-    final realPs = Process.runSync('which', ['ps']).stdout.trim();
-    File(p.join(fakeBin, 'ps')).writeAsStringSync(
-      '#!/bin/sh\n'
-      'for arg in "\$@"; do\n'
-      '  case "\$arg" in\n'
-      '    *ppid=*) exec $realPs "\$@" ;;\n'
-      '  esac\n'
-      'done\n'
-      'exit 1\n',
-    );
-    Process.runSync('chmod', ['+x', p.join(fakeBin, 'ps')]);
-    final driver = r"""
+  test(
+    'U99i: a null survivors read on the first check escalates to SIGKILL '
+    'instead of leaking the tree',
+    () async {
+      final dir = Directory.systemTemp.createTempSync('zmt_issue99i_');
+      addTearDown(() {
+        // Clean up a wedged (unfixed) run's leftovers.
+        Process.runSync('pkill', ['-f', p.join(dir.path, 'hang.sh')]);
+        Process.runSync('pkill', ['-f', p.join(dir.path, 'driver99i.dart')]);
+        if (dir.existsSync()) {
+          dir.deleteSync(recursive: true);
+        }
+      });
+      final fakeBin = p.join(dir.path, 'fakebin');
+      Directory(fakeBin).createSync();
+      // The snapshot read (`-o pid=,ppid=,lstart=`) works; the identities read
+      // (`-o pid=,lstart=`) fails immediately after it — the exact window the
+      // review finding describes: the tree is SIGTERM'd but the escalation
+      // never runs and the survivors leak.
+      final realPs = Process.runSync('which', ['ps']).stdout.trim();
+      File(p.join(fakeBin, 'ps')).writeAsStringSync(
+        '#!/bin/sh\n'
+        'for arg in "\$@"; do\n'
+        '  case "\$arg" in\n'
+        '    *ppid=*) exec $realPs "\$@" ;;\n'
+        '  esac\n'
+        'done\n'
+        'exit 1\n',
+      );
+      Process.runSync('chmod', ['+x', p.join(fakeBin, 'ps')]);
+      final driver = r"""
 import 'dart:io';
 import 'package:zuraffa_mutation_test/src/core/system_interactions.dart';
 
@@ -186,45 +198,48 @@ wait
   exit(alive ? 1 : 0);
 }
 """;
-    final driverPath = p.join(dir.path, 'driver99i.dart');
-    File(driverPath).writeAsStringSync(driver);
-    final pkgConfig = p.join(
-      Directory.current.path,
-      '.dart_tool',
-      'package_config.json',
-    );
-    // The subprocess gets the fake ps first on PATH and runs the real kill
-    // path against it: the snapshot succeeds, the identities read fails, so
-    // the first survivors read returns null. The fixed kill path must
-    // SIGKILL the known targets then; unfixed code leaks the tree.
-    final proc = await Process.start('bash', [
-      '-c',
-      'PATH=$fakeBin:\$PATH dart --packages=$pkgConfig run "$driverPath"',
-    ]);
-    final outBytes = <int>[];
-    proc.stdout.listen((d) => outBytes.addAll(d));
-    proc.stderr.listen((d) => outBytes.addAll(d));
-    final completed = await proc.exitCode.timeout(
-      const Duration(seconds: 20),
-      onTimeout: () {
-        proc.kill();
-        return -1;
-      },
-    );
-    expect(
-      completed,
-      0,
-      reason:
-          'killProcessTree must escalate to SIGKILL when the first '
-          'survivors read returns null; without the fix the '
-          'SIGTERM-resisting tree leaks',
-    );
-    expect(
-      String.fromCharCodes(outBytes),
-      contains('DONE_KILLED'),
-      reason: 'the killed tree must actually die',
-    );
-  }, timeout: const Timeout(Duration(seconds: 60)));
+      final driverPath = p.join(dir.path, 'driver99i.dart');
+      File(driverPath).writeAsStringSync(driver);
+      final pkgConfig = p.join(
+        Directory.current.path,
+        '.dart_tool',
+        'package_config.json',
+      );
+      // The subprocess gets the fake ps first on PATH and runs the real kill
+      // path against it: the snapshot succeeds, the identities read fails, so
+      // the first survivors read returns null. The fixed kill path must
+      // SIGKILL the known targets then; unfixed code leaks the tree.
+      final proc = await Process.start('bash', [
+        '-c',
+        'PATH=$fakeBin:\$PATH dart --packages=$pkgConfig run "$driverPath"',
+      ]);
+      final outBytes = <int>[];
+      proc.stdout.listen((d) => outBytes.addAll(d));
+      proc.stderr.listen((d) => outBytes.addAll(d));
+      final completed = await proc.exitCode.timeout(
+        const Duration(seconds: 20),
+        onTimeout: () {
+          proc.kill();
+          return -1;
+        },
+      );
+      expect(
+        completed,
+        0,
+        reason:
+            'killProcessTree must escalate to SIGKILL when the first '
+            'survivors read returns null; without the fix the '
+            'SIGTERM-resisting tree leaks',
+      );
+      expect(
+        String.fromCharCodes(outBytes),
+        contains('DONE_KILLED'),
+        reason: 'the killed tree must actually die',
+      );
+    },
+    skip: _posixOnly,
+    timeout: const Timeout(Duration(seconds: 60)),
+  );
 
   test(
     'U99j: a hung ps under an active memory watchdog does not freeze the run',
@@ -335,6 +350,7 @@ void main() async {
         reason: 'the driver must report its elapsed time',
       );
     },
+    skip: _posixOnly,
     timeout: const Timeout(Duration(seconds: 60)),
   );
 }
