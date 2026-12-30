@@ -3,6 +3,8 @@
 // See LICENSE for the full text of the license
 import 'dart:math';
 
+import 'package:path/path.dart' as p;
+
 /// Finds the line number at [position] in a multiline [text].
 /// Indexing starts at 1.
 int findLineFromPosition(String text, int position) {
@@ -68,7 +70,9 @@ String createReportFileName(
   bool removePathsFromInput = true,
   bool removeInputExt = true,
 }) {
-  final fixed = removePathsFromInput ? basename(input) : input;
+  final fixed = removePathsFromInput
+      ? basename(input)
+      : _reportRelativePath(input, outPath);
   var end = -1;
   if (removeInputExt) {
     end = fixed.lastIndexOf('.');
@@ -82,6 +86,21 @@ String createReportFileName(
   }
   name += '.$ext';
   return name;
+}
+
+/// Per-file report path for [input] under [outPath].
+///
+/// When [input] is absolute (Windows report keys are absolute paths) it is
+/// mirrored relative to the report root ([outPath]'s parent) instead of being
+/// appended after [outPath], which would produce an invalid path like
+/// `out/C:\.../lib/a.dart`. Files outside the report root fall back to their
+/// basename.
+String _reportRelativePath(String input, String outPath) {
+  if (!p.isAbsolute(input) || !p.isAbsolute(outPath)) {
+    return input;
+  }
+  final relative = p.relative(input, from: p.dirname(outPath));
+  return relative.startsWith('..') ? p.basename(input) : relative;
 }
 
 /// Removes the directories from a file name and returns just the basename.

@@ -172,14 +172,17 @@ List<String> _backlogPaths(File file) {
 
 /// Every `.dart` source under [relative], repo-relative and sorted.
 List<String> _dartSources(String relative, {required String root}) {
-  // Normalize the root to the forward-slash form first: the enumerated file
-  // paths are converted below, so stripping a still-native (backslash) root
-  // would fail to match on Windows and leave every path absolute (issue #198).
-  final canonicalRoot = root.replaceAll(r'\', '/');
+  // Normalize the root to forward slashes first: on Windows the file paths from
+  // the listing are converted to forward slashes below, so an unnormalized
+  // (backslash) root would fail to strip and leave absolute paths in the list.
+  final normalizedRoot = root.replaceAll(r'\', '/');
   final paths = Directory('$root/$relative')
       .listSync(recursive: true)
       .whereType<File>()
-      .map((File f) => f.path.replaceAll(r'\', '/').replaceFirst('$canonicalRoot/', ''))
+      .map(
+        (File f) =>
+            f.path.replaceAll(r'\', '/').replaceFirst('$normalizedRoot/', ''),
+      )
       .where((String path) => path.endsWith('.dart'))
       .toList();
   paths.sort();

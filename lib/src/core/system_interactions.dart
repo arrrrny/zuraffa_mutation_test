@@ -434,6 +434,10 @@ void _sendSignal(int pid, ProcessSignal signal) {
   }
 }
 
+/// How long [_killProcessGroup] waits between probes while a freshly spawned
+/// leader has not called setsid() yet (a kill racing the spawn, issue #128).
+const _groupProbeInterval = Duration(milliseconds: 10);
+
 /// Terminates the process group [pgid] (the group led by [pid], so pid == pgid
 /// for a leader spawned with `setsid`/`perl POSIX::setsid`).
 ///
@@ -441,16 +445,36 @@ void _sendSignal(int pid, ProcessSignal signal) {
 /// snapshot, no enumeration, and no window where a reparented grandchild
 /// escapes (issue #142). SIGTERM goes to the group, the wait polls the group
 /// with `kill -0` until it is gone or [grace] expires, then SIGKILL escalates
-/// anything that ignored SIGTERM. Returns once the group is gone or escalated;
-/// a group that does not exist is treated as already terminated.
+/// anything that ignored SIGTERM. Returns once the group is gone or escalated.
+///
+/// A kill racing the spawn (issue #128) can land before the session launcher
+/// has called setsid(): the group then does not exist yet although the leader
+/// pid is alive. That window is polled until the group appears, the leader is
+/// gone, or [grace] expires; only a group with neither a living leader nor a
+/// member is treated as already terminated.
 Future<void> _killProcessGroup(int pgid, Duration grace) async {
-  try {
-    Process.killPid(-pgid, ProcessSignal.sigterm);
-  } on ProcessException {
-    // ESRCH: the group has no members (already reaped): nothing to kill.
-    return;
-  }
   final deadline = DateTime.now().add(grace);
+  var signaled = _signalProcessGroup(pgid, ProcessSignal.sigterm);
+  while (!signaled) {
+    if (!_processAlive(pgid)) {
+      // The leader has exited; a group it created can still hold its children
+      // (a reparented grandchild stays in the group — U15), so retry once
+      // before treating the tree as already reaped.
+      await Future<void>.delayed(_groupProbeInterval);
+      if (!_signalProcessGroup(pgid, ProcessSignal.sigterm)) {
+        return;
+      }
+      break;
+    }
+    if (!DateTime.now().isBefore(deadline)) {
+      // No group materialized within the grace: kill the leader directly so
+      // the abort can never leave it running.
+      _sendSignal(pgid, ProcessSignal.sigkill);
+      return;
+    }
+    await Future<void>.delayed(_groupProbeInterval);
+    signaled = _signalProcessGroup(pgid, ProcessSignal.sigterm);
+  }
   while (DateTime.now().isBefore(deadline)) {
     if (!await _groupAlive(pgid)) {
       return;
@@ -460,10 +484,26 @@ Future<void> _killProcessGroup(int pgid, Duration grace) async {
       remaining < _killPollInterval ? remaining : _killPollInterval,
     );
   }
+  _signalProcessGroup(pgid, ProcessSignal.sigkill);
+}
+
+/// Sends [signal] to the process group [pgid], returning false when the group
+/// does not exist (ESRCH).
+bool _signalProcessGroup(int pgid, ProcessSignal signal) {
   try {
-    Process.killPid(-pgid, ProcessSignal.sigkill);
+    return Process.killPid(-pgid, signal);
   } on ProcessException {
-    // the group is gone
+    return false;
+  }
+}
+
+/// Whether [pid] still exists, probed with `kill -0` (no process-table read).
+bool _processAlive(int pid) {
+  try {
+    return Process.runSync('kill', ['-0', '--', '$pid']).exitCode == 0;
+  } on ProcessException {
+    // A missing kill probe cannot prove the pid gone; keep the bounded wait.
+    return true;
   }
 }
 

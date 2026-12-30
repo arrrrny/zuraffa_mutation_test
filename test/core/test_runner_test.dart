@@ -60,6 +60,14 @@ Future<bool> _processIsAlive(int pid) async {
   return result.exitCode == 0;
 }
 
+/// Runs a POSIX process-integration test: skipped on Windows (no `sh`/`ps`/
+/// `kill`/`pgrep`/`pkill`), with the repo's standard reason; run elsewhere.
+void posixTest(
+  String description,
+  FutureOr<dynamic> Function() body, {
+  Timeout? timeout,
+}) => test(description, body, timeout: timeout, skip: _posixOnly);
+
 void main() async {
   test('Run simple process', () async {
     final mock = MockSystemInteractions();
@@ -473,7 +481,7 @@ void main() async {
   });
 
   group('kill during an in-flight _start', () {
-    test('kill() during Process.start terminates the spawned process immediately', () async {
+    posixTest('kill() during Process.start terminates the spawned process immediately', () async {
       final dir = Directory.systemTemp.createTempSync('zmt-kill-start-');
       final script = '${dir.path}/spawn.sh';
       addTearDown(() {
@@ -513,11 +521,11 @@ void main() async {
         isNot(0),
         reason: 'the spawned process must be terminated by the abort',
       );
-    }, skip: _posixOnly, timeout: const Timeout(Duration(seconds: 20)));
+    }, timeout: const Timeout(Duration(seconds: 20)));
   });
 
   group('drainGrace cancels the drain for escaped holders', () {
-    test(
+    posixTest(
       'an escaped stdout holder triggers cancellation after drainGrace',
       () async {
         final dir = Directory.systemTemp.createTempSync('zmt-drain-grace-');
@@ -575,7 +583,6 @@ void main() async {
               'write succeeds silently',
         );
       },
-      skip: _posixOnly,
       timeout: const Timeout(Duration(seconds: 40)),
     );
   });
@@ -621,7 +628,7 @@ void main() async {
             'the second run\'s process must die with its own timeout; a stale '
             '_treeKill from the first run would leave it alive (leak)',
       );
-    }, skip: _posixOnly, timeout: const Timeout(Duration(seconds: 40)));
+    }, timeout: const Timeout(Duration(seconds: 40)));
 
     test('kill() on a reused runner kills the second process', () async {
       final dir = Directory.systemTemp.createTempSync('zmt-reuse-kill-');
@@ -670,6 +677,6 @@ void main() async {
             'kill() on a reused runner must terminate the second process; a '
             'stale _treeKill from the first run would leave it alive (leak)',
       );
-    }, skip: _posixOnly, timeout: const Timeout(Duration(seconds: 40)));
+    }, timeout: const Timeout(Duration(seconds: 40)));
   });
 }

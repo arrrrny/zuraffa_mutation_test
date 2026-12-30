@@ -22,6 +22,7 @@
 -->
 <mutations version="1.2">
   <files>
+    <file>lib/src/cli/cli_runner.dart</file>
     <file>lib/src/configuration/builtin_rules.dart</file>
     <file>lib/src/configuration/configuration.dart</file>
     <file>lib/src/configuration/configuration/command_line.dart</file>
