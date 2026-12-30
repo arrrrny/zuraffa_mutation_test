@@ -177,7 +177,8 @@ class MutantSession {
   }
 
   /// Records the [verdict] of a completed mutant in the journal and the
-  /// cache.
+  /// cache; a [TestResult.Timeout] verdict is journaled but not cached
+  /// (transient, host-load sensitive).
   void record({
     required String file,
     required String sourceHash,
