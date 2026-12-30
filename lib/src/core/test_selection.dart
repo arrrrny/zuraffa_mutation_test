@@ -386,7 +386,11 @@ class TestSelectionEngine {
       final candidate = _normalize(
         p.join(projectRoot!, command.directory ?? '.'),
       );
-      if (system.fileExists(p.join(candidate, 'pubspec.yaml'))) {
+      // Canonicalize the pubspec lookup key too: the candidate is already
+      // canonical (forward slashes), but a native p.join would reintroduce
+      // the platform separator (backslash on Windows) and miss the canonical
+      // mock/file key. Same treatment as _packageName/_workingDirectory.
+      if (system.fileExists(canonicalPath(p.join(candidate, 'pubspec.yaml')))) {
         roots.add(candidate);
       }
     }
