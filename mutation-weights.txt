@@ -1,6 +1,7 @@
 # Mutant-mass weights for zmutation_gate
 # <repo-relative path> <mutant count>
 lib/src/configuration/builtin_rules.dart 58
+lib/src/cli/cli_runner.dart 42
 lib/src/configuration/configuration.dart 1
 lib/src/configuration/configuration/command_line.dart 49
 lib/src/configuration/configuration/configuration_class.dart 295
@@ -9,6 +10,7 @@ lib/src/configuration/path_matcher.dart 87
 lib/src/configuration/per_test_coverage.dart 19
 lib/src/core/app_progress_bar.dart 24
 lib/src/core/ast_mutation.dart 158
+lib/src/core/ast_resolved_mutation.dart 150
 lib/src/core/commands.dart 73
 lib/src/core/concurrency.dart 11
 lib/src/core/core.dart 0

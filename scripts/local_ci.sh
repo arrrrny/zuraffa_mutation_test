@@ -2,6 +2,7 @@
 # The local gate: zci reproduces this repository's pull_request workflows.
 # Sources the activation contract and enforces the zuraffa_ci pin before
 # running, so a local gate can never silently use a stranger engine.
+# gate-timeout: 10800 — the full 5-job gate (analyze + test + 3 platform builds, each re-running tests) exceeds the 5400s fallback at the coverage step
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

@@ -10,13 +10,10 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:zuraffa_mutation_test/zuraffa_mutation_test.dart';
-import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
-import 'package:zuraffa_mutation_test/src/core/core.dart';
 
-/// These regressions exercise POSIX process semantics (`ps`/`kill`/`pgrep`/
-/// `pkill`, `sh` fixtures, setsid/trap/SIGTERM, `sleep`). windows-latest
-/// ships no WSL or POSIX process tools, so they are skipped there, matching
-/// the U35/U36 "POSIX-only process test" precedent.
+/// POSIX-only process tests (ps/kill/pgrep/pkill, sh fixtures, setsid/trap/
+/// SIGTERM, sleep): windows-latest ships no WSL or POSIX process tools, so
+/// they are skipped there, matching the U35/U36 precedent.
 final _posixOnly = Platform.isWindows ? 'POSIX-only process test' : null;
 
 const _source = '''
@@ -115,6 +112,7 @@ void main() {
 
   test(
     'U99: a mutant-induced timeout does not freeze the sweep and reaps the tree',
+    skip: _posixOnly,
     () async {
       final mutations = MutationTest(
         [p.join(project.path, 'config.xml')],
@@ -149,12 +147,12 @@ void main() {
         reason: 'the killed process trees must not survive the timeout',
       );
     },
-    skip: _posixOnly,
     timeout: const Timeout(Duration(seconds: 180)),
   );
 
   test(
     'U99c: an escaped stdout holder under a timeout does not freeze the drain',
+    skip: _posixOnly,
     () async {
       final system = SystemInteractions(false, false);
       final dir = Directory.systemTemp.createTempSync('zmt_issue99c_');
@@ -194,12 +192,12 @@ sleep 300
             'escaped holder',
       );
     },
-    skip: _posixOnly,
     timeout: const Timeout(Duration(seconds: 60)),
   );
 
   test(
     'U99d: the serial (non-parallel) sweep completes after a timeout',
+    skip: _posixOnly,
     () async {
       final mutations = MutationTest(
         [p.join(project.path, 'config.xml')],
@@ -230,12 +228,12 @@ sleep 300
         reason: 'no killed tree may survive',
       );
     },
-    skip: _posixOnly,
     timeout: const Timeout(Duration(seconds: 180)),
   );
 
   test(
     'U99e: a chatty command that hits its timeout drains and returns Timeout',
+    skip: _posixOnly,
     () async {
       final system = SystemInteractions(false, false);
       final dir = Directory.systemTemp.createTempSync('zmt_issue99e_');
@@ -264,12 +262,12 @@ sleep 300
         reason: 'the drain under backpressure must be bounded, not freeze',
       );
     },
-    skip: _posixOnly,
     timeout: const Timeout(Duration(seconds: 60)),
   );
 
   test(
     'U99f: the memory watchdog active during a timeout does not freeze',
+    skip: _posixOnly,
     () async {
       final system = SystemInteractions(false, false);
       final config = Configuration(system, false);
@@ -296,12 +294,12 @@ sleep 300
         reason: 'the killed tree must be reaped',
       );
     },
-    skip: _posixOnly,
     timeout: const Timeout(Duration(seconds: 60)),
   );
 
   test(
     'U99h: a hung process-table read does not freeze the tree kill',
+    skip: _posixOnly,
     () async {
       final dir = Directory.systemTemp.createTempSync('zmt_issue99h_');
       addTearDown(() {
@@ -370,12 +368,12 @@ void main() async {
         reason: 'the killed process must actually die',
       );
     },
-    skip: _posixOnly,
     timeout: const Timeout(Duration(seconds: 40)),
   );
 
   test(
     'U99b: a SIGTERM-resisting command that times out returns Timeout and reaps the tree',
+    skip: _posixOnly,
     () async {
       final system = SystemInteractions(false, false);
       final config = Configuration(system, false);
@@ -407,13 +405,13 @@ void main() async {
         reason: 'the descendant must be killed too',
       );
     },
-    skip: _posixOnly,
     timeout: const Timeout(Duration(seconds: 60)),
   );
 
   test(
     'U99i: a null survivors read on the first check escalates to SIGKILL '
     'instead of leaking the tree',
+    skip: _posixOnly,
     () async {
       final dir = Directory.systemTemp.createTempSync('zmt_issue99i_');
       addTearDown(() {
@@ -505,13 +503,125 @@ wait
         reason: 'the killed tree must actually die',
       );
     },
-    skip: _posixOnly,
+    timeout: const Timeout(Duration(seconds: 60)),
+  );
+
+  test(
+    'U99j: a hung ps under an active memory watchdog does not freeze the run',
+    () async {
+      final dir = Directory.systemTemp.createTempSync('zmt_issue117_');
+      addTearDown(() {
+        Process.runSync('pkill', ['-f', p.join(dir.path, 'fakebin')]);
+        if (dir.existsSync()) {
+          dir.deleteSync(recursive: true);
+        }
+      });
+      final fakeBin = p.join(dir.path, 'fakebin');
+      Directory(fakeBin).createSync();
+      // Every ps call hangs (the frozen CI process-table read): the memory
+      // watchdog must read the table asynchronously, timing out in 3s without
+      // blocking the isolate. Unfixed code freezes in the synchronous ps read
+      // and the run never finishes inside the bound.
+      File(p.join(fakeBin, 'ps'))
+          .writeAsStringSync('#!/bin/sh\nexec sleep 20\n');
+      Process.runSync('chmod', ['+x', p.join(fakeBin, 'ps')]);
+      final driver = r'''
+import 'dart:async';
+import 'dart:io';
+
+import 'package:zuraffa_mutation_test/zuraffa_mutation_test.dart';
+
+void main() async {
+  stdout.writeln('D: before run');
+  final system = SystemInteractions(false, false);
+  final config = Configuration(system, false);
+  final cmd = Command('hang', 'sh', ['-c', 'sleep 6']);
+  cmd.timeout = const Duration(seconds: 12);
+  cmd.maxMemoryMb = 100000; // watchdog active; the cap never exceeds
+  config.commands.add(cmd);
+  final stopwatch = Stopwatch()..start();
+  final timer = Timer(const Duration(seconds: 12), () {
+    stdout.writeln('DRIVER_HANG: run() did not return in 12s');
+    exit(3);
+  });
+  final report = await (TestRunner()..allowLocalFull = true).run(
+    config,
+    system,
+    outputOnFailure: false,
+  );
+  timer.cancel();
+  stopwatch.stop();
+  stdout.writeln('E: after run RESULT=${report.result} ELAPSED=${stopwatch.elapsed.inSeconds}s');
+  final ok = report.result != TestResult.Timeout &&
+      stopwatch.elapsed < const Duration(seconds: 15);
+  // Let a watchdog read dispatched before the run ended time out and get
+  // killed, so the fake ps does not outlive the driver.
+  await Future<void>.delayed(const Duration(seconds: 4));
+  exit(ok ? 0 : 1);
+}
+''';
+      final driverPath = p.join(dir.path, 'driver117.dart');
+      File(driverPath).writeAsStringSync(driver);
+      final pkgConfig = p.join(
+        Directory.current.path,
+        '.dart_tool',
+        'package_config.json',
+      );
+      // Compile the driver to a fresh exe first: `dart run` can reuse a
+      // package kernel compiled before the fix, which would silently run the
+      // old synchronous watchdog and make this test lie. The exe embeds the
+      // current sources. The driver gets the hung ps first on PATH and runs
+      // the real TestRunner against it; the fixed watchdog finishes in ~6s,
+      // unfixed code freezes in the synchronous ps read and never finishes.
+      final exePath = '$driverPath.exe';
+      final build = await Process.run('dart', [
+        'compile',
+        'exe',
+        driverPath,
+        '--packages=$pkgConfig',
+        '-o',
+        exePath,
+      ]);
+      expect(
+        build.exitCode,
+        0,
+        reason: 'driver build failed: ${build.stdout} ${build.stderr}',
+      );
+      final proc = await Process.start('bash', [
+        '-c',
+        'PATH=$fakeBin:\$PATH "$exePath"',
+      ]);
+      final outBytes = <int>[];
+      proc.stdout.listen((d) => outBytes.addAll(d));
+      proc.stderr.listen((d) => outBytes.addAll(d));
+      final completed = await proc.exitCode.timeout(
+        const Duration(seconds: 25),
+        onTimeout: () {
+          proc.kill();
+          return -1;
+        },
+      );
+      expect(
+        completed,
+        0,
+        reason:
+            'the memory watchdog must not block on a hung ps; unfixed code '
+            'freezes the isolate in the synchronous ps read\n'
+            'driver output: ${String.fromCharCodes(outBytes)}',
+      );
+      expect(
+        String.fromCharCodes(outBytes),
+        contains('ELAPSED='),
+        reason: 'the driver must report its elapsed time',
+      );
+    },
     timeout: const Timeout(Duration(seconds: 60)),
   );
 
   test(
     'U105: a command without a timeout is bounded by the default and the '
     'sweep completes instead of waiting forever',
+    skip: _posixOnly,
     () async {
       final dir = Directory.systemTemp.createTempSync('zmt_issue105_');
       addTearDown(() {
@@ -599,7 +709,204 @@ wait
         reason: 'the killed tree must be reaped',
       );
     },
-    skip: _posixOnly,
     timeout: const Timeout(Duration(seconds: 120)),
   );
+
+  test('U142: a per-command timeout kills the child and its grandchild even '
+      'when ps hangs, via the process group (issue #142)', () async {
+    final dir = Directory.systemTemp.createTempSync('zmt142_e2e_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final script = _hangTreeScript(dir);
+    final fakeBin = _hangingPsBin();
+    addTearDown(() => Directory(fakeBin).deleteSync(recursive: true));
+    final driver = _testRunnerRunDriver();
+    // The driver's PATH has the hanging ps first but the real PATH (with
+    // setsid) after it, so the launcher still finds setsid and the pgid
+    // path must kill the tree without consulting ps.
+    final result = await _runTestRunnerDriver(
+      driver,
+      pathEnv: '$fakeBin:${Platform.environment['PATH']}',
+      hangScript: script,
+      timeout: const Duration(seconds: 240),
+    );
+    expect(
+      result.code,
+      0,
+      reason:
+          'the timeout kill must reap the child and grandchild with ps '
+          'hung: ${result.output}',
+    );
+    expect(
+      result.output,
+      contains('shAlive=false'),
+      reason: 'the direct child must be reaped',
+    );
+    expect(
+      result.output,
+      contains('sleepAlive=false'),
+      reason: 'the grandchild must be reaped without needing ps',
+    );
+    // The driver exits non-zero if the run exceeded 120s or a pid survived,
+    // so code==0 above already bounds the kill and proves both reaped.
+  }, timeout: const Timeout(Duration(seconds: 300)));
+
+  test(
+    'U143: without setsid/perl the runner falls back to direct spawn and '
+    'the ps-based kill, reaping the full tree (issue #142 acceptance 3)',
+    () async {
+      final dir = Directory.systemTemp.createTempSync('zmt142_fb_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final script = _hangTreeScript(dir);
+      final restricted = _restrictedBinNoSessionLauncher();
+      addTearDown(() => Directory(restricted).deleteSync(recursive: true));
+      final driver = _testRunnerRunDriver();
+      // PATH has no setsid/perl but a working ps: the launcher must fall
+      // back to a direct spawn and the ps-based tree kill must still reap
+      // the whole tree.
+      final result = await _runTestRunnerDriver(
+        driver,
+        pathEnv: restricted,
+        hangScript: script,
+        timeout: const Duration(seconds: 240),
+      );
+      expect(
+        result.code,
+        0,
+        reason: 'the ps fallback must reap the full tree: ${result.output}',
+      );
+      expect(
+        result.output,
+        contains('shAlive=false'),
+        reason: 'the direct child must be reaped via the ps path',
+      );
+      expect(
+        result.output,
+        contains('sleepAlive=false'),
+        reason: 'the grandchild must be reaped via the ps path',
+      );
+    },
+    timeout: const Timeout(Duration(seconds: 300)),
+  );
+}
+
+/// Writes a hang script that forks a `sleep 300` grandchild and ignores
+/// SIGTERM, writing its pid and the grandchild's next to it; returns the
+/// script path (the caller owns cleanup).
+String _hangTreeScript(Directory dir) {
+  final script = p.join(dir.path, 'hang.sh');
+  File(script).writeAsStringSync(r'''#!/bin/sh
+trap "" TERM
+D=$(dirname "$0")
+echo $$ > "$D/sh.pid"
+sleep 300 &
+echo $! > "$D/sleep.pid"
+wait
+''');
+  Process.runSync('chmod', ['+x', script]);
+  return script;
+}
+
+/// A directory whose `ps` hangs, so a ps-based kill stalls — the issue #142
+/// condition the pgid path must survive.
+String _hangingPsBin() {
+  final bin = Directory.systemTemp.createTempSync('zmt142_bin_');
+  File(p.join(bin.path, 'ps')).writeAsStringSync('#!/bin/sh\nsleep 300\n');
+  Process.runSync('chmod', ['+x', p.join(bin.path, 'ps')]);
+  return bin.path;
+}
+
+/// A PATH containing sh/sleep/ps/kill but deliberately NOT setsid/perl, so
+/// the launcher probe falls back to a direct spawn (issue #142 acceptance 3).
+String _restrictedBinNoSessionLauncher() {
+  final bin = Directory.systemTemp.createTempSync('zmt142_nosession_');
+  for (final name in ['sh', 'sleep', 'ps', 'kill', 'dirname', 'basename']) {
+    final String real = (Process.runSync('which', [name]).stdout as String)
+        .trim();
+    if (real.isNotEmpty) {
+      Process.runSync('ln', ['-s', real, p.join(bin.path, name)]);
+    }
+  }
+  return bin.path;
+}
+
+/// A driver that runs TestRunner.run over the hang script (2s timeout) and
+/// prints whether the child and grandchild survived and how long it took, exit
+/// 0 only when both are dead and the run finished within 120s.
+String _testRunnerRunDriver() {
+  return r'''
+import 'dart:io';
+import 'package:path/path.dart' as p;
+import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
+import 'package:zuraffa_mutation_test/src/core/core.dart';
+import 'package:zuraffa_mutation_test/src/core/test_runner.dart';
+
+void main() async {
+  final script = Platform.environment['HANG_SCRIPT']!;
+  final dir = p.dirname(script);
+  final system = SystemInteractions(false, false);
+  final config = Configuration(system, false);
+  final cmd = Command('hang', 'sh', [script]);
+  cmd.timeout = const Duration(seconds: 2);
+  config.commands.add(cmd);
+  final stopwatch = Stopwatch()..start();
+  final report = await (TestRunner()..allowLocalFull = true).run(config, system);
+  stopwatch.stop();
+  bool alive(String f) {
+    final pid = int.tryParse(File(f).readAsStringSync().trim()) ?? -1;
+    return pid > 0 && Process.runSync('kill', ['-0', '$pid']).exitCode == 0;
+  }
+  final shAlive = alive(p.join(dir, 'sh.pid'));
+  final sleepAlive = alive(p.join(dir, 'sleep.pid'));
+  print('report=${report.result} elapsed=${stopwatch.elapsed.inSeconds}s '
+      'shAlive=$shAlive sleepAlive=$sleepAlive');
+  if (shAlive) {
+    Process.runSync('kill', ['-KILL', File(p.join(dir, 'sh.pid')).readAsStringSync().trim()]);
+  }
+  if (sleepAlive) {
+    Process.runSync('kill', ['-KILL', File(p.join(dir, 'sleep.pid')).readAsStringSync().trim()]);
+  }
+  exit((shAlive || sleepAlive || stopwatch.elapsed >= const Duration(seconds: 120)) ? 1 : 0);
+}
+''';
+}
+
+/// Runs [driver] with PATH replaced by [pathEnv] (so the launcher probe and
+/// any ps-based kill see exactly that PATH) and HANG_SCRIPT set, returning
+/// the exit code and output. The temp driver dir is cleaned up; the caller
+/// owns [hangScript]'s directory.
+Future<({int code, String output})> _runTestRunnerDriver(
+  String driver, {
+  required String pathEnv,
+  required String hangScript,
+  required Duration timeout,
+}) async {
+  final dir = Directory.systemTemp.createTempSync('zmt142_run_');
+  final driverPath = p.join(dir.path, 'driver.dart');
+  File(driverPath).writeAsStringSync(driver);
+  final pkgConfig = p.join(
+    Directory.current.path,
+    '.dart_tool',
+    'package_config.json',
+  );
+  final proc = await Process.start(
+    Platform.resolvedExecutable,
+    ['--packages=$pkgConfig', 'run', driverPath],
+    environment: {
+      ...Platform.environment,
+      'PATH': pathEnv,
+      'HANG_SCRIPT': hangScript,
+    },
+  );
+  final out = <int>[];
+  proc.stdout.listen((d) => out.addAll(d));
+  proc.stderr.listen((d) => out.addAll(d));
+  final code = await proc.exitCode.timeout(
+    timeout,
+    onTimeout: () {
+      proc.kill();
+      return -1;
+    },
+  );
+  if (dir.existsSync()) dir.deleteSync(recursive: true);
+  return (code: code, output: String.fromCharCodes(out));
 }

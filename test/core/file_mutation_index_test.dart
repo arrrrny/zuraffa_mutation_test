@@ -5,7 +5,10 @@
 import 'dart:io';
 
 import 'package:zuraffa_mutation_test/src/core/file_mutation_index.dart';
+import 'package:zuraffa_mutation_test/src/core/mutation.dart';
+import 'package:zuraffa_mutation_test/src/core/mutation_iterator.dart';
 import 'package:zuraffa_mutation_test/src/core/range.dart';
+import 'package:zuraffa_mutation_test/src/core/replacements.dart';
 import 'package:zuraffa_mutation_test/src/reports/string_helpers.dart';
 import 'package:test/test.dart';
 
@@ -195,4 +198,91 @@ void main() {
       }
     },
   );
+
+  group('exclusion overlap (issue #120)', () {
+    test(
+      'span wrapping a block-comment exclusion is rejected (TokenRange)',
+      () {
+        final text = 'if (a && /* excluded */ b) {}';
+        final index = FileMutationIndex(text, const [], [
+          TokenRange('/*', '*/'),
+        ]);
+        final spanStart = text.indexOf('if');
+        final spanEnd = text.indexOf(')') + 1; // closing paren of the statement
+        expect(
+          index.positionOk(spanStart, spanEnd),
+          isFalse,
+          reason: 'span [$spanStart,$spanEnd) wraps the excluded comment',
+        );
+      },
+    );
+
+    test(
+      'multi-line span crossing an excluded line is rejected (LineRange)',
+      () {
+        final text = 'line1\nline2\nline3\n';
+        final index = FileMutationIndex(text, const [], [LineRange(2, 2)]);
+        expect(
+          index.positionOk(0, text.length),
+          isFalse,
+          reason: 'span [0,${text.length}) crosses excluded line 2',
+        );
+      },
+    );
+
+    test('span wrapping a char-range exclusion is rejected (CharRange)', () {
+      final text = 'abcXdef';
+      final index = FileMutationIndex(text, const [], [CharRange(3, 4)]);
+      expect(
+        index.positionOk(0, text.length),
+        isFalse,
+        reason: 'span [0,${text.length}) wraps CharRange[3,4)',
+      );
+    });
+
+    test('non-overlapping adjacent span is accepted (negative control)', () {
+      final text = '0123456789';
+      final index = FileMutationIndex(text, const [], [CharRange(5, 10)]);
+      expect(
+        index.positionOk(0, 5),
+        isTrue,
+        reason: '[0,5) does not overlap [5,10)',
+      );
+    });
+
+    test(
+      'zero-width span inside an exclusion is rejected (zero-width guard)',
+      () {
+        final text = '0123456789';
+        final index = FileMutationIndex(text, const [], [CharRange(5, 10)]);
+        expect(
+          index.positionOk(5, 5),
+          isFalse,
+          reason: 'zero-width [5,5) inside [5,10)',
+        );
+      },
+    );
+
+    test('fallback _isPositionOk (no index) rejects a wrapping span and agrees '
+        'with the indexed path', () {
+      final text = 'if (a && /* excluded */ b) {}';
+      final mutation = Mutation(0, RegExp(r'if \(.*\)'));
+      mutation.replacements.add(LiteralReplacement('X'));
+      final exclusions = <Range>[TokenRange('/*', '*/')];
+      // Fallback path (index == null): must reject the span that wraps the
+      // excluded comment instead of mutating across it.
+      expect(
+        countMutationsFor(mutation, text, const [], exclusions),
+        0,
+        reason: 'fallback must not mutate across the excluded comment',
+      );
+      // Indexed path must agree (100% identical semantics).
+      final index = FileMutationIndex(text, const [], exclusions);
+      expect(
+        countMutationsFor(mutation, text, const [], exclusions, index: index),
+        0,
+        reason: 'indexed path must agree with the fallback',
+      );
+    });
+  });
 }

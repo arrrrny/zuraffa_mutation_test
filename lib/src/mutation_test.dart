@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 import 'package:zuraffa_mutation_test/src/core/core.dart';
 import 'package:zuraffa_mutation_test/src/core/local_scope_policy.dart';
 import 'package:zuraffa_mutation_test/src/core/ast_mutation.dart';
+import 'package:zuraffa_mutation_test/src/core/ast_resolved_mutation.dart';
 import 'package:zuraffa_mutation_test/src/core/file_mutation_index.dart';
 import 'package:zuraffa_mutation_test/src/core/test_selection.dart';
 import 'package:zuraffa_mutation_test/src/reports/create_report.dart';
@@ -162,6 +163,18 @@ class MutationTest {
   /// The mutation engine used for Dart source files.
   final MutationEngine engine;
 
+/// Whether [engine] was set explicitly on the command line.
+  ///
+  /// When true, an `<engine mode="...">` element in the XML configuration must
+  /// not override it (issue #157). Defaults to false so the historical
+  /// "XML wins when no flag was passed" behavior is preserved.
+  final bool engineExplicit;
+
+  /// The type-resolved engine, created lazily on first `ast-resolved` file
+  /// and reused for every file of the run (one [AnalysisContextCollection]).
+  /// Disposed in [runMutationTest]'s `finally`.
+  ResolvedAstEngine? _resolvedEngine;
+
   /// When true, reports are rendered with normalized volatile fields.
   final bool deterministic;
 
@@ -222,6 +235,7 @@ class MutationTest {
     this.shard,
     this.deterministic = false,
     this.engine = MutationEngine.regex,
+    this.engineExplicit = false,
     this.failFastTests = false,
     this.maxSurvivors,
     this.cacheDirectory,
@@ -427,6 +441,10 @@ class MutationTest {
       _journal = null;
       _cache = null;
       _resumedEntries = const {};
+      final resolved = _resolvedEngine;
+      _resolvedEngine = null;
+      if (resolved != null) await resolved.dispose();
+      clearAstParseCache();
     }
   }
 
@@ -500,7 +518,8 @@ class MutationTest {
         final index = FileMutationIndex(source, current.whitelist, exclusions);
         final planned = <_PlannedMutant>[];
         var ruleIndex = 0;
-        for (final mutation in _activeMutations(data)) {
+        final mutations = await _activeMutations(data);
+        for (final mutation in mutations) {
           try {
             for (final m in mutation.allMutations(
               source,

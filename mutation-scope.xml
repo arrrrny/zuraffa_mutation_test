@@ -22,6 +22,7 @@
 -->
 <mutations version="1.2">
   <files>
+    <file>lib/src/cli/cli_runner.dart</file>
     <file>lib/src/configuration/builtin_rules.dart</file>
     <file>lib/src/configuration/configuration.dart</file>
     <file>lib/src/configuration/configuration/command_line.dart</file>
@@ -31,6 +32,7 @@
     <file>lib/src/configuration/per_test_coverage.dart</file>
     <file>lib/src/core/app_progress_bar.dart</file>
     <file>lib/src/core/ast_mutation.dart</file>
+    <file>lib/src/core/ast_resolved_mutation.dart</file>
     <file>lib/src/core/commands.dart</file>
     <file>lib/src/core/concurrency.dart</file>
     <file>lib/src/core/core.dart</file>

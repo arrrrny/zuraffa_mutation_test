@@ -2,7 +2,7 @@
 schema_version: 1
 repo: arrrrny/zuraffa_mutation_test
 layout: cli-dart
-primary_package: zuraffa_mutation_test@2.0.7
+primary_package: zuraffa_mutation_test@2.0.10
 generated_from_commit: 57ecb29
 existing_example_status: non-pubdev
 packages:
@@ -21,7 +21,7 @@ total_requirements: 12
 - **Mission**: Measure automated test-suite quality by mutating source files (using regex rules or Dart's AST engine) and running configured test commands to verify tests detect each behavioral change. Drop-in maintained fork of `mutation_test` with fail-fast test streaming, static import-graph test selection, per-test coverage ordering, schemata execution, parallel sandboxed workers, content-addressed mutant caching, resumable journals, mutant-level sharding, and deterministic JSON/xUnit/HTML reports.
 - **Ecosystem role**: Core mutation-testing execution engine for the Zuraffa v8 ecosystem (`arrrrny/zuraffa*`, `arrrrny/zorphy*`), invoked directly by developers and orchestrated by `zuraffa_mutation_gate` and `zuraffa_ci`. Runtime dependencies: `analyzer` (`^14.8.0`), `args` (`^2.3.0`), `crypto` (`^3.0.0`), `path` (`^1.8.3`), `xml` (`^7.0.0`).
 - **Package & barrel inventory**:
-  - Package name: `zuraffa_mutation_test` (`2.0.7`, Dart SDK `>=3.13.0 <4.0.0`, publishable)
+  - Package name: `zuraffa_mutation_test` (`2.0.10`, Dart SDK `>=3.13.0 <4.0.0`, publishable)
   - Public barrels (2 — identical surface; `mutation_test.dart` re-exports `zuraffa_mutation_test.dart`):
     - `lib/zuraffa_mutation_test.dart` (`20` primary symbols in scanner inventory; also re-exports `parseConcurrency` from `src/core/concurrency.dart` noted in Section 5)
     - `lib/mutation_test.dart` (compatibility shim re-exporting `package:zuraffa_mutation_test/zuraffa_mutation_test.dart`; `20` primary symbols)
@@ -43,7 +43,7 @@ An `example/` directory exists today, but it is **non-pubdev**: it holds only 4 
 | ----- | ------------- | --------------- | ---- |
 | Example directory location | Present at `example/`, fixture-only (no Dart package metadata) | Pub.dev-discoverable runnable Dart package at `example/` (preserving existing fixtures) | Yes |
 | `example/pubspec.yaml` | Missing | `publish_to: none` + `path: ../` dependency on `zuraffa_mutation_test` | Yes |
-| `example/README.md` | Present (23 lines; legacy `./mutation_test example/config.xml` snippets without `--changed-since` / `--allow-local-full`) | Full feature × surface × assertion table + v2.0.7 offline run commands | Yes |
+| `example/README.md` | Present (23 lines; legacy `./mutation_test example/config.xml` snippets without `--changed-since` / `--allow-local-full`) | Full feature × surface × assertion table + v2.0.10 offline run commands | Yes |
 | Entrypoint (`example/bin/zuraffa_mutation_test_example.dart`) | Missing (only fixture files `source.dart`, `source2.dart`, `source3.dart`, `data/source4.dart`) | Self-verifying runnable demo exiting non-zero on failure | Yes |
 | Headless verification test | Not applicable (pure Dart CLI; optional companion `dart test` allowed) | Clean `dart run` verification covering all 12 REQs | Yes |
 | Primary API coverage | `0 / 20` on `zuraffa_mutation_test.dart`; `0 / 20` on `mutation_test.dart` | `20 / 20` on BOTH barrels + BOTH CLIs (`mutation_test`, `zuraffa_mutation_test`) | Yes |
@@ -88,10 +88,10 @@ dart run bin/zuraffa_mutation_test_example.dart
 | REQ-05 | `zuraffa_mutation_test` / `zuraffa_mutation_test.dart` | AST Mutation Generation & Pattern Matching | `AstMatch`, `AstReplacement`, `AstPattern`, `createAstMutations` | Mutates executable code only; skips comments, imports, exports, annotations, and string literals | PASS |
 | REQ-06 | `zuraffa_mutation_test` / `zuraffa_mutation_test.dart` | Programmatic `MutationTest` Dry Census & Built-in/Custom Rules | `MutationTest` | Runs `--dry` census over temp sample package with both `regex` and `ast` engines without modifying files | PASS |
 | REQ-07 | `zuraffa_mutation_test` / `zuraffa_mutation_test.dart` | Programmatic `MutationTest` Live Sweep, All Formats & Determinism | `MutationTest`, `ReportFormat` | Runs killed (exit true) & surviving (exit false) sweeps, generates deterministic JSON/xUnit/JUnit/HTML reports | PASS |
-| REQ-08 | `zuraffa_mutation_test` / `zuraffa_mutation_test.dart` | Selection, Policies, Per-Test Coverage & LCOV Filtering | `MutationTest`, `TestSelection`, `UntestedPolicy` | Exercises `TestSelection.imports`, `UntestedPolicy.skip`/`fullSuite`, `alwaysRunTests`, `coverage`, `perTestCoverage`/`writePerTestCoverage` | WORKAROUND(#90) |
+| REQ-08 | `zuraffa_mutation_test` / `zuraffa_mutation_test.dart` | Selection, Policies, Per-Test Coverage & LCOV Filtering | `MutationTest`, `TestSelection`, `UntestedPolicy` | Exercises `TestSelection.imports`, `UntestedPolicy.skip`/`fullSuite`, `alwaysRunTests`, `coverage`, `perTestCoverage`/`writePerTestCoverage` | PASS |
 | REQ-09 | `zuraffa_mutation_test` / `zuraffa_mutation_test.dart` | Caching, Resume Journal, Bail, Parallel & Sandbox | `MutationTest` | Verifies cache write/read-only replay, `maxSurvivors` bail, `concurrency`, `sandbox` isolation, and `schemata` option | PASS |
 | REQ-10 | `zuraffa_mutation_test` / `mutation_test.dart` | Compatibility Shim Barrel Smoke Test | `mutation_test.dart` (all 20 re-exported symbols) | Imports solely `package:zuraffa_mutation_test/mutation_test.dart` and verifies full runtime parity with primary barrel | PASS |
-| REQ-11 | `zuraffa_mutation_test` / `bin/mutation_test.dart` | `mutation_test` CLI Subprocess | `bin/mutation_test.dart` (`mutation_test`) | Tests `--version`, `--about`, `--help`, `-s`, `-g`, `--dry`, `--changed-since`, `--allow-local-full`, `--shard`, `--deterministic`, local refusal | WORKAROUND(#91, #92) |
+| REQ-11 | `zuraffa_mutation_test` / `bin/mutation_test.dart` | `mutation_test` CLI Subprocess | `bin/mutation_test.dart` (`mutation_test`) | Tests `--version`, `--about`, `--help`, `-s`, `-g`, `--dry`, `--changed-since`, `--allow-local-full`, `--shard`, `--deterministic`, local refusal | PASS |
 | REQ-12 | `zuraffa_mutation_test` / `bin/zuraffa_mutation_test.dart` | `zuraffa_mutation_test` CLI Subprocess & Parity | `bin/zuraffa_mutation_test.dart` (`zuraffa_mutation_test`) | Confirms identical behavior, stdout/stderr routing, and 0/1/2 exit codes vs `mutation_test` against temp package | PASS |
 
 ### REQ-01: Version, License & Dual-Barrel Parity
@@ -99,13 +99,13 @@ dart run bin/zuraffa_mutation_test_example.dart
 - **Package & Barrel(s)**: `zuraffa_mutation_test` — `package:zuraffa_mutation_test/zuraffa_mutation_test.dart` & `package:zuraffa_mutation_test/mutation_test.dart`
 - **Target Example File(s)**: `example/bin/zuraffa_mutation_test_example.dart`
 - **Public Surface Covered**: `mutationTestVersion`, `createLicenseText` (plus extra exported helper `parseConcurrency`)
-- **Scenario to Implement**: Compare `mutationTestVersion()` and `createLicenseText()` imported from both `zuraffa_mutation_test.dart` and `mutation_test.dart` against `../pubspec.yaml` (`2.0.7`). Exercise `parseConcurrency` across `null`, `'1'`, `'4'`, `'auto'`, `'0'`, `'-2'`, and `'invalid'`.
+- **Scenario to Implement**: Compare `mutationTestVersion()` and `createLicenseText()` imported from both `zuraffa_mutation_test.dart` and `mutation_test.dart` against `../pubspec.yaml` (`2.0.10`). Exercise `parseConcurrency` across `null`, `'1'`, `'4'`, `'auto'`, `'0'`, `'-2'`, and `'invalid'`.
 - **Assertions Required**:
-  - `mutationTestVersion()` contains `2.0.7` and matches identically across both barrels.
+  - `mutationTestVersion()` contains `2.0.10` and matches identically across both barrels.
   - `createLicenseText()` is non-empty and references `BSD-3-Clause`.
   - `parseConcurrency(null) == 1`, `parseConcurrency('4') == 4`, `parseConcurrency('auto') >= 1`, and invalid values (`'0'`, `'-2'`, `'abc'`) return `null`.
 - **Battle-Test Probes (Likely Real Gaps)**:
-  - Verify `mutationTestVersion()` has not drifted from `pubspec.yaml` (`2.0.7`).
+  - Verify `mutationTestVersion()` has not drifted from `pubspec.yaml` (`2.0.10`).
   - Verify `lib/mutation_test.dart` stays a strict re-export of `lib/zuraffa_mutation_test.dart` with zero divergent symbols.
 
 ### REQ-02: Built-in XML Configurations & Rules
@@ -254,7 +254,7 @@ dart run bin/zuraffa_mutation_test_example.dart
   - Errors write to `stderr`; reports/help/XML write to `stdout`.
   - Local unguarded run leaves temp fixture untouched.
 - **Battle-Test Probes (Likely Real Gaps)**:
-  - Probe `example/config.xml` dry run with `-d` against the repo's existing fixtures (read-only, zero mutations) to confirm legacy fixtures still parse cleanly under v2.0.7.
+  - Probe `example/config.xml` dry run with `-d` against the repo's existing fixtures (read-only, zero mutations) to confirm legacy fixtures still parse cleanly under v2.0.10.
 
 ### REQ-12: `zuraffa_mutation_test` CLI Subprocess & Parity
 
@@ -291,6 +291,6 @@ Appended in real time by `package-example-build` whenever a real package or ecos
 
 | Req ID | Owning Repo | Misfire Summary | Issue (`/oracle-create-issue`) | Workaround / Status |
 | ------ | ----------- | --------------- | ------------------------------ | ------------------- |
-| REQ-08 | `arrrrny/zuraffa_mutation_test` | Baseline `checkTests()` passes literal `{tests}` placeholder to command instead of expanding test roots | https://github.com/arrrrny/zuraffa_mutation_test/issues/90 | RESOLVED (#100): example fixture runner resolves #90-expanded roots to concrete test files; literal-`{tests}` workaround removed |
-| REQ-11 | `arrrrny/zuraffa_mutation_test` | CLI `--dry` exits `1` when planned mutation count > 0 | https://github.com/arrrrny/zuraffa_mutation_test/issues/91 | WORKAROUND(#91): example accepts exit `1` for `--dry` when `Planned <N> mutations!` has `N > 0` and source stays untouched; see `.workarounds/dry-exit-code/workaround.md` |
-| REQ-11 | `arrrrny/zuraffa_mutation_test` | Invalid `--concurrency` writes error message to `stdout` instead of `stderr` | https://github.com/arrrrny/zuraffa_mutation_test/issues/92 | WORKAROUND(#92): example checks `stdout` for `--concurrency 0` while enforcing `stderr` for `--shard` and `--max-survivors`; see `.workarounds/concurrency-error-stdout/workaround.md` |
+| REQ-08 | `arrrrny/zuraffa_mutation_test` | Baseline `checkTests()` passes literal `{tests}` placeholder to command instead of expanding test roots | https://github.com/arrrrny/zuraffa_mutation_test/issues/90 | RESOLVED (#93): example fixture runner resolves #90-expanded roots to concrete test files; literal-`{tests}` workaround removed |
+| REQ-11 | `arrrrny/zuraffa_mutation_test` | CLI `--dry` exits `1` when planned mutation count > 0 | https://github.com/arrrrny/zuraffa_mutation_test/issues/91 | RESOLVED (#95): the example asserts strict exit `0` for `--dry` with planned mutations > 0 and for the legacy `example/config.xml` dry run; the relaxed exit `0`/`1` fallback and the `.workarounds/dry-exit-code` record are removed; see `example/bin/zuraffa_mutation_test_example.dart` |
+| REQ-11 | `arrrrny/zuraffa_mutation_test` | Invalid `--concurrency` writes error message to `stdout` instead of `stderr` | https://github.com/arrrrny/zuraffa_mutation_test/issues/92 | RESOLVED (#94): the example asserts empty `stdout` and the `Invalid value for --concurrency` diagnostic on `stderr` for invalid `--concurrency`; the stdout fallback and the `.workarounds/concurrency-error-stdout` record are removed; see `example/bin/zuraffa_mutation_test_example.dart` |

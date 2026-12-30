@@ -41,27 +41,53 @@ extension _MutationTestParallel on MutationTest {
   }) async {
     final tasks = planned != null
         ? _plannedTasks(data, planned, lineIndex, skip: skip, limit: limit)
-        : _materializeMutations(data, skip: skip, limit: limit);
+        : await _materializeMutations(data, skip: skip, limit: limit);
     if (tasks.isEmpty) {
       return 0;
     }
-    final workerCount = concurrency < tasks.length ? concurrency : tasks.length;
-    await pool.ensure(workerCount);
+
+    // Cache/resume pre-pass: replay recorded mutants without dispatching them,
+    // and keep the ordered indices of the misses that still have to run.
+    final useSession = !data.configuration.dry && data.session != null;
+    final replays = List<MutantReplay?>.filled(tasks.length, null);
+    final pending = <int>[];
+    if (useSession) {
+      for (var i = 0; i < tasks.length; i++) {
+        final replay = data.session!.lookup(
+          file: data.filename.path,
+          sourceHash: data.contentsHash,
+          mutant: tasks[i].mutated,
+        );
+        replays[i] = replay;
+        if (replay == null) {
+          pending.add(i);
+        }
+      }
+    } else {
+      for (var i = 0; i < tasks.length; i++) {
+        pending.add(i);
+      }
+    }
+
+    final workerCount = concurrency < pending.length
+        ? concurrency
+        : pending.length;
     final outcomes = List<_MutantOutcome?>.filled(tasks.length, null);
     Object? error;
     StackTrace? stackTrace;
     var stop = false;
     var next = 0;
+    var observedSurvivors = 0;
 
     Future<void> work(int index) async {
       final workspace = pool.workspaces[index];
       final runner = pool.runners[index];
       final target = workspace.mapPath(data.filename.path);
       while (!stop && _continue) {
-        final taskIndex = next;
-        if (taskIndex >= tasks.length) {
+        if (next >= pending.length) {
           return;
         }
+        final taskIndex = pending[next];
         next += 1;
         try {
           final outcome = await _evaluate(
@@ -70,8 +96,17 @@ extension _MutationTestParallel on MutationTest {
             targetPath: target,
             runner: runner,
           );
-          tasks[taskIndex].releaseText();
           outcomes[taskIndex] = outcome;
+          if (outcome.failed && data.results.maxSurvivors != null) {
+            observedSurvivors += 1;
+            if (observedSurvivors >= data.results.maxSurvivors!) {
+              stop = true;
+            }
+          }
+          if (!useSession) {
+            // Nothing will read the text; free it now (unchanged behavior).
+            tasks[taskIndex].releaseText();
+          }
           if (outcome.ranTest) {
             // This block has no await, so exactly one worker updates the
             // progress bar at a time and no lines can interleave.
@@ -90,19 +125,56 @@ extension _MutationTestParallel on MutationTest {
       }
     }
 
-    await Future.wait([for (var i = 0; i < workerCount; ++i) work(i)]);
+    if (workerCount > 0) {
+      await pool.ensure(workerCount);
+      await Future.wait([for (var i = 0; i < workerCount; ++i) work(i)]);
+    }
     if (error != null) {
       Error.throwWithStackTrace(error!, stackTrace!);
     }
+
+    // Aggregate in canonical order, replaying cached verdicts and recording
+    // every evaluated mutant. releaseText() runs only after record() hashed
+    // the intact text (or immediately, when there is no session to record).
     var failed = 0;
-    for (var i = 0; i < tasks.length; ++i) {
+    for (var i = 0; i < tasks.length; i++) {
+      final replay = replays[i];
+      if (replay != null) {
+        if (_replayVerdict(data, tasks[i].mutated, replay, data.session!)) {
+          failed += 1;
+        }
+        tasks[i].releaseText();
+        if (_checkBail(data)) {
+          return failed;
+        }
+        continue;
+      }
       final outcome = outcomes[i];
       if (outcome == null) {
+        // Never ran (stopped early): nothing to record or report.
         continue;
       }
       _applyOutcome(data, tasks[i].mutated, outcome);
+      data.session?.record(
+        file: data.filename.path,
+        sourceHash: data.contentsHash,
+        mutant: tasks[i].mutated,
+        verdict: MutantVerdict(
+          outcome.report.result,
+          killingTest: outcome.report.killingTest,
+          killingTestFile: outcome.report.killingTestFile,
+          killingTestDurationMs: outcome.report.killingTestDurationMs,
+          elapsedMs: outcome.elapsed?.inMilliseconds ?? 0,
+          command: outcome.report.command?.original,
+          group: outcome.report.command?.group ?? '',
+        ),
+      );
+      tasks[i].releaseText();
       if (outcome.failed) {
         failed += 1;
+      }
+      if (_checkBail(data)) {
+        return failed;
       }
     }
     return failed;

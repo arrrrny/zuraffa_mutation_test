@@ -354,6 +354,7 @@ int compute(int a, int b, int c) {
   var foundExecutableEq = false;
   var foundExecutableAdd = false;
   var touchedInterpolatedString = false;
+  var interpMutationParses = false;
 
   for (final mutation in mutations) {
     for (final m in mutation.pattern.allMatches(sample)) {
@@ -369,6 +370,7 @@ int compute(int a, int b, int c) {
         touchedInterpolatedString = true;
         final mutated = replacer.replace(sample, astMatch);
         primary.validateDartSource('interpolated_probe.dart', mutated);
+        interpMutationParses = true;
       }
       if (mutation.id == primary.AstRuleIds.opEq) {
         foundExecutableEq = true;
@@ -394,9 +396,10 @@ int compute(int a, int b, int c) {
   );
 
   _check(
-    !touchedInterpolatedString,
+    touchedInterpolatedString,
     'REQ-05 mutated inside interpolated string',
   );
+  _check(interpMutationParses, 'REQ-05 mutated interpolated Dart still parses');
   stdout.writeln(
     '  note: interpolated string expression mutated=$touchedInterpolatedString',
   );
@@ -1546,10 +1549,8 @@ Future<void> _runReq11(
     'none',
     strongConfig,
   ]);
-  // WORKAROUND(dry-exit-code): https://github.com/arrrrny/zuraffa_mutation_test/issues/91 — .workarounds/dry-exit-code/workaround.md
-  // CLI exits 1 on --dry whenever planned mutations > 0 because dry mutants record as Undetected.
   _check(
-    dryRes.exitCode == 0 || dryRes.exitCode == 1,
+    dryRes.exitCode == 0,
     'REQ-11 --dry --engine=ast exit=${dryRes.exitCode} stderr=${dryRes.stderr}',
   );
   _check(
@@ -1557,11 +1558,6 @@ Future<void> _runReq11(
         !(dryRes.stdout as String).contains('Planned 0 mutations'),
     'REQ-11 --dry --engine=ast unexpected stdout: ${dryRes.stdout}',
   );
-  if (dryRes.exitCode == 1) {
-    stdout.writeln(
-      '[WORKAROUND arrrrny/zuraffa_mutation_test#91] REQ-11 --dry exited 1 with >0 planned mutations',
-    );
-  }
   _check(
     project._readFile('lib/calc.dart') == originalBytes,
     'REQ-11 --dry modified lib/calc.dart',
@@ -1668,19 +1664,14 @@ Future<void> _runReq11(
     badConc.exitCode == 2,
     'REQ-11 --concurrency 0 expected exit 2, got ${badConc.exitCode}',
   );
-  // WORKAROUND(concurrency-error-stdout): https://github.com/arrrrny/zuraffa_mutation_test/issues/92 — .workarounds/concurrency-error-stdout/workaround.md
-  // bin/mutation_test.dart uses print() instead of handleCommandLineError() for invalid --concurrency.
-  if ((badConc.stderr as String).contains('Invalid value for --concurrency')) {
-    _check(true, '');
-  } else {
-    _check(
-      (badConc.stdout as String).contains('Invalid value for --concurrency'),
-      'REQ-11 --concurrency 0 missing diagnostic on both stdout and stderr',
-    );
-    stdout.writeln(
-      '[WORKAROUND arrrrny/zuraffa_mutation_test#92] REQ-11 invalid --concurrency wrote error to stdout',
-    );
-  }
+  _check(
+    (badConc.stdout as String).isEmpty,
+    'REQ-11 --concurrency 0 stdout not empty: "${badConc.stdout}"',
+  );
+  _check(
+    (badConc.stderr as String).contains('Invalid value for --concurrency'),
+    'REQ-11 --concurrency 0 missing diagnostic on stderr: "${badConc.stderr}"',
+  );
   for (final badArgs in const [
     ['--shard', '9/2'],
     ['--max-survivors', '0'],
@@ -1703,13 +1694,12 @@ Future<void> _runReq11(
     'none',
     'example/config.xml',
   ], workingDirectory: repoRoot);
-  // WORKAROUND(dry-exit-code): https://github.com/arrrrny/zuraffa_mutation_test/issues/91 — .workarounds/dry-exit-code/workaround.md
   _check(
-    legacyDry.exitCode == 0 || legacyDry.exitCode == 1,
+    legacyDry.exitCode == 0,
     'REQ-11 legacy example/config.xml dry run failed (${legacyDry.exitCode}): ${legacyDry.stderr}',
   );
   _check(
-    (legacyDry.stdout as String).contains('Planned 98 mutations!'),
+    (legacyDry.stdout as String).contains('Planned 90 mutations!'),
     'REQ-11 legacy example/config.xml unexpected stdout: ${legacyDry.stdout}',
   );
 

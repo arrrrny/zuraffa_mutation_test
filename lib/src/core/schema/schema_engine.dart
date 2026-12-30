@@ -316,55 +316,264 @@ class SchemaEngine {
 
   /// Offset at which the runtime helper is inserted into [source].
   ///
-  /// The helper goes directly after the semicolon of the last directive (or
-  /// before the first line of code when there is no directive) so that the
-  /// line numbers of the original source are preserved exactly.
-  /// Returns -1 for a part file, which cannot carry an import.
+  /// The helper goes directly after the semicolon of the last leading
+  /// directive (or before the first line of code when there is no directive)
+  /// so that the line numbers of the original source are preserved exactly.
+  /// Leading comments, shebangs, and annotations before a directive are
+  /// skipped, so the insertion point is never before a `library`/`import`
+  /// keyword. Returns -1 for a part file, which cannot carry an import.
   static int directiveInsertOffset(String source) {
-    var offset = 0;
-    var insert = -1;
-    var inBlockComment = false;
-    var inDirective = false;
-    for (final line in source.split('\n')) {
-      final lineStart = offset;
-      offset = lineStart + line.length + 1;
-      final code = _lineCode(line, inBlockComment);
-      inBlockComment = code.$2;
-      final text = code.$1;
-      final trimmed = text.trim();
-      if (inDirective) {
-        final semicolon = text.indexOf(';');
-        if (semicolon >= 0) {
-          insert = lineStart + semicolon + 1;
-          inDirective = false;
-        }
+    final n = source.length;
+    var i = _skipShebang(source, 0);
+    var lastDirectiveEnd = -1;
+    var sawDirective = false;
+    var sawPartOf = false;
+    while (true) {
+      i = _skipTriviaAndAnnotations(source, i);
+      if (i >= n) break;
+      final keyword = _directiveKeywordAt(source, i);
+      if (keyword == null) {
+        // First non-directive content: after the last directive if there
+        // was one, otherwise before any leading annotation (the start of
+        // the first content line).
+        return sawPartOf
+            ? -1
+            : (sawDirective
+                  ? lastDirectiveEnd
+                  : _leadingContentLineStart(source));
+      }
+      final semicolon = _findDirectiveSemicolon(source, i);
+      if (semicolon < 0) break;
+      lastDirectiveEnd = semicolon + 1;
+      sawDirective = true;
+      if (keyword == 'part of') sawPartOf = true;
+      i = semicolon + 1;
+    }
+    if (sawPartOf) return -1;
+    if (sawDirective) return lastDirectiveEnd;
+    return _leadingContentLineStart(source);
+  }
+
+  /// Offset after a leading `#!` shebang line, or [start] when there is none.
+  static int _skipShebang(String source, int start) {
+    if (!source.startsWith('#!', start)) return start;
+    final nl = source.indexOf('\n', start);
+    return nl < 0 ? source.length : nl + 1;
+  }
+
+  /// Skips whitespace, line/block comments, and annotations, returning the
+  /// offset of the next significant token.
+  static int _skipTriviaAndAnnotations(String source, int i) {
+    final n = source.length;
+    while (i < n) {
+      final c = source[i];
+      if (c == ' ' || c == '\t' || c == '\r' || c == '\n') {
+        i++;
         continue;
       }
-      if (trimmed.isEmpty || trimmed.startsWith('//')) {
+      if (c == '/' && i + 1 < n && source[i + 1] == '/') {
+        final nl = source.indexOf('\n', i);
+        i = nl < 0 ? n : nl + 1;
         continue;
       }
-      if (lineStart == 0 && trimmed.startsWith('#!')) {
+      if (c == '/' && i + 1 < n && source[i + 1] == '*') {
+        final end = source.indexOf('*/', i + 2);
+        i = end < 0 ? n : end + 2;
         continue;
       }
-      final directive =
-          trimmed.startsWith('import ') ||
-          trimmed.startsWith('export ') ||
-          trimmed.startsWith('library ') ||
-          trimmed.startsWith('part ');
-      if (!directive) {
-        return insert >= 0 ? insert : lineStart;
+      if (c == '@') {
+        i = _skipAnnotation(source, i);
+        continue;
       }
-      if (trimmed.startsWith('part of')) {
-        return -1;
-      }
-      final semicolon = text.indexOf(';');
-      if (semicolon >= 0) {
-        insert = lineStart + semicolon + 1;
+      break;
+    }
+    return i;
+  }
+
+  /// Skips one annotation (`@name`, `@name.args`, `@name(args)`) starting at
+  /// the `@`, returning the offset just past it.
+  static int _skipAnnotation(String source, int i) {
+    final n = source.length;
+    i++; // the '@'
+    while (i < n) {
+      final c = source[i];
+      if (_isIdentifierChar(c) || c == '.') {
+        i++;
       } else {
-        inDirective = true;
+        break;
       }
     }
-    return insert >= 0 ? insert : source.length;
+    if (i < n && source[i] == '(') {
+      i = _skipBalancedParens(source, i);
+    }
+    return i;
+  }
+
+  /// Skips a balanced `(...)` group starting at the `(`, handling nested
+  /// parens, strings, and comments; returns the offset just past the `)`.
+  static int _skipBalancedParens(String source, int i) {
+    final n = source.length;
+    var depth = 0;
+    while (i < n) {
+      final c = source[i];
+      if (c == '\'' || c == '"') {
+        i = _skipString(source, i);
+        continue;
+      }
+      if (c == '/' && i + 1 < n && source[i + 1] == '/') {
+        final nl = source.indexOf('\n', i);
+        i = nl < 0 ? n : nl + 1;
+        continue;
+      }
+      if (c == '/' && i + 1 < n && source[i + 1] == '*') {
+        final end = source.indexOf('*/', i + 2);
+        i = end < 0 ? n : end + 2;
+        continue;
+      }
+      if (c == '(') {
+        depth++;
+      } else if (c == ')') {
+        depth--;
+        if (depth == 0) return i + 1;
+      }
+      i++;
+    }
+    return n;
+  }
+
+  /// Skips a string literal starting at the opening quote, handling escapes
+  /// and triple quotes; returns the offset just past the closing delimiter.
+  static int _skipString(String source, int i) {
+    final n = source.length;
+    final quote = source[i];
+    final triple =
+        i + 2 < n && source[i + 1] == quote && source[i + 2] == quote;
+    final quoteLength = triple ? 3 : 1;
+    i += quoteLength;
+    while (i < n) {
+      final c = source[i];
+      if (c == '\\') {
+        i += 2;
+        continue;
+      }
+      if (c == quote) {
+        if (triple) {
+          if (i + 2 < n && source[i + 1] == quote && source[i + 2] == quote) {
+            return i + 3;
+          }
+          i++;
+          continue;
+        }
+        return i + 1;
+      }
+      if (!triple && c == '\n') return i; // unterminated single-line string
+      i++;
+    }
+    return n;
+  }
+
+  /// If a directive keyword starts at [i], returns it (`library`, `import`,
+  /// `export`, `part`, or `part of`); otherwise null.
+  static String? _directiveKeywordAt(String source, int i) {
+    final n = source.length;
+    if (_startsKeyword(source, i, 'library')) return 'library';
+    if (_startsKeyword(source, i, 'import')) return 'import';
+    if (_startsKeyword(source, i, 'export')) return 'export';
+    if (_startsKeyword(source, i, 'part')) {
+      var j = i + 4;
+      while (j < n &&
+          (source[j] == ' ' ||
+              source[j] == '\t' ||
+              source[j] == '\r' ||
+              source[j] == '\n')) {
+        j++;
+      }
+      return _startsKeyword(source, j, 'of') ? 'part of' : 'part';
+    }
+    return null;
+  }
+
+  static bool _startsKeyword(String source, int i, String keyword) {
+    if (!source.startsWith(keyword, i)) return false;
+    final after = i + keyword.length;
+    return after >= source.length || !_isIdentifierChar(source[after]);
+  }
+
+  static bool _isIdentifierChar(String c) {
+    final code = c.codeUnitAt(0);
+    return (code >= 0x61 && code <= 0x7A) || // a-z
+        (code >= 0x41 && code <= 0x5A) || // A-Z
+        (code >= 0x30 && code <= 0x39) || // 0-9
+        c == '_' ||
+        code == 0x24; // '$'
+  }
+
+  /// Finds the `;` terminating the directive starting at [i], tracking
+  /// bracket nesting and skipping strings/comments; returns its index or -1.
+  static int _findDirectiveSemicolon(String source, int i) {
+    final n = source.length;
+    var paren = 0;
+    var bracket = 0;
+    var brace = 0;
+    while (i < n) {
+      final c = source[i];
+      if (c == '\'' || c == '"') {
+        i = _skipString(source, i);
+        continue;
+      }
+      if (c == '/' && i + 1 < n && source[i + 1] == '/') {
+        final nl = source.indexOf('\n', i);
+        i = nl < 0 ? n : nl + 1;
+        continue;
+      }
+      if (c == '/' && i + 1 < n && source[i + 1] == '*') {
+        final end = source.indexOf('*/', i + 2);
+        i = end < 0 ? n : end + 2;
+        continue;
+      }
+      switch (c) {
+        case '(':
+          paren++;
+        case ')':
+          paren--;
+        case '[':
+          bracket++;
+        case ']':
+          bracket--;
+        case '{':
+          brace++;
+        case '}':
+          brace--;
+        case ';':
+          if (paren == 0 && bracket == 0 && brace == 0) return i;
+      }
+      i++;
+    }
+    return -1;
+  }
+
+  /// Start of the first line that is not blank, a line comment, or
+  /// block-comment content — the fallback insertion point when a file has no
+  /// directives. Annotation lines count as content, so the offset lands
+  /// before them, matching the previous behavior.
+  static int _leadingContentLineStart(String source) {
+    final n = source.length;
+    var i = _skipShebang(source, 0);
+    var inBlockComment = false;
+    while (i < n) {
+      final lineStart = i;
+      final nl = source.indexOf('\n', i);
+      final lineEnd = nl < 0 ? n : nl;
+      final code = _lineCode(source.substring(i, lineEnd), inBlockComment);
+      inBlockComment = code.$2;
+      final trimmed = code.$1.trim();
+      if (trimmed.isEmpty || trimmed.startsWith('//')) {
+        i = nl < 0 ? n : nl + 1;
+        continue;
+      }
+      return lineStart;
+    }
+    return n;
   }
 }
 

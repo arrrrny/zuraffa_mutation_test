@@ -226,6 +226,8 @@ extension _MutationTestSchemata on MutationTest {
           verdict: MutantVerdict(
             report.result,
             killingTest: report.killingTest,
+            killingTestFile: report.killingTestFile,
+            killingTestDurationMs: report.killingTestDurationMs,
             elapsedMs: timer.elapsed.inMilliseconds,
             command: report.command?.original,
             group: report.command?.group ?? '',
