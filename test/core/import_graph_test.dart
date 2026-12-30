@@ -423,12 +423,17 @@ export 'c.dart';
         expect(graph.testFiles, [
           canonicalPath(p.join(project.path, 'test/a_test.dart')),
         ]);
-        expect(graph.impactedTests(p.join(project.path, 'lib/a.dart')), [
-          canonicalPath(p.join(project.path, 'test/a_test.dart')),
-        ]);
+        expect(
+          graph.impactedTests(
+            canonicalPath(p.join(project.path, 'lib/a.dart')),
+          ),
+          [canonicalPath(p.join(project.path, 'test/a_test.dart'))],
+        );
         expect(
           graph.testFiles,
-          isNot(contains(p.join(decoy.path, 'test/decoy_test.dart'))),
+          isNot(
+            contains(canonicalPath(p.join(decoy.path, 'test/decoy_test.dart'))),
+          ),
         );
       } finally {
         Directory.current = original;

@@ -52,9 +52,9 @@ class ResolvedAstEngine {
   /// carries analysis errors: a file the analyzer cannot clean is not one the
   /// type guards can reason about, so the engine fails closed.
   Future<ResolvedUnitResult> resolve(String path) async {
-    final absolutePath = p.isAbsolute(path)
-        ? path
-        : p.absolute(projectRoot, path);
+    final absolutePath = p.normalize(
+      p.isAbsolute(path) ? path : p.absolute(projectRoot, path),
+    );
     final cached = _unitCache[absolutePath];
     if (cached != null) return cached;
 
@@ -100,9 +100,9 @@ class ResolvedAstEngine {
     String path, {
     Set<String> disabledRules = const {},
   }) async {
-    final absolutePath = p.isAbsolute(path)
-        ? path
-        : p.absolute(projectRoot, path);
+    final absolutePath = p.normalize(
+      p.isAbsolute(path) ? path : p.absolute(projectRoot, path),
+    );
     final unit = await resolve(absolutePath);
     final source = await File(absolutePath).readAsString();
 

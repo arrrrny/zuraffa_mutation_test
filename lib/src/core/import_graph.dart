@@ -139,22 +139,29 @@ class ImportGraph {
     }
     _built = true;
     final initial = <String>[];
-    final libRoot = _libRoot;
+    // Canonicalize every root and listed file to the forward-slash form so a
+    // Windows checkout (native backslashes) can't produce mixed-separator
+    // nodes that miss the normalized target lookups (issue #198, Windows CI).
+    final libRoot = canonicalPath(_libRoot);
     if (_isDirectory(libRoot)) {
       initial.addAll(
-        system.listDirectoryContents(libRoot, true, [RegExp(r'\.dart$')]),
+        system
+            .listDirectoryContents(libRoot, true, [RegExp(r'\.dart$')])
+            .map(_normalize),
       );
     }
-    for (final root in _testRoots) {
+    for (final rawRoot in _testRoots) {
+      final root = canonicalPath(rawRoot);
       if (_isFile(root)) {
         initial.add(root);
         if (root.endsWith('_test.dart')) {
           _testFiles.add(_normalize(root));
         }
       } else if (_isDirectory(root)) {
-        final files = system.listDirectoryContents(root, true, [
-          RegExp(r'\.dart$'),
-        ]);
+        final files = system
+            .listDirectoryContents(root, true, [RegExp(r'\.dart$')])
+            .map(_normalize)
+            .toList();
         initial.addAll(files);
         // Store canonical (forward-slash) paths so lookups, which normalize the
         // target, match on Windows where listings return native separators.
