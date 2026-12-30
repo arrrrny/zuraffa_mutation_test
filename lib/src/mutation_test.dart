@@ -28,4 +28,3 @@ part 'mutation_test/parallel_execution.dart';
 part 'mutation_test/schemata_execution.dart';
 part 'mutation_test/cache_scope.dart';
 part 'mutation_test/mutation_test_class.dart';
-

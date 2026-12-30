@@ -538,4 +538,3 @@ class TestRunner {
     await _treeKill;
   }
 }
-

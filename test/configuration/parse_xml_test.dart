@@ -317,7 +317,6 @@ void main() {
       configuration.parseXMLString(_invalidRetry);
     }, throwsException);
   });
-
 }
 
 String _earlyTerminationCommands = '''
