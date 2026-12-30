@@ -41,7 +41,7 @@ extension _MutationTestParallel on MutationTest {
   }) async {
     final tasks = planned != null
         ? _plannedTasks(data, planned, lineIndex, skip: skip, limit: limit)
-        : _materializeMutations(data, skip: skip, limit: limit);
+        : await _materializeMutations(data, skip: skip, limit: limit);
     if (tasks.isEmpty) {
       return 0;
     }
@@ -162,6 +162,8 @@ extension _MutationTestParallel on MutationTest {
         verdict: MutantVerdict(
           outcome.report.result,
           killingTest: outcome.report.killingTest,
+          killingTestFile: outcome.report.killingTestFile,
+          killingTestDurationMs: outcome.report.killingTestDurationMs,
           elapsedMs: outcome.elapsed?.inMilliseconds ?? 0,
           command: outcome.report.command?.original,
           group: outcome.report.command?.group ?? '',

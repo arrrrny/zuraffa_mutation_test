@@ -5,8 +5,6 @@
 import 'dart:io';
 
 import 'package:zuraffa_mutation_test/zuraffa_mutation_test.dart';
-import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
-import 'package:zuraffa_mutation_test/src/core/core.dart';
 import 'package:zuraffa_mutation_test/src/core/local_scope_policy.dart';
 
 Future<void> main(List<String> arguments) async {

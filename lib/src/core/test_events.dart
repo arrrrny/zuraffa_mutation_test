@@ -32,6 +32,10 @@ class TestEventMonitor {
   final Map<int, String> _suitePaths = {};
   final Map<int, DateTime> _runningTests = {};
 
+  /// Event-reported start time (ms since the reporter started) of each test
+  /// that has not finished, so its duration is testDone.time - testStart.time.
+  final Map<int, int> _startTimeByTest = <int, int>{};
+
   /// The start time of the oldest test that started and has not finished,
   /// or null when no test is running.
   ///
@@ -140,6 +144,10 @@ class TestEventMonitor {
               _runningTests[id] = _clock();
             }
           }
+          final startTime = _asInt(decoded['time']);
+          if (id != null && startTime != null) {
+            _startTimeByTest[id] = startTime;
+          }
           final suiteId = test['suiteID'];
           if (id != null && suiteId is int) {
             _testSuites[id] = suiteId;
@@ -147,12 +155,20 @@ class TestEventMonitor {
         }
         break;
       case 'testDone':
-        _runningTests.remove(_asInt(decoded['testID']));
-        final result = decoded['result'];
-        if (result == 'failure' || result == 'error') {
-          _recordFailure(_asInt(decoded['testID']), _asInt(decoded['time']));
+        {
+          final id = _asInt(decoded['testID']);
+          _runningTests.remove(id);
+          final startTime = _startTimeByTest.remove(id);
+          final result = decoded['result'];
+          if (result == 'failure' || result == 'error') {
+            final doneTime = _asInt(decoded['time']);
+            final durationMs = (doneTime != null && startTime != null)
+                ? doneTime - startTime
+                : null;
+            _recordFailure(id, durationMs);
+          }
+          break;
         }
-        break;
       case 'error':
         // A failed attempt is reported as an error event even when the test
         // will be retried. With retries configured, defer to the final
@@ -163,6 +179,7 @@ class TestEventMonitor {
         break;
       case 'done':
         _runningTests.clear();
+        _startTimeByTest.clear();
         if (decoded['success'] == false) {
           _recordFailure(null);
         }

@@ -116,6 +116,9 @@ class ImportGraph {
   final Set<String> _missing = {};
   final Map<String, List<String>> _librariesByName = {};
   final Map<String, List<String>> _partsByLibraryName = {};
+
+  /// Uri-based parts mapped to their resolved library file.
+  final Map<String, String> _uriPartLibraries = {};
   bool _built = false;
 
   /// All test files found under the registered test roots.
@@ -268,6 +271,7 @@ class ImportGraph {
       if (directives.partOfUri != null) {
         final library = _resolveUri(directives.partOfUri!, file);
         if (library != null) {
+          _uriPartLibraries[file] = library;
           _addDependency(library, file, queue);
         }
       }
@@ -281,6 +285,9 @@ class ImportGraph {
   }
 
   void _resolveNamedParts() {
+    // Reverse edges: a part's transitive closure must include its library's
+    // imports, otherwise a change to a library import never invalidates the
+    // mutants cached for its part files (issue #156).
     for (final entry in _partsByLibraryName.entries) {
       final libraries = _librariesByName[entry.key];
       if (libraries == null) {
@@ -289,8 +296,12 @@ class ImportGraph {
       for (final library in libraries) {
         for (final part in entry.value) {
           _addEdge(library, part);
+          _addEdge(part, library);
         }
       }
+    }
+    for (final entry in _uriPartLibraries.entries) {
+      _addEdge(entry.key, entry.value);
     }
   }
 

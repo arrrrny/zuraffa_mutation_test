@@ -50,10 +50,92 @@ String session() => 'webview-session';
 String cookies() => 'harvest+cookies';
 String joined() => 'left' 'right';
 final pattern = RegExp(r'[A-Za-z0-9+/=]');
-final interpolated = 'value: ${1 + 2}';
 ''';
       expect(_mutated(createAstMutations(), source), isEmpty);
     });
+
+    test(
+      'string interpolation expressions are mutated, literal text is not',
+      () {
+        const source = r'''
+final interpolated = 'value: ${a + b}';
+''';
+        final mutated = _mutated(createAstMutations(), source);
+        expect(
+          mutated,
+          contains(contains(r"final interpolated = 'value: ${a - b}';")),
+        );
+        expect(
+          mutated,
+          isNot(contains(contains(r"final interpolated = 'value: ${a + b}';"))),
+        );
+        expect(
+          mutated,
+          contains(contains('value: ')),
+        ); // literal text untouched
+        mutated.where((m) => m.isNotEmpty).forEach(_expectParses);
+      },
+    );
+
+    test(
+      'adjacent strings: interpolation expressions mutate, literal text is not',
+      () {
+        const source = r'''
+final joined = 'a=${a + b}' 'b=${c - d}';
+''';
+        final mutated = _mutated(createAstMutations(), source);
+        expect(mutated, contains(contains(r'a=${a - b}'))); // first expression
+        // second expression via the sub rule (c - d -> c + d)
+        expect(mutated, contains(contains(r'b=${c + d}'))); // sub rule, second
+        // the add rule must also mutate the second adjacent string; the
+        // generic list above would pass via the sub rule's text instead
+        final add = _mutatedBy('builtin.ast.arith.add', source);
+        expect(
+          add,
+          contains(contains(r'b=${c - d}')),
+        ); // second expression, add rule
+        expect(
+          mutated,
+          contains(contains(r'a=${')),
+        ); // literal text before ${ untouched
+        expect(
+          mutated,
+          contains(contains(r'b=${')),
+        ); // literal text before ${ untouched
+        mutated.where((m) => m.isNotEmpty).forEach(_expectParses);
+      },
+    );
+
+    test(
+      'clearAstParseCache clears the cache and the engine recomputes correctly',
+      () {
+        // populate the static parse cache with a first source
+        expect(
+          _mutatedBy(
+            'builtin.ast.arith.add',
+            'int a(int x) { return x + 1; }\n',
+          ),
+          contains(contains('x - 1')),
+        );
+        // clearing must not corrupt or stale the engine: both a re-query of the
+        // same source and a fresh source must still compute correct mutations
+        clearAstParseCache();
+        expect(
+          _mutatedBy(
+            'builtin.ast.arith.add',
+            'int a(int x) { return x + 1; }\n',
+          ),
+          contains(contains('x - 1')),
+        );
+        expect(
+          _mutatedBy(
+            'builtin.ast.arith.add',
+            'int c(int x) { return x + 2; }\n',
+          ),
+          contains(contains('x - 2')),
+        );
+      },
+    );
 
     test('comments, annotations and doc comments produce no mutations', () {
       const source = '''
@@ -353,6 +435,54 @@ int compute(int a, int b) {
                 .toList(),
         throwsA(isA<MutationError>()),
       );
+    });
+  });
+
+  group('AST engine string-operand guard is operator-aware (issue 153)', () {
+    test('equality with a string operand still mutates', () {
+      const source = "bool f(String a) {\n  return a == 'x';\n}\n";
+      final mutated = _mutatedBy('builtin.ast.op.eq', source);
+      expect(
+        mutated,
+        isNotEmpty,
+        reason: '== must mutate even when one operand is a string literal',
+      );
+      expect(
+        mutated.any((m) => m.contains('!=')),
+        isTrue,
+        reason: '== must flip to !=',
+      );
+      mutated.forEach(_expectParses);
+    });
+
+    test('arithmetic with a string operand is still suppressed', () {
+      const source = "String f() {\n  return 'a' + 'b';\n}\n";
+      expect(
+        _mutatedBy('builtin.ast.arith.add', source),
+        isEmpty,
+        reason: '+ must stay suppressed with a String operand (uncompilable)',
+      );
+    });
+
+    test('relational comparison with a string operand still mutates', () {
+      const source = "bool f(dynamic count) {\n  return count >= '5';\n}\n";
+      final mutated = _mutatedBy('builtin.ast.op.geq', source);
+      expect(
+        mutated,
+        isNotEmpty,
+        reason: '>= must mutate even when one operand is a string literal',
+      );
+      expect(
+        mutated,
+        contains(contains("count > '5'")),
+        reason: '>= must flip to >',
+      );
+      expect(
+        mutated,
+        isNot(contains("count >= '5'")),
+        reason: 'the original >= must be replaced, not left intact',
+      );
+      mutated.forEach(_expectParses);
     });
   });
 }

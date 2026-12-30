@@ -32,8 +32,14 @@ jobs:
           dart compile exe bin/mutation_test.dart
           dart compile exe bin/zuraffa_mutation_test.dart
       - name: Get Tag
-        if: ${{ matrix.name != 'windows' }}
-        run: echo "RELEASE_VERSION=`echo $(git describe --tags --abbrev=0)`" >> $GITHUB_ENV
+        shell: bash
+        run: |
+          echo "RELEASE_VERSION=${GITHUB_REF_NAME}" >> "$GITHUB_ENV"
+          PUBSPEC_VERSION="$(grep -m1 '^version:' pubspec.yaml | awk '{print $2}')"
+          if [ "${GITHUB_REF_NAME}" != "v${PUBSPEC_VERSION}" ]; then
+            echo "error: tag ${GITHUB_REF_NAME} does not match pubspec version v${PUBSPEC_VERSION}" >&2
+            exit 1
+          fi
       - name: Create Package
         if: ${{ matrix.name != 'windows' }}
         run: |
@@ -53,7 +59,7 @@ jobs:
           powershell Copy-Item "bin/mutation_test.exe" -Destination "bundle/bin"
           powershell Copy-Item "bin/zuraffa_mutation_test.exe" -Destination "bundle/bin"
           cd release
-          powershell Compress-Archive ../bundle/* mutation-test-${{ matrix.package_arch }}.zip
+          powershell Compress-Archive ../bundle/* mutation-test-${{ matrix.package_arch }}-${{ env.RELEASE_VERSION }}.zip
       - name: Upload artifacts to release
         uses: svenstaro/upload-release-action@v2
         with:
