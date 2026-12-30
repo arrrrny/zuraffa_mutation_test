@@ -49,6 +49,31 @@ void main() {
               as String;
       expect(run.trim(), 'dart analyze --fatal-infos');
     });
+
+    test('runs the release.sh skip regression test on ubuntu-latest', () {
+      final step = _step(
+        _workflow('dart.yml'),
+        'Run release.sh skip regression test',
+      );
+      expect(step['if'], contains('matrix.os'));
+      expect(step['if'], contains('ubuntu-latest'));
+      expect(step['run'], 'bash test/shell/release_skip_test.sh');
+    });
+
+    test('verifies the runnable example on ubuntu-latest', () {
+      final step = _step(_workflow('dart.yml'), 'Verify runnable example');
+      expect(step['if'], contains('matrix.os'));
+      expect(step['if'], contains('ubuntu-latest'));
+      expect(step['working-directory'], 'example');
+      final run = step['run'] as String;
+      expect(run, contains('dart pub get'));
+      expect(
+        run,
+        contains('dart format --output=none --set-exit-if-changed .'),
+      );
+      expect(run, contains('dart analyze --fatal-infos'));
+      expect(run, contains('dart run bin/zuraffa_mutation_test_example.dart'));
+    });
   });
 
   group('release.yml', () {
