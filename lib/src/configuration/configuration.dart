@@ -11,6 +11,7 @@ import 'package:zuraffa_mutation_test/src/configuration/path_matcher.dart';
 
 part 'configuration/command_line.dart';
 part 'configuration/configuration_class.dart';
+part 'configuration/configuration_rules.dart';
 
 /// A structure holding the information about the mutation input.
 class TargetFile {

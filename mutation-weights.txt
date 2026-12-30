@@ -4,7 +4,8 @@ lib/src/configuration/builtin_rules.dart 58
 lib/src/cli/cli_runner.dart 42
 lib/src/configuration/configuration.dart 1
 lib/src/configuration/configuration/command_line.dart 49
-lib/src/configuration/configuration/configuration_class.dart 295
+lib/src/configuration/configuration/configuration_class.dart 63
+lib/src/configuration/configuration/configuration_rules.dart 179
 lib/src/configuration/coverage.dart 39
 lib/src/configuration/path_matcher.dart 87
 lib/src/configuration/per_test_coverage.dart 19
