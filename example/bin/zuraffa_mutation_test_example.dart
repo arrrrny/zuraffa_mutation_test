@@ -1365,11 +1365,26 @@ Future<void> _runReq09(_TempSampleProject project) async {
   _pass('REQ-09', 'Caching, Resume Journal, Bail, Parallel & Sandbox');
 }
 
-Map<String, String> _envWithoutGitHubActions() {
-  final env = Map<String, String>.from(Platform.environment);
-  env.remove('GITHUB_ACTIONS');
-  return env;
-}
+/// Runs [args] (first element the executable) with GITHUB_ACTIONS and CI
+/// cleared in the child environment, to simulate a local (non-hosted) run.
+///
+/// Dart merges the parent environment into `Process.run`'s `environment` map,
+/// and a map can only overlay, not remove, so the two keys are set to the
+/// empty string in a copy of the parent environment: the CLI treats anything
+/// other than `GITHUB_ACTIONS=true` as local (`_allowsProcess`), so an empty
+/// value is exactly the local case. Passing the full parent environment with
+/// those keys overridden is correct whether the map merges over or replaces
+/// the parent. This is cross-platform — no POSIX-only `env` binary, which is
+/// what made the previous `env -u` wrapper fail on Windows.
+Future<ProcessResult> _runLocal(
+  List<String> args, {
+  String? workingDirectory,
+}) => Process.run(
+  args.first,
+  args.skip(1).toList(),
+  workingDirectory: workingDirectory,
+  environment: {...Platform.environment, 'GITHUB_ACTIONS': '', 'CI': ''},
+);
 
 Future<void> _runReq10() async {
   final snap = runCompatBarrelSmokeCheck();
@@ -1452,12 +1467,12 @@ Future<String> _prepareCliKernel(
   String snapshotName,
 ) async {
   final snapshotPath = p.join(project.root.path, snapshotName);
-  final compileRes = await Process.run(
+  final compileRes = await _runLocal([
     project.dartExe,
-    ['--packages=$packageConfigPath', '--snapshot=$snapshotPath', cliScript],
-    workingDirectory: project.root.path,
-    environment: _envWithoutGitHubActions(),
-  );
+    '--packages=$packageConfigPath',
+    '--snapshot=$snapshotPath',
+    cliScript,
+  ], workingDirectory: project.root.path);
   _check(
     compileRes.exitCode == 0,
     'Failed to snapshot $cliScript (${compileRes.exitCode}): ${compileRes.stderr}',
@@ -1491,16 +1506,14 @@ Future<void> _runReq11(
   String repoRoot,
   String cliKernel,
 ) async {
-  final localEnv = _envWithoutGitHubActions();
   final originalBytes = project._readFile('lib/calc.dart');
 
   Future<ProcessResult> runCli(List<String> args, {String? workingDirectory}) =>
-      Process.run(
+      _runLocal([
         project.dartExe,
-        [cliKernel, ...args],
-        workingDirectory: workingDirectory ?? project.root.path,
-        environment: localEnv,
-      );
+        cliKernel,
+        ...args,
+      ], workingDirectory: workingDirectory ?? project.root.path);
 
   final versionRes = await runCli(['--version']);
   _check(
@@ -1711,15 +1724,12 @@ Future<void> _runReq12(
   String oldCliKernel,
   String newCliKernel,
 ) async {
-  final localEnv = _envWithoutGitHubActions();
-
   Future<ProcessResult> runScript(String script, List<String> args) =>
-      Process.run(
+      _runLocal([
         project.dartExe,
-        [script, ...args],
-        workingDirectory: project.root.path,
-        environment: localEnv,
-      );
+        script,
+        ...args,
+      ], workingDirectory: project.root.path);
 
   final strongConfig = project.writeStrongFixedConfig(
     'config_req12_strong.xml',
