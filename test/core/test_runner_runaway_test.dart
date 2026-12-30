@@ -186,46 +186,51 @@ void main() {
   });
 
   group('kill during an in-flight _start', () {
-    test('kill() during Process.start terminates the spawned process immediately', () async {
-      final dir = Directory.systemTemp.createTempSync('zmt-kill-start-');
-      final script = '${dir.path}/spawn.sh';
-      addTearDown(() {
-        Process.runSync('pkill', ['-f', script]);
-        if (dir.existsSync()) {
-          dir.deleteSync(recursive: true);
-        }
-      });
-      File(script).writeAsStringSync('#!/bin/sh\nsleep 300\n');
-      final config = Configuration(MockSystemInteractions(), false);
-      final cmd = Command('long sleep', 'sh', [script]);
-      cmd.timeout = const Duration(seconds: 30);
-      config.commands.add(cmd);
-      final runner = TestRunner()..allowLocalFull = true;
-      final stopwatch = Stopwatch()..start();
-      final runFuture = runner.run(config, MockSystemInteractions());
-      // _start is parked at `await Process.start` (with _starting set) when run
-      // returns, so this kill() lands in the pre-start window.
-      final killed = runner.kill();
-      expect(
-        killed,
-        isTrue,
-        reason: 'kill() during an in-flight _start must request the kill',
-      );
-      final report = await runFuture;
-      stopwatch.stop();
-      expect(report.result, TestResult.Timeout);
-      expect(
-        stopwatch.elapsed,
-        lessThan(const Duration(seconds: 10)),
-        reason:
-            'the abort must return promptly, not wait out the 30s command '
-            'timeout (the spawned process must be terminated)',
-      );
-      expect(
-        Process.runSync('pgrep', ['-f', script]).exitCode,
-        isNot(0),
-        reason: 'the spawned process must be terminated by the abort',
-      );
-    }, timeout: const Timeout(Duration(seconds: 20)));
+    test(
+      'kill() during Process.start terminates the spawned process immediately',
+      () async {
+        final dir = Directory.systemTemp.createTempSync('zmt-kill-start-');
+        final script = '${dir.path}/spawn.sh';
+        addTearDown(() {
+          Process.runSync('pkill', ['-f', script]);
+          if (dir.existsSync()) {
+            dir.deleteSync(recursive: true);
+          }
+        });
+        File(script).writeAsStringSync('#!/bin/sh\nsleep 300\n');
+        final config = Configuration(MockSystemInteractions(), false);
+        final cmd = Command('long sleep', 'sh', [script]);
+        cmd.timeout = const Duration(seconds: 30);
+        config.commands.add(cmd);
+        final runner = TestRunner()..allowLocalFull = true;
+        final stopwatch = Stopwatch()..start();
+        final runFuture = runner.run(config, MockSystemInteractions());
+        // _start is parked at `await Process.start` (with _starting set) when run
+        // returns, so this kill() lands in the pre-start window.
+        final killed = runner.kill();
+        expect(
+          killed,
+          isTrue,
+          reason: 'kill() during an in-flight _start must request the kill',
+        );
+        final report = await runFuture;
+        stopwatch.stop();
+        expect(report.result, TestResult.Timeout);
+        expect(
+          stopwatch.elapsed,
+          lessThan(const Duration(seconds: 10)),
+          reason:
+              'the abort must return promptly, not wait out the 30s command '
+              'timeout (the spawned process must be terminated)',
+        );
+        expect(
+          Process.runSync('pgrep', ['-f', script]).exitCode,
+          isNot(0),
+          reason: 'the spawned process must be terminated by the abort',
+        );
+      },
+      skip: _posixOnly,
+      timeout: const Timeout(Duration(seconds: 20)),
+    );
   });
 }
