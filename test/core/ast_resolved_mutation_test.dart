@@ -220,6 +220,28 @@ void main() {
   });
 
   group('ast-resolved engine: valid mutations still emit and compile', () {
+    test('>= mutates to > (single inversion), never to <', () async {
+      final result = await _runResolvedCase(
+        'bool f(int a, int b) {\n  return a >= b;\n}\n',
+        'ge_boundary',
+      );
+      final mutants =
+          result.mutantsByRule['builtin.ast.op.geq'] ?? const <String>[];
+      expect(mutants, isNotEmpty, reason: '>= must emit its boundary mutant');
+      expect(
+        mutants.any((mutant) => mutant.contains('a > b')),
+        isTrue,
+        reason:
+            '>= must mutate to > — mutating to < double-inverts the '
+            'boundary and skips it',
+      );
+      expect(
+        mutants.any((mutant) => mutant.contains('a < b')),
+        isFalse,
+        reason: 'the < mutant of >= skips the boundary; it must not be emitted',
+      );
+      expect(result.errors, isEmpty, reason: 'all mutants must compile');
+    });
     test('int + int still mutates and compiles', () async {
       final result = await _runResolvedCase(
         'int f(int a, int b) {\n  return a + b;\n}\n',

@@ -341,6 +341,29 @@ void main() {
   });
 
   group('codeMask interpolation quotes', () {
+    test('the mask stays string for the rest of the literal after an interpolation closes', () {
+      // Wave-1 audit E2: the interpolation-close branch broke out of the
+      // string walk, so everything after the first ${...} fell back to the
+      // code-default mask and the string text got mutants emitted for it.
+      const source = "var s = 'a \${x} b >= c';";
+      final mask = codeMask(source);
+      final ge = source.indexOf('>=');
+      expect(
+        ge,
+        greaterThan(0),
+        reason: 'the fixture carries >= in the literal',
+      );
+      expect(
+        mask[ge],
+        isFalse,
+        reason: 'the >= after a closed interpolation is string text, not code',
+      );
+      expect(
+        mask[source.indexOf("c';")],
+        isFalse,
+        reason: 'the literal tail past the interpolation stays string',
+      );
+    });
     test('nested quotes inside interpolation do not invert the mask', () {
       const source = "final s = '\${foo('bar')}';\nfoo(a + b);\n";
       final mask = codeMask(source);
