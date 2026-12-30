@@ -194,9 +194,14 @@ class MutantSession {
         verdict: verdict,
       ),
     );
-    cache?.store(
-      mutantCacheKey(file: file, mutant: mutant, environment: environment),
-      verdict,
-    );
+    // A transient Timeout is host-load sensitive: caching it would poison
+    // the persistent cache until manually deleted, while the journal keeps
+    // it for a single resumed sweep.
+    if (verdict.result != TestResult.Timeout) {
+      cache?.store(
+        mutantCacheKey(file: file, mutant: mutant, environment: environment),
+        verdict,
+      );
+    }
   }
 }
