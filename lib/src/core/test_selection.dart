@@ -390,7 +390,9 @@ class TestSelectionEngine {
         roots.add(candidate);
       }
     }
-    return roots.length == 1 ? roots.first : projectRoot!;
+    return roots.length == 1
+        ? canonicalPath(roots.first)
+        : canonicalPath(projectRoot!);
   }
 
   _TestArguments _testArguments(Command command) {

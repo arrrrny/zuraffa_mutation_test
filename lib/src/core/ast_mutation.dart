@@ -488,10 +488,13 @@ class _AstMutationCollector extends RecursiveAstVisitor<void> {
   @override
   void visitExpressionStatement(ExpressionStatement node) {
     final expression = node.expression;
+    final awaited = expression is AwaitExpression
+        ? expression.expression
+        : expression;
     if (node.parent is Block &&
         node.semicolon != null &&
-        (expression is MethodInvocation ||
-            expression is FunctionExpressionInvocation)) {
+        (awaited is MethodInvocation ||
+            awaited is FunctionExpressionInvocation)) {
       _add(AstRuleIds.removeVoidCall, node.offset, node.end, '');
     }
     super.visitExpressionStatement(node);
