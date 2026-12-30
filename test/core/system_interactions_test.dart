@@ -284,9 +284,7 @@ void main() {
         final dir = Directory.systemTemp.createTempSync('zmt142_u15_');
         // The leader forks the grandchild and exits first; the grandchild is
         // reparented to init but stays in the leader's process group.
-        final leader = await Process.start('setsid', [
-          '--',
-          'sh',
+        final leader = await _spawnNewSession('sh', [
           '-c',
           'sleep 300 & echo \$! > "\$1/sleep.pid"; exit',
           'sh',
@@ -554,6 +552,28 @@ String _hangingPsBin() {
 /// `USE_PGID`, and prints whether each pid survived and how long the kill
 /// took. It reaps any leftovers itself, so it is safe to run on the red
 /// (pre-fix) build where the kill does not land.
+/// Spawns [executable] in a new session (pid == pgid) the way the test
+/// runner does: `setsid` when present, else the perl POSIX::setsid shim —
+/// macOS ships no `setsid` binary, so the pgid path needs the shim (issue
+/// #142 portability).
+Future<Process> _spawnNewSession(
+  String executable,
+  List<String> arguments,
+) async {
+  try {
+    return await Process.start('setsid', ['--', executable, ...arguments]);
+  } on ProcessException {
+    return Process.start('perl', [
+      '-MPOSIX',
+      '-e',
+      'POSIX::setsid() or die; exec @ARGV',
+      '--',
+      executable,
+      ...arguments,
+    ]);
+  }
+}
+
 String _pgidKillDriver() {
   return r'''
 import 'dart:io';
@@ -567,10 +587,24 @@ void main() async {
   // Spawn via setsid ONLY for the pgid path (U14) so the target is a genuine
   // process-group leader (pid == pgid); the ps-path control (U13, false) uses
   // a plain child, which is what the ps branch expects.
-  final target = await Process.start(
-    usePgid ? 'setsid' : 'sh',
-    usePgid ? ['--', 'sh', script] : [script],
-  );
+  Process target;
+  if (usePgid) {
+    try {
+      target = await Process.start('setsid', ['--', 'sh', script]);
+    } on ProcessException {
+      // macOS has no setsid; the perl shim gives the same pid == pgid.
+      target = await Process.start('perl', [
+        '-MPOSIX',
+        '-e',
+        'POSIX::setsid() or die; exec @ARGV',
+        '--',
+        'sh',
+        script,
+      ]);
+    }
+  } else {
+    target = await Process.start('sh', [script]);
+  }
   await Future<void>.delayed(const Duration(milliseconds: 400));
   final system = SystemInteractions(false, false);
   final watch = Stopwatch()..start();
