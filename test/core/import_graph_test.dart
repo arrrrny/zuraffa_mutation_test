@@ -45,6 +45,33 @@ void main() {
                   '${cycles.map((c) => c.join(' <-> ')).join('\n')}',
       );
     });
+
+    test('no core/ library imports the reports layer (MT-21)', () {
+      // core/ is the engine; reports/ is a consumer of it. A core file that
+      // reaches into reports/ inverts the layering. The one sanctioned bridge
+      // is the run-state DTO: mutation_data.dart aggregates report_data.dart.
+      const allowed = {
+        'lib/src/core/mutation_data.dart': {'lib/src/reports/report_data.dart'},
+      };
+      final graph = _LibraryGraph(root);
+      final violations = <String>[];
+      for (final library in graph.librariesUnder('lib/src/core/')) {
+        for (final target in graph.dependenciesOf(library)) {
+          if (!target.startsWith('lib/src/reports/')) continue;
+          if ((allowed[library] ?? const {}).contains(target)) continue;
+          violations.add('$library -> $target');
+        }
+      }
+
+      expect(
+        violations,
+        isEmpty,
+        reason: violations.isEmpty
+            ? ''
+            : 'core/ files importing the reports layer (outside the '
+                  'allowlist):\n${violations.join('\n')}',
+      );
+    });
   });
 }
 
@@ -72,6 +99,14 @@ class _LibraryGraph {
 
   final String root;
   final Map<String, Set<String>> _edges = {};
+
+  /// The sorted libraries whose path starts with [prefix].
+  List<String> librariesUnder(String prefix) =>
+      _edges.keys.where((l) => l.startsWith(prefix)).toList()..sort();
+
+  /// The resolved project-internal targets [library] imports or exports.
+  Set<String> dependenciesOf(String library) =>
+      _edges[library] ?? const <String>{};
 
   /// Tarjan's algorithm: the strongly connected components of the graph.
   List<List<String>> stronglyConnectedComponents() {
