@@ -54,12 +54,10 @@ Configuration _config(MockSystemInteractions mock) {
 /// concrete Configuration type, which is what breaks the configuration/core
 /// import cycle.
 class _StubHost implements TestSelectionHost {
-  _StubHost(this.commands);
+  _StubHost(this.commands, {this.selectTests = TestSelection.imports});
 
-  @override
   final List<Command> commands;
-  @override
-  final TestSelection selectTests = TestSelection.imports;
+  final TestSelection selectTests;
   @override
   UntestedPolicy untestedPolicy = UntestedPolicy.fullSuite;
   @override
