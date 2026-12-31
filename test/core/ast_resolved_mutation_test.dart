@@ -405,6 +405,48 @@ Future<String> run(Future<void> Function() task, int a, int b) async {
       },
     );
   });
+
+  group('ResolvedAstRuleIndex', () {
+    test('all rules of one file share a single-pass traversal index', () async {
+      final project = await Directory.systemTemp.createTemp(
+        'ast_resolved_idx_',
+      );
+      await File('${project.path}/pubspec.yaml').writeAsString(_pubspec);
+      final fixture = File('${project.path}/idx_fixture.dart');
+      await fixture.writeAsString('''
+class Foo {
+  int add(int a, int b) => a + b;
+  bool isBig(int v) => v > 10;
+  String greet(String name) => 'hi ' + name;
+}
+''');
+      final engine = ResolvedAstEngine(project.path);
+      try {
+        final mutations = await engine.mutationsForFile(fixture.path);
+        expect(
+          mutations,
+          isNotEmpty,
+          reason: 'the fixture must fire AST rules',
+        );
+        final indexes = <Object?>[
+          for (final mutation in mutations)
+            (mutation.pattern as dynamic).ruleIndex as Object?,
+        ];
+        for (var i = 1; i < indexes.length; i++) {
+          expect(
+            identical(indexes[i], indexes.first),
+            isTrue,
+            reason:
+                'every ResolvedAstPattern of one file must share one '
+                'ResolvedAstRuleIndex (single collector walk per file)',
+          );
+        }
+      } finally {
+        await engine.dispose();
+      }
+      await project.delete(recursive: true);
+    });
+  });
 }
 
 String _engine(String mode) =>

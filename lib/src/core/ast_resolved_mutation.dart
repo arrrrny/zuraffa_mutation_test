@@ -106,13 +106,14 @@ class ResolvedAstEngine {
     final unit = await resolve(absolutePath);
     final source = await File(absolutePath).readAsString();
 
+    final ruleIndex = ResolvedAstRuleIndex(unit, source);
     final result = <Mutation>[];
     var index = 0;
     for (final definition in astRuleDefinitions) {
       if (disabledRules.contains(definition.id)) continue;
       final mutation = Mutation(
         index,
-        ResolvedAstPattern(unit, source, definition.id),
+        ResolvedAstPattern(unit, source, definition.id, index: ruleIndex),
         id: definition.id,
       );
       mutation.replacements.add(AstReplacement());
@@ -124,6 +125,27 @@ class ResolvedAstEngine {
 
   /// Stops the analysis contexts and frees their resources.
   Future<void> dispose() => _contexts.dispose();
+}
+
+/// Lazily walks [unit] once and buckets matches by AST rule id so every
+/// [ResolvedAstPattern] for the same file reuses the single traversal.
+class ResolvedAstRuleIndex {
+  ResolvedAstRuleIndex(this.unit, this.source);
+
+  final ResolvedUnitResult unit;
+  final String source;
+  Map<String, List<AstMatch>>? _byRule;
+
+  Map<String, List<AstMatch>> get matches {
+    final cached = _byRule;
+    if (cached != null) return cached;
+    final collector = _ResolvedCollector(source, unit);
+    unit.unit.accept(collector);
+    return _byRule = collector.matches;
+  }
+
+  List<AstMatch> forRule(String ruleId) =>
+      matches[ruleId] ?? const <AstMatch>[];
 }
 
 /// A [Pattern] yielding the type-filtered matches of one AST rule for one
@@ -142,13 +164,20 @@ class ResolvedAstPattern implements Pattern {
   /// The rule whose matches this pattern yields.
   final String ruleId;
 
-  List<AstMatch>? _cached;
+  final ResolvedAstRuleIndex _index;
 
-  ResolvedAstPattern(this.unit, this.source, this.ruleId);
+  ResolvedAstPattern(
+    this.unit,
+    this.source,
+    this.ruleId, {
+    ResolvedAstRuleIndex? index,
+  }) : _index = index ?? ResolvedAstRuleIndex(unit, source);
+
+  ResolvedAstRuleIndex get ruleIndex => _index;
 
   @override
   Iterable<Match> allMatches(String string, [int start = 0]) {
-    final matches = _cached ??= _collectForRule(unit, source, ruleId);
+    final matches = _index.forRule(ruleId);
     if (start == 0) return matches;
     return matches.where((match) => match.start >= start);
   }
@@ -163,16 +192,6 @@ class ResolvedAstPattern implements Pattern {
 
   @override
   String toString() => 'ResolvedAstPattern($ruleId)';
-}
-
-List<AstMatch> _collectForRule(
-  ResolvedUnitResult unit,
-  String source,
-  String ruleId,
-) {
-  final collector = _ResolvedCollector(source, unit);
-  unit.unit.accept(collector);
-  return collector.matches[ruleId] ?? const <AstMatch>[];
 }
 
 /// Walks a resolved compilation unit and collects, per rule id, only the
