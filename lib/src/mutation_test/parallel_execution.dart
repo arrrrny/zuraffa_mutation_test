@@ -162,6 +162,12 @@ extension _MutationTestParallel on MutationTest {
           stallCompleter.future.then((r) => r),
         ]);
         if (result is StallReport) {
+          // Stop the worker loops before killing: the workers are abandoned
+          // when this throw wins the race, and without these flags they would
+          // re-loop and dispatch the next pending mutant on the reusable
+          // runners until the caller disposes the pool.
+          stop = true;
+          _continue = false;
           for (final active in pool.runners) {
             active.kill();
           }

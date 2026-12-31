@@ -458,6 +458,43 @@ void main() {
     );
   });
 
+  test(
+    'stall abort stops worker loops: runners do not re-loop after the stall',
+    () async {
+      final system = createSystem();
+      // Non-blocking runners: each returns after a delay, so workers return
+      // between mutants. The delay exceeds the stall window, so the run goes
+      // silent and the stall fires while workers are parked in-flight; they
+      // return afterwards and — without the fix — re-loop and dispatch new
+      // mutants, which shows up as a growing runner-call count.
+      final factory = _TimedFactory(system, const Duration(milliseconds: 900));
+      final mutations = createMutationTest(
+        factory,
+        system,
+        concurrency: 2,
+        stallWindow: const Duration(milliseconds: 300),
+      );
+      final run = mutations.runMutationTest();
+      await expectLater(run, throwsA(isA<MutationStallError>()));
+      int calls() =>
+          factory.runners.fold<int>(0, (sum, r) => sum + r.runCallCount);
+      final atStall = calls();
+      // Settle past the in-flight evaluations so re-looping workers would
+      // dispatch more mutants; with the fix the loops are stopped and the
+      // count must stay frozen.
+      await Future<void>.delayed(const Duration(milliseconds: 2500));
+      final afterSettle = calls();
+      expect(
+        afterSettle,
+        atStall,
+        reason:
+            'workers re-loop and dispatch new mutants after the stall abort '
+            '(runner calls $atStall -> $afterSettle); the stall path must set '
+            'stop/_continue so the loops exit',
+      );
+    },
+  );
+
   test('healthy parallel run with a short window does not stall (no false positive)', () async {
     // The mock runners have no live child, but the loop signals activity on
     // every dispatch/result/bar-render, so a fast healthy run must complete
