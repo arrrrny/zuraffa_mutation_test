@@ -206,11 +206,13 @@ class _ResolvedCollector extends RecursiveAstVisitor<void> {
   TypeProvider get typeProvider => resolved.typeProvider;
 
   final Map<String, List<AstMatch>> matches = {};
+  final Map<String, AstPattern> _patterns = {};
 
   void _add(String ruleId, int start, int end, String replacement) {
+    final pattern = _patterns.putIfAbsent(ruleId, () => AstPattern(ruleId));
     matches
         .putIfAbsent(ruleId, () => <AstMatch>[])
-        .add(AstMatch(AstPattern(ruleId), source, start, end, replacement));
+        .add(AstMatch(pattern, source, start, end, replacement));
   }
 
   String _text(AstNode node) => source.substring(node.offset, node.end);
