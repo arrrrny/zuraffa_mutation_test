@@ -7,6 +7,8 @@ library;
 
 import 'dart:io';
 
+import 'package:zuraffa_mutation_test/src/configuration/target_file.dart';
+import 'package:zuraffa_mutation_test/src/core/local_scope_policy.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -82,6 +84,46 @@ void main(List<String> arguments) {
 
       expect(result.exitCode, 0, reason: '${result.stdout}${result.stderr}');
       expect(marker.existsSync(), isTrue);
+    },
+  );
+
+  test('restrictToChangedFiles keeps only the changed TargetFiles and drops the rest', () {
+    final policy = const GitMutationScopePolicy();
+    final files = <TargetFile>[
+      TargetFile('lib/a.dart', const []),
+      TargetFile('lib/b.dart', const []),
+      TargetFile('lib/sub/c.dart', const []),
+    ];
+
+    policy.restrictToChangedFiles(files, {
+      'lib/b.dart',
+    }, projectRoot: fixture.path);
+
+    expect(
+      files.map((file) => file.path).toList(),
+      ['lib/b.dart'],
+      reason:
+          'only the repo-relative changed file survives; siblings '
+          'outside the changed set and the untracked-looking subtree are dropped',
+    );
+  });
+
+  test(
+    'restrictToChangedFiles with an empty change set leaves nothing mutable',
+    () {
+      final policy = const GitMutationScopePolicy();
+      final files = <TargetFile>[
+        TargetFile('lib/a.dart', const []),
+        TargetFile('lib/b.dart', const []),
+      ];
+
+      policy.restrictToChangedFiles(
+        files,
+        <String>{},
+        projectRoot: fixture.path,
+      );
+
+      expect(files, isEmpty);
     },
   );
 

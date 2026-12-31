@@ -2,7 +2,6 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
-import 'package:zuraffa_mutation_test/src/core/mutated_line.dart';
 import 'package:zuraffa_mutation_test/src/core/mutation.dart';
 import 'package:zuraffa_mutation_test/src/reports/file_mutation_results.dart';
 import 'package:zuraffa_mutation_test/src/reports/report_data.dart';

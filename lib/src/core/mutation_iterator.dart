@@ -4,7 +4,7 @@
 
 import 'package:zuraffa_mutation_test/src/core/file_mutation_index.dart';
 import 'package:zuraffa_mutation_test/src/core/mutated_line.dart';
-import 'package:zuraffa_mutation_test/src/core/mutation.dart';
+import 'package:zuraffa_mutation_test/src/core/mutation_rule.dart';
 import 'package:zuraffa_mutation_test/src/core/range.dart';
 
 /// Iterator for all mutations in a given text.
@@ -85,6 +85,38 @@ class MutationIterator implements Iterator<MutatedCode> {
     _index += 1;
     return true;
   }
+}
+
+/// Wrapper to allow iteration
+class IterableMutation extends Iterable<MutatedCode> {
+  IterableMutation(this._itr);
+
+  final Iterator<MutatedCode> _itr;
+
+  @override
+  Iterator<MutatedCode> get iterator => _itr;
+}
+
+/// Wrapper for the return value of the iterator.
+class MutatedCode {
+  /// The full content of the mutated file
+  final String text;
+
+  /// Information about the mutated line.
+  MutatedLine line;
+
+  /// Start offset of the mutation in the original text.
+  final int start;
+
+  /// End offset of the mutation in the original text.
+  final int end;
+
+  /// The match that produced this mutation when it came from
+  /// [MutationIterator]. Carries enough to replay the mutant - replacement
+  /// groups included - without rescanning the text.
+  final Match? match;
+
+  MutatedCode(this.text, this.line, {this.start = 0, this.end = 0, this.match});
 }
 
 /// True for a zero-width match positioned on a newline: no code is mutated

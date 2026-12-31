@@ -8,7 +8,6 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
 import 'package:zuraffa_mutation_test/src/core/commands.dart';
-import 'package:zuraffa_mutation_test/src/core/mutation.dart';
 import 'package:zuraffa_mutation_test/src/core/system_interactions.dart';
 import 'package:zuraffa_mutation_test/src/version.dart';
 

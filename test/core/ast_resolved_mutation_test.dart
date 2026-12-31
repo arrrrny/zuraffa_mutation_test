@@ -10,6 +10,7 @@ import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
 import 'package:zuraffa_mutation_test/src/core/ast_mutation.dart';
 import 'package:zuraffa_mutation_test/src/core/ast_resolved_mutation.dart';
 import 'package:zuraffa_mutation_test/src/core/errors.dart';
+import 'package:zuraffa_mutation_test/src/core/replacements.dart';
 
 import 'mock_system_interactions.dart';
 
@@ -95,6 +96,17 @@ List<String> _errorsFromJson(String stdout, String stderr) {
 }
 
 void main() {
+  test('ast_resolved_mutation re-exports the mutation API (MT-18)', () {
+    // The import that used to pull Mutation/allMutations in is now an
+    // export: a caller of this library reaches Mutation.allMutations without
+    // importing mutation.dart directly. This test compiles only while the
+    // export exists and the extension binds.
+    final rule = Mutation(0, 'x')..replacements.add(LiteralReplacement('X'));
+    final mutants = rule.allMutations('abc x def', [], []).toList();
+    expect(mutants, isNotEmpty);
+    expect(mutants.first.text, 'abc X def');
+  });
+
   group('ast-resolved engine: uncompilable mutants are not produced', () {
     test('String + String emits no arithmetic mutant and compiles', () async {
       final result = await _runResolvedCase(

@@ -20,6 +20,7 @@ import 'package:zuraffa_mutation_test/src/reports/report_formats.dart';
 import 'package:zuraffa_mutation_test/src/configuration/builtin_rules.dart';
 import 'package:zuraffa_mutation_test/src/configuration/coverage.dart';
 import 'package:zuraffa_mutation_test/src/configuration/per_test_coverage.dart';
+export 'package:zuraffa_mutation_test/src/core/mutation.dart';
 
 part 'mutation_test/configuration_setup.dart';
 part 'mutation_test/planning.dart';

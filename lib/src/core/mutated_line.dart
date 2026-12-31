@@ -3,7 +3,7 @@
 // See LICENSE for the full text of the license
 
 import 'package:zuraffa_mutation_test/src/core/file_mutation_index.dart';
-import 'package:zuraffa_mutation_test/src/core/mutation.dart';
+import 'package:zuraffa_mutation_test/src/core/mutation_rule.dart';
 import 'package:zuraffa_mutation_test/src/reports/string_helpers.dart';
 
 /// A mutation data structure with Information about a mutated line.

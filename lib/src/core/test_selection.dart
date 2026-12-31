@@ -2,7 +2,7 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
-import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
+import 'package:zuraffa_mutation_test/src/configuration/path_matcher.dart';
 import 'package:zuraffa_mutation_test/src/core/commands.dart';
 import 'package:zuraffa_mutation_test/src/core/import_graph.dart';
 import 'package:zuraffa_mutation_test/src/core/paths.dart';
@@ -25,10 +25,22 @@ class CacheScope {
   final List<String> tests;
 }
 
+/// The configuration surface the import-graph test selection reads.
+///
+/// A narrow host interface so the selection engine depends on four fields
+/// rather than on the whole [Configuration] - which would make the
+/// configuration and the core selection layer import each other.
+abstract interface class TestSelectionHost {
+  List<Command> get commands;
+  TestSelection get selectTests;
+  UntestedPolicy get untestedPolicy;
+  List<PathMatcher> get alwaysRunTests;
+}
+
 /// Whether every command of [configuration] is a dart/flutter test command
 /// running with import-graph selection - the precondition for per-file
 /// cache environments. Anything else depends on the whole tree.
-bool canScopeCache(Configuration configuration) {
+bool canScopeCache(TestSelectionHost configuration) {
   if (configuration.commands.isEmpty) {
     return false;
   }
@@ -53,7 +65,7 @@ class TestSelectionEngine {
   TestSelectionEngine(this.system, this.configuration, {this.projectRoot});
 
   final SystemInteractions system;
-  final Configuration configuration;
+  final TestSelectionHost configuration;
 
   /// When set (and not `.`), the graph, test roots and rewritten paths resolve
   /// under this root instead of the working directory. Null or `.` keeps the

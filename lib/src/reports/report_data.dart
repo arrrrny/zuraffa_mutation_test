@@ -3,7 +3,6 @@
 // See LICENSE for the full text of the license
 
 import 'package:zuraffa_mutation_test/src/core/errors.dart';
-import 'package:zuraffa_mutation_test/src/core/mutated_line.dart';
 import 'package:zuraffa_mutation_test/src/reports/file_mutation_results.dart';
 import 'package:zuraffa_mutation_test/src/core/system_interactions.dart';
 import 'package:zuraffa_mutation_test/src/core/mutation.dart';

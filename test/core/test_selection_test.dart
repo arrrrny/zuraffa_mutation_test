@@ -49,6 +49,21 @@ Configuration _config(MockSystemInteractions mock) {
   return config;
 }
 
+/// A host that is not a [Configuration]: proves the selection engine binds
+/// through the four-member [TestSelectionHost] interface rather than the
+/// concrete Configuration type, which is what breaks the configuration/core
+/// import cycle.
+class _StubHost implements TestSelectionHost {
+  _StubHost(this.commands, {this.selectTests = TestSelection.imports});
+
+  final List<Command> commands;
+  final TestSelection selectTests;
+  @override
+  UntestedPolicy untestedPolicy = UntestedPolicy.fullSuite;
+  @override
+  List<PathMatcher> alwaysRunTests = [];
+}
+
 void main() {
   test('selects only impacted tests and preserves runner flags', () {
     final mock = _mock();
@@ -206,6 +221,27 @@ void main() {
     final engine = TestSelectionEngine(mock, config);
     expect(engine.commandFor(cmd, 'lib/x.dart')!.arguments, ['-j8']);
   });
+
+  test(
+    'the engine binds to a TestSelectionHost that is not a Configuration',
+    () {
+      final mock = _mock();
+      final cmd = Command('dart test test/domain', 'dart', [
+        'test',
+        'test/domain',
+      ]);
+      final host = _StubHost([cmd]);
+      final engine = TestSelectionEngine(mock, host);
+      final result = engine.commandFor(cmd, 'lib/x.dart')!;
+      expect(
+        result.arguments,
+        ['test', 'test/domain/x_test.dart'],
+        reason:
+            'a non-Configuration host is selected exactly like a '
+            'Configuration - the seam drops into the existing surface',
+      );
+    },
+  );
 
   test('always run tests outside the command roots are discovered', () {
     final mock = _mock();

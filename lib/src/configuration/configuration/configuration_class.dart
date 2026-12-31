@@ -1,7 +1,7 @@
 part of '../configuration.dart';
 
 /// Reads the xml configuration file
-class Configuration {
+class Configuration implements TestSelectionHost {
   /// Fallback per-command timeout for `<command>` entries that omit the
   /// `timeout` attribute. Without it `cmd.timeout` stays null and the engine
   /// waits forever for a hung test — an unbounded 0-CPU stall (issue #105).
@@ -23,15 +23,19 @@ class Configuration {
   List<Mutation> mutations;
 
   /// The commands to execute to detect mutations
+  @override
   List<Command> commands;
 
   /// The default test selection for commands without their own attribute.
+  @override
   TestSelection selectTests = TestSelection.none;
 
   /// What to do when no test statically depends on a mutated file.
+  @override
   UntestedPolicy untestedPolicy = UntestedPolicy.fullSuite;
 
   /// Test files that are always run, regardless of the import graph.
+  @override
   List<PathMatcher> alwaysRunTests = [];
 
   /// Enables test level early termination for all commands that do not
