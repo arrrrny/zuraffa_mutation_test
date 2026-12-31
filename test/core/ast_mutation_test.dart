@@ -175,6 +175,16 @@ final joined = 'a=${a + b}' 'b=${c - d}';
         hasLength(1),
         reason: 'building index B must not evict index A',
       );
+      // after indexB is populated: a pattern bound to indexA must still serve
+      // file A. Under an allMatches that ignores its index and reads the shared
+      // parse cache this returns indexB's matches and fails (mutant check).
+      expect(addA.allMatches(sourceA), isNotEmpty);
+      expect(
+        addA.allMatches(sourceA).every((m) => m.input == sourceA),
+        isTrue,
+        reason:
+            'pattern bound to indexA must not read indexB via the shared cache',
+      );
     });
 
     test('comments, annotations and doc comments produce no mutations', () {
