@@ -483,6 +483,41 @@ void g(int x) {
       }
       await project.delete(recursive: true);
     });
+
+    test('adjacent strings reach the interpolated expression (MT-06)', () async {
+      final project = await Directory.systemTemp.createTemp(
+        'ast_resolved_adj_',
+      );
+      await File('${project.path}/pubspec.yaml').writeAsString(_pubspec);
+      final fixture = File('${project.path}/adj_fixture.dart');
+      const source = '''
+String f(int a, int b) => 'sum=' '\${a + b}';
+''';
+      await fixture.writeAsString(source);
+      final engine = ResolvedAstEngine(project.path);
+      try {
+        final mutations = await engine.mutationsForFile(fixture.path);
+        final arith = <String>[];
+        for (final mutation in mutations) {
+          if (mutation.id != AstRuleIds.arithAdd) continue;
+          for (final mutant in mutation.allMutations(source, [], [])) {
+            arith.add(mutant.text);
+          }
+        }
+        expect(
+          arith,
+          isNotEmpty,
+          reason:
+              'the interpolated expression inside an adjacent-string pair '
+              'must be visited: adjacent strings concatenate at compile time, '
+              'so the interpolation is real code the sweep must judge '
+              '(got: \$arith)',
+        );
+      } finally {
+        await engine.dispose();
+      }
+      await project.delete(recursive: true);
+    });
   });
 }
 
