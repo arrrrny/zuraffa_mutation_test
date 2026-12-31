@@ -287,7 +287,11 @@ bool _rejectedStatement(String body) {
     return true;
   }
   for (final prefix in _statementPrefixes) {
-    if (body.startsWith(prefix)) {
+    // Keyword boundary: `double x = ...` starts with the `do` prefix but is a
+    // declaration, not a do-statement — the word-boundary check keeps the
+    // declaration regexes below in charge (MT-09; the syntactic engine's
+    // swapArguments rule carries the same guard).
+    if (_startsWithKeyword(body, prefix)) {
       return false;
     }
   }
@@ -302,4 +306,20 @@ bool _rejectedStatement(String body) {
     return true;
   }
   return false;
+}
+
+/// Whether [body] starts with the exact [keyword]: the next code unit after
+/// the keyword must not be an identifier character (`do` must not match
+/// `double`, `for` must not match `forEach`).
+bool _startsWithKeyword(String body, String keyword) {
+  if (!body.startsWith(keyword)) return false;
+  if (body.length == keyword.length) return true;
+  final next = body.codeUnitAt(keyword.length);
+  final isIdent =
+      (next >= 0x30 && next <= 0x39) ||
+      (next >= 0x41 && next <= 0x5A) ||
+      (next >= 0x61 && next <= 0x7A) ||
+      next == 0x5F ||
+      next == 0x24;
+  return !isIdent;
 }
