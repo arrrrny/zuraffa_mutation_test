@@ -101,6 +101,17 @@ void main() {
       expect(err, isEmpty);
     });
 
+    test('-s documents the ast-resolved engine (MT-12)', () async {
+      final (code, out, err) = await runCliCaptured(['-s']);
+      expect(code, 0);
+      expect(err, isEmpty);
+      // `--engine=ast-resolved` is accepted by the CLI; the printed sample
+      // must describe it next to `regex` and `ast` so users can discover it
+      // from `-s` alone.
+      expect(out, contains('ast-resolved'));
+      expect(out, contains('AnalysisContextCollection'));
+    });
+
     test('-g prints the builtin rules XML on stdout, exits 0', () async {
       final (code, out, err) = await runCliCaptured(['-g']);
       expect(code, 0);
