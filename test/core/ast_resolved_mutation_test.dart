@@ -423,7 +423,11 @@ class Foo {
       final engine = ResolvedAstEngine(project.path);
       try {
         final mutations = await engine.mutationsForFile(fixture.path);
-        expect(mutations, isNotEmpty, reason: 'the fixture must fire AST rules');
+        expect(
+          mutations,
+          isNotEmpty,
+          reason: 'the fixture must fire AST rules',
+        );
         final indexes = <Object?>[
           for (final mutation in mutations)
             (mutation.pattern as dynamic).ruleIndex as Object?,
