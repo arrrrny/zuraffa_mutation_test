@@ -483,6 +483,36 @@ void g(int x) {
       }
       await project.delete(recursive: true);
     });
+
+    test('reuses one AstPattern handle per rule id (MT-13)', () async {
+      final project = await Directory.systemTemp.createTemp(
+        'ast_resolved_pattern_',
+      );
+      await File('${project.path}/pubspec.yaml').writeAsString(_pubspec);
+      final fixture = File('${project.path}/pattern_fixture.dart');
+      // Two additions: the arith.add rule yields two matches that must share
+      // one AstPattern handle instead of allocating a fresh one per match.
+      await fixture.writeAsString('int f(int a, int b, int c) => a + b + c;\n');
+      final engine = ResolvedAstEngine(project.path);
+      try {
+        final mutations = await engine.mutationsForFile(fixture.path);
+        final add = mutations.singleWhere((m) => m.id == AstRuleIds.arithAdd);
+        final matches = add.pattern
+            .allMatches(await fixture.readAsString())
+            .toList();
+        expect(matches, hasLength(2));
+        expect(
+          identical(matches[0].pattern, matches[1].pattern),
+          isTrue,
+          reason:
+              'every match of one rule must carry the same AstPattern handle '
+              '(one allocation per rule per file, not per match)',
+        );
+      } finally {
+        await engine.dispose();
+      }
+      await project.delete(recursive: true);
+    });
   });
 }
 
