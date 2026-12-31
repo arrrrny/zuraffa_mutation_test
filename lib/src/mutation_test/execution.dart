@@ -61,10 +61,16 @@ extension _MutationTestExecution on MutationTest {
     var failed = 0;
     var seen = 0;
     final end = limit == null ? null : skip + limit;
+    final exclusions = textExclusionsFor(
+      data.configuration.exclusions,
+      data.contents,
+      data.filename.path,
+      data.configuration.engine,
+    );
     final index = FileMutationIndex(
       data.contents,
       data.filename.whitelist,
-      data.configuration.exclusions,
+      exclusions,
     );
     for (final mutation in await _activeMutations(data)) {
       data.results.system.verboseWriteLine('Pattern: ${mutation.pattern}');
@@ -72,7 +78,7 @@ extension _MutationTestExecution on MutationTest {
         for (final m in mutation.allMutations(
           data.contents,
           data.filename.whitelist,
-          data.configuration.exclusions,
+          exclusions,
           index: index,
         )) {
           if (end != null && seen >= end) {
