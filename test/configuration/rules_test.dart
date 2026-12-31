@@ -1,5 +1,6 @@
 import 'package:zuraffa_mutation_test/src/configuration/builtin_rules.dart';
 import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
+import 'package:zuraffa_mutation_test/src/core/core.dart';
 import 'package:test/test.dart';
 
 import '../core/mock_system_interactions.dart';
@@ -128,4 +129,21 @@ super(name, false) {
     configuration.parseXMLString(dartExcludeStringsConfiguration());
     expect(configuration.exclusions.length, 4);
   });
+
+  test('RegexReplacement preserves escaped backslash pairs (MT-17)', () {
+    // `r'a\\nb'` is the text a, backslash, backslash, n, b. The doubled
+    // backslash must survive as a literal backslash followed by 'n', not be
+    // split into a backslash + newline.
+    final repl = RegexReplacement(r'a\\nb');
+    expect(repl.text, r'a\nb');
+  });
+
+  test(
+    'RegexReplacement keeps group index when a \\\\ pair precedes it (MT-17)',
+    () {
+      // A doubled backslash before $1 must not shift or swallow the group.
+      final repl = RegexReplacement(r'a\\n$1');
+      expect(repl.text, startsWith('a\\n'));
+    },
+  );
 }
