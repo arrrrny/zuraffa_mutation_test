@@ -2,6 +2,8 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
+import 'package:zuraffa_mutation_test/src/core/text_helpers.dart' as th;
+
 import 'dart:io';
 
 import 'package:zuraffa_mutation_test/src/core/file_mutation_index.dart';
@@ -283,5 +285,12 @@ void main() {
         reason: 'indexed path must agree with the fallback',
       );
     });
+  });
+
+  test('helpers come from core/text_helpers (MT-21)', () {
+    // Line numbering in the index is defined to match the core helper.
+    const three = 'a\nb\nc';
+    expect(th.findLineFromPosition(three, three.length), 3);
+    expect(th.findBeginOfLineFromPosition(three, 2), 2);
   });
 }
