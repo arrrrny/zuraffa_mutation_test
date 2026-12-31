@@ -2,6 +2,7 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -26,6 +27,7 @@ part 'mutation_test/configuration_setup.dart';
 part 'mutation_test/planning.dart';
 part 'mutation_test/execution.dart';
 part 'mutation_test/parallel_execution.dart';
+part 'mutation_test/stall_tracker.dart';
 part 'mutation_test/schemata_execution.dart';
 part 'mutation_test/cache_scope.dart';
 part 'mutation_test/mutation_test_class.dart';

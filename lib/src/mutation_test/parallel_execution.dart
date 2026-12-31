@@ -79,6 +79,16 @@ extension _MutationTestParallel on MutationTest {
     var next = 0;
     var observedSurvivors = 0;
 
+    final stallTracker = StallTracker(
+      window: stallWindow,
+      hasLiveChild: () => pool.runners.any((r) => r.hasLiveChild),
+    );
+    String describeTask(int taskIndex) {
+      final line = tasks[taskIndex].mutated.line;
+      return 'line ${line.line} (${line.mutation.pattern}) '
+          'in ${data.filename.path} [${taskIndex + 1}/${tasks.length}]';
+    }
+
     Future<void> work(int index) async {
       final workspace = pool.workspaces[index];
       final runner = pool.runners[index];
@@ -89,6 +99,11 @@ extension _MutationTestParallel on MutationTest {
         }
         final taskIndex = pending[next];
         next += 1;
+        stallTracker.setCurrentMutant(
+          describeTask(taskIndex),
+          phase: 'parallel evaluation',
+        );
+        stallTracker.signalActivity();
         try {
           final outcome = await _evaluate(
             data,
@@ -97,6 +112,7 @@ extension _MutationTestParallel on MutationTest {
             runner: runner,
           );
           outcomes[taskIndex] = outcome;
+          stallTracker.signalActivity();
           if (outcome.failed && data.results.maxSurvivors != null) {
             observedSurvivors += 1;
             if (observedSurvivors >= data.results.maxSurvivors!) {
@@ -127,7 +143,33 @@ extension _MutationTestParallel on MutationTest {
 
     if (workerCount > 0) {
       await pool.ensure(workerCount);
-      await Future.wait([for (var i = 0; i < workerCount; ++i) work(i)]);
+      final stallCompleter = Completer<StallReport?>();
+      final stallTimer = Timer.periodic(const Duration(milliseconds: 250), (
+        timer,
+      ) {
+        if (stallCompleter.isCompleted) return;
+        final report = stallTracker.check();
+        if (report != null) stallCompleter.complete(report);
+      });
+      try {
+        // Race the workers against the stall detector: a run that goes silent
+        // (no progress, no live child, no output) for the configured window is
+        // aborted here, with the workers killed and the last mutant/phase
+        // reported, instead of surviving until an external watchdog.
+        final result = await Future.any<Object?>([
+          Future.wait([for (var i = 0; i < workerCount; ++i) work(i)])
+              .then((_) => 'done'),
+          stallCompleter.future.then((r) => r),
+        ]);
+        if (result is StallReport) {
+          for (final active in pool.runners) {
+            active.kill();
+          }
+          throw MutationStallError(result);
+        }
+      } finally {
+        stallTimer.cancel();
+      }
     }
     if (error != null) {
       Error.throwWithStackTrace(error!, stackTrace!);

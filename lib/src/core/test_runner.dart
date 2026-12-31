@@ -537,4 +537,10 @@ class TestRunner {
   Future<void> whenKilled() async {
     await _treeKill;
   }
+
+  /// Whether a child test process is currently running for this runner.
+  ///
+  /// Used by the run-level stall detector as a liveness signal: a live child
+  /// means the run is working on a mutant and must not be reported stalled.
+  bool get hasLiveChild => _started && _pid != 0;
 }

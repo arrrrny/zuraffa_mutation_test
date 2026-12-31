@@ -116,6 +116,11 @@ class MutationTest {
   /// The number of mutants that are executed in parallel.
   int concurrency;
 
+  /// How long the run may stay silent (no progress, no live child, no output)
+  /// before the run-level stall detector aborts it and reports a stall.
+  /// Default: 120s.
+  Duration stallWindow;
+
   /// If true, mutations run in an isolated workspace even with one worker.
   bool sandbox;
 
@@ -196,6 +201,7 @@ class MutationTest {
     this.writePerTestCoverage,
     this.excludeStrings = false,
     this.concurrency = 1,
+    this.stallWindow = const Duration(seconds: 120),
     this.sandbox = false,
     String? projectRoot,
     this.sandboxBasePath,
