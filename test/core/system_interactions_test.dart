@@ -160,5 +160,52 @@ void main() {
       expect(snapshot.descendants, isEmpty);
       expect(snapshot.identities.keys, [100]);
     });
+
+    test('U37: descendant BFS handles a cycle (MT-16)', () {
+      // A cycle (200 -> 300 -> 200) must not duplicate descendants and
+      // must terminate.
+      final snapshot = parseProcessSnapshot(100, [
+        '100 1 Sun Dec 20 03:44:13 2026',
+        '200 100 Sun Dec 20 03:44:13 2026',
+        '300 200 Sun Dec 20 03:44:13 2026',
+        '200 300 Sun Dec 20 03:44:13 2026', // closes a cycle
+        '400 200 Sun Dec 20 03:44:13 2026',
+        '500 300 Sun Dec 20 03:44:13 2026',
+      ]);
+      expect(snapshot.descendants, isNotEmpty);
+      expect(
+        snapshot.descendants.toSet().length,
+        snapshot.descendants.length,
+        reason: 'each descendant must appear exactly once',
+      );
+      expect(snapshot.descendants, containsAll([200, 300, 400, 500]));
+      expect(snapshot.descendants, isNot(contains(100)));
+    });
+
+    test('U38: a wide descendant fanout is collected once each (MT-16)', () {
+      // Root 100 -> child 200 -> 500 direct children. The query is for the
+      // root so the fanout is all of 200's descendants.
+      final lines = <String>['100 1 Sun Dec 20 03:44:13 2026'];
+      for (var i = 0; i < 500; i++) {
+        lines.add('${1000 + i} 200 Sun Dec 20 03:44:13 2026');
+      }
+      lines.add('200 100 Sun Dec 20 03:44:13 2026');
+      final snapshot = parseProcessSnapshot(100, lines);
+      expect(snapshot.descendants, hasLength(501));
+      expect(snapshot.descendants.toSet().length, 501);
+    });
+
+    test('U39: a cycle back to the root excludes the root (MT-16)', () {
+      // The cycle returns to the root (100 -> 200 -> 100); the root must
+      // not appear in descendants, and the fix must be a no-op-free set
+      // membership so the root is never re-added.
+      final snapshot = parseProcessSnapshot(100, [
+        '100 1 Sun Dec 20 03:44:13 2026',
+        '200 100 Sun Dec 20 03:44:13 2026',
+        '100 200 Sun Dec 20 03:44:13 2026', // cycle back to the root
+      ]);
+      expect(snapshot.descendants, isNot(contains(100)));
+      expect(snapshot.descendants, contains(200));
+    });
   });
 }

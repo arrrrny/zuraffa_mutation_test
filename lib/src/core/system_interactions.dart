@@ -391,11 +391,12 @@ Map<int, ({int ppid, int rssKb})> parseProcessTable(List<String> lines) {
     identities[processPid] = startTime;
   }
   final descendants = <int>[];
+  final visited = <int>{pid};
   final queue = <int>[pid];
   while (queue.isNotEmpty) {
     final current = queue.removeLast();
     for (final child in children[current] ?? const <int>[]) {
-      if (!descendants.contains(child)) {
+      if (visited.add(child)) {
         descendants.add(child);
         queue.add(child);
       }
