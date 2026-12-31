@@ -509,8 +509,8 @@ class MutationTest {
                 MutantDescriptor(
                   current.path,
                   ruleIndex,
-                  m.line.start,
-                  m.line.end,
+                  m.match!.start,
+                  m.match!.end,
                   m.line.replacementIndex,
                   m.line.line,
                 ),
