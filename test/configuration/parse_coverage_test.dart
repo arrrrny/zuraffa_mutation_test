@@ -28,6 +28,24 @@ void main() {
     );
   });
 
+  test('getFileOrNull resolves relative paths against projectRoot, not CWD', () {
+    final projectDir = Directory.systemTemp.createTempSync('mt_cov_proj_');
+    final otherDir = Directory.systemTemp.createTempSync('mt_cov_other_');
+    final savedCwd = Directory.current;
+    addTearDown(() {
+      Directory.current = savedCwd;
+      projectDir.deleteSync(recursive: true);
+      otherDir.deleteSync(recursive: true);
+    });
+
+    const lcov = 'SF:lib/src/foo.dart\nDA:1,1\nDA:2,0\nend_of_record\n';
+    final cov = ProjectLineCoverage.fromLCOV(lcov, projectRoot: projectDir.path);
+
+    Directory.current = otherDir;
+    expect(cov.getFileOrNull('lib/src/foo.dart'), isNotNull);
+    expect(cov.isCoveredByTests('lib/src/foo.dart', 2), isFalse);
+  });
+
   final reader = SystemInteractions(true, true);
   group('Dart coverage', () {
     final contents = reader.readFile(
