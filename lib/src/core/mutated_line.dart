@@ -84,38 +84,48 @@ class MutatedLine {
   }
 
   String _formatAdded(bool escape) {
-    final begin = start < mutated.length ? start : 0;
+    final (prefix, changed, suffix) = _sliceAdded();
     final rv = StringBuffer(
       '&nbsp;&nbsp;&nbsp;&nbsp;<span style="background-color: rgb(200, 255, 200);">',
     );
-    rv.write('+ ${_escapeChars(mutated.substring(0, begin), escape)}');
+    rv.write('+ ${_escapeChars(prefix, escape)}');
     rv.write('<span style="background-color: rgb(50, 255, 50);">');
-    var mutationEnd = end + mutated.length - original.length;
-    mutationEnd = mutationEnd >= begin && mutationEnd <= mutated.length
-        ? mutationEnd
-        : begin;
-    rv.write(_escapeChars(mutated.substring(begin, mutationEnd), escape));
+    rv.write(_escapeChars(changed, escape));
     rv.write('</span>');
-    rv.write(_escapeChars(mutated.substring(mutationEnd), escape));
+    rv.write(_escapeChars(suffix, escape));
     rv.write('</span><br>\n');
     return rv.toString();
   }
 
   /// Formats the modified code for the Html reporting.
   String formatMutatedCodeToHTML() {
-    final begin = start < mutated.length ? start : 0;
+    final (prefix, changed, suffix) = _sliceAdded();
     final rv = StringBuffer('<span class="addedLine">');
-    rv.write('+ ${escapeCharsForHtml(mutated.substring(0, begin))}');
+    rv.write('+ ${escapeCharsForHtml(prefix)}');
     rv.write('<span class="changedTokens">');
-    var mutationEnd = end + mutated.length - original.length;
-    mutationEnd = mutationEnd >= begin && mutationEnd <= mutated.length
-        ? mutationEnd
-        : begin;
-    rv.write(escapeCharsForHtml(mutated.substring(begin, mutationEnd)));
+    rv.write(escapeCharsForHtml(changed));
     rv.write('</span>');
-    rv.write(escapeCharsForHtml(mutated.substring(mutationEnd)));
+    rv.write(escapeCharsForHtml(suffix));
     rv.write('</span>');
     return rv.toString();
+  }
+
+  /// Slices [mutated] into the unchanged prefix, the highlighted changed
+  /// span, and the unchanged suffix for the added line of a diff. The span
+  /// start is the mutation start unless it falls beyond the mutated text;
+  /// the end is the original mutation end shifted by the length delta and
+  /// falls back to the start whenever that lands outside the text.
+  (String, String, String) _sliceAdded() {
+    final begin = start < mutated.length ? start : 0;
+    var mutationEnd = end + mutated.length - original.length;
+    if (mutationEnd < begin || mutationEnd > mutated.length) {
+      mutationEnd = begin;
+    }
+    return (
+      mutated.substring(0, begin),
+      mutated.substring(begin, mutationEnd),
+      mutated.substring(mutationEnd),
+    );
   }
 
   String _escapeChars(String text, bool doIt) {
