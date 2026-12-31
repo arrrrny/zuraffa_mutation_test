@@ -68,7 +68,8 @@ void main() {
     expect(
       bar.render,
       returnsNormally,
-      reason: 'rendering before the first mutant must show a zero ETA, '
+      reason:
+          'rendering before the first mutant must show a zero ETA, '
           'not throw on an infinite duration',
     );
   });
@@ -77,12 +78,14 @@ void main() {
     final mock = MockSystemInteractions();
     final bar = AppProgressBar(500, 80, mock);
     bar.startFile('empty', 0);
+    mock.clear();
     bar.endFile(0);
     expect(mock.argLine, isNotEmpty);
     expect(
       mock.argLine.single,
       isNot(contains('NaN')),
-      reason: 'a 0-mutant file must render a clean line: '
+      reason:
+          'a 0-mutant file must render a clean line: '
           '${mock.argLine.single}',
     );
   });
