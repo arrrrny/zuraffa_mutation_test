@@ -446,6 +446,43 @@ class Foo {
       }
       await project.delete(recursive: true);
     });
+
+    test('swapArguments skips identical adjacent arguments (MT-05)', () async {
+      final project = await Directory.systemTemp.createTemp(
+        'ast_resolved_swap_',
+      );
+      await File('${project.path}/pubspec.yaml').writeAsString(_pubspec);
+      final fixture = File('${project.path}/swap_fixture.dart');
+      const source = '''
+void f(int a, int b) {}
+void g(int x) {
+  f(x, x);
+  f(1, 1);
+}
+''';
+      await fixture.writeAsString(source);
+      final engine = ResolvedAstEngine(project.path);
+      try {
+        final mutations = await engine.mutationsForFile(fixture.path);
+        final swaps = <String>[];
+        for (final mutation in mutations) {
+          if (mutation.id != AstRuleIds.swapArguments) continue;
+          for (final mutant in mutation.allMutations(source, [], [])) {
+            swaps.add(mutant.text);
+          }
+        }
+        expect(
+          swaps,
+          isEmpty,
+          reason:
+              'swapping identical arguments is a no-op mutant: it survives '
+              'every sweep and only burns shard time (${swaps.join(' | ')})',
+        );
+      } finally {
+        await engine.dispose();
+      }
+      await project.delete(recursive: true);
+    });
   });
 }
 

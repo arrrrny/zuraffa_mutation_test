@@ -514,11 +514,17 @@ class _ResolvedCollector extends RecursiveAstVisitor<void> {
       if (firstType == null || secondType == null) continue;
       if (typeSystem.isAssignableTo(firstType, parameters[index + 1]) &&
           typeSystem.isAssignableTo(secondType, parameters[index])) {
+        final firstText = _text(first);
+        final secondText = _text(second);
+        // Swapping identical arguments is a no-op mutant: it compiles,
+        // survives every sweep, and only burns shard time — the syntactic
+        // engine carries the same guard (ast_mutation.dart).
+        if (firstText == secondText) continue;
         _add(
           AstRuleIds.swapArguments,
           first.offset,
           second.end,
-          '${_text(second)}, ${_text(first)}',
+          '$secondText, $firstText',
         );
       }
     }
