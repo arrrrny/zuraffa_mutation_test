@@ -1,1 +1,7 @@
-lib/src/core/schema/schema_guard.dart wave-2a MT-09: defensive word-boundary hardening (the misclassification is unreachable through SchemaEngine.plan — expression guards handle every double-prefixed line before the statement decision; pinned by test/core/schema_test.dart ca69327)
+lib/src/core/schema/schema_guard.dart wave-2a MT-09: defensive word-boundary hardening.
+
+- Initialized double-prefixed lines are intercepted by the expression guard before the statement decision (a precedence pin — green before and after the fix, not the RED regression test).
+- A statement-decision-reachable shape does exist: a double-typed expression-bodied function with a default parameter, e.g. `double foo(int a = 1) => a * 2;` with a mutant on the default. The pre-fix `startsWith('do')` misclassified the `double` return type as a do-statement and wrapped the whole declaration line (uncompilable: a declaration inside a block). The word boundary now rejects the line via the method-declaration rule and it falls back. RED test: "a double-typed expression-bodied function with a default value is not statement-wrapped (MT-09)".
+- Residual gap (inert): an initializer-less `double x;` reaches the statement decision, but the pre-fix and post-fix planners wrap it identically — no observable difference. Characterization test: "initializer-less double declaration reaches the statement guard unchanged (MT-09 residual gap inert)".
+
+Pinned by test/core/schema_test.dart.

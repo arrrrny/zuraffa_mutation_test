@@ -398,9 +398,12 @@ void main() {
     });
 
     test('double declarations are not treated as do-statements (MT-09)', () {
-      // No arrow: an initializer line is the shape the `do` prefix actually
-      // hijacks (an expression-bodied declaration is guarded by the arrow
-      // seam before the statement wrap is even considered).
+      // GREEN pin (passes before and after the MT-09 fix): an initializer
+      // line is intercepted by the expression guard before the statement
+      // decision, so it is never statement-wrapped as a `do`. It pins the
+      // expression-guard precedence contract, not the word-boundary fix
+      // itself — the companion RED test below reaches the statement guard
+      // and fails on the pre-fix code.
       const source = 'void main() {\n  double x = a + 1.0;\n}\n';
       final plan = SchemaEngine.plan(source, [
         mutantAt('m0', source, 'a + 1.0', 'a - 1.0'),
@@ -415,6 +418,61 @@ void main() {
             '`double` starts with the `do` keyword prefix, but a '
             'declaration is not a wrappable statement: wrapping the whole '
             'line emits an uncompilable mutant (MT-09)',
+      );
+    });
+  });
+
+  group('MT-09 keyword word boundaries', () {
+    test('a double-typed expression-bodied function with a default value is not statement-wrapped (MT-09)', () {
+      // RED regression test for the MT-09 word-boundary fix. The mutant on
+      // the default value lands before the `=>`, so the expression guard
+      // cannot take it and the statement guard decides. The pre-fix
+      // `startsWith('do')` misclassified the `double` return type as a
+      // do-statement and wrapped the whole declaration line — emitting an
+      // uncompilable declaration inside a block. The word boundary now
+      // rejects the line via the method-declaration rule and it falls back.
+      const source = 'double foo(int a = 1) => a * 2;\n';
+      final plan = SchemaEngine.plan(source, [
+        mutantAt('m0', source, '1', '2'),
+      ]);
+      expect(
+        plan.batches,
+        isEmpty,
+        reason:
+            'the declaration line must not be wrapped as a statement guard '
+            '(the pre-fix code wrapped it whole, uncompilable) (MT-09)',
+      );
+      expect(
+        plan.fallbacks,
+        isNotEmpty,
+        reason:
+            'the mutant is handled by the classic fallback path, not a '
+            'broken statement wrap (MT-09)',
+      );
+    });
+
+    test('initializer-less double declaration reaches the statement guard unchanged (MT-09 residual gap inert)', () {
+      // Characterization (not RED): `double x;` has no initializer, so the
+      // expression guard does not intercept it and it reaches the statement
+      // decision. The word boundary does not change its treatment — the
+      // pre-fix and post-fix planners wrap the whole line identically
+      // (`if (_mtOn('m0')) { double y; } else { double x; }`), so the
+      // residual gap is inert for observable output. Pins current behavior
+      // only; the mutant is synthetic to force the planner's decision.
+      const source = 'void main() {\n  double x;\n}\n';
+      final plan = SchemaEngine.plan(source, [
+        mutantAt('m0', source, 'x', 'y'),
+      ]);
+      expect(plan.batches, isNotEmpty);
+      final rendered = plan.batches
+          .map((batch) => SchemaEngine.render(source, batch))
+          .join('\n');
+      expect(
+        rendered,
+        contains("if (_mtOn('m0')) { double y; } else { double x; }"),
+        reason:
+            'an initializer-less double declaration is statement-wrapped '
+            'before and after the MT-09 fix identically (inert gap)',
       );
     });
   });
