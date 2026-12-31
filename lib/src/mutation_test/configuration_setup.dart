@@ -23,7 +23,14 @@ extension _MutationTestConfiguration on MutationTest {
         isDart) {
       validateDartSource(data.filename.path, data.contents);
       if (engineType == MutationEngine.ast) {
-        return data.configuration.astMutations;
+        // One index per file: the shared rule list of the configuration
+        // would otherwise read every file's matches through the process-wide
+        // parse cache, which the previously handled file may still own.
+        return createAstMutations(
+          firstIndex: data.configuration.astMutations.firstOrNull?.index ?? 0,
+          disabledRules: data.configuration.disabledAstRules,
+          index: AstRuleIndex(data.contents),
+        );
       }
       final resolved = _resolvedEngine ??= ResolvedAstEngine(projectRoot);
       return resolved.mutationsForFile(

@@ -98,25 +98,29 @@ const List<AstRuleDefinition> astRuleDefinitions = [
 /// Creates one [Mutation] per enabled AST rule.
 ///
 /// [firstIndex] is the mutation index used for the first rule and
-/// [disabledRules] removes rules from the set.
+/// [disabledRules] removes rules from the set. When [index] is given, every
+/// rule reads its matches from that one per-file [AstRuleIndex] (pass the
+/// index of the file being mutated, see [AstRuleIndex]); otherwise the
+/// process-wide parse cache is used.
 List<Mutation> createAstMutations({
   int firstIndex = 0,
   Set<String> disabledRules = const {},
+  AstRuleIndex? index,
 }) {
   final result = <Mutation>[];
-  var index = firstIndex;
+  var mutationIndex = firstIndex;
   for (final definition in astRuleDefinitions) {
     if (disabledRules.contains(definition.id)) {
       continue;
     }
     final mutation = Mutation(
-      index,
-      AstPattern(definition.id),
+      mutationIndex,
+      AstPattern(definition.id, index: index),
       id: definition.id,
     );
     mutation.replacements.add(AstReplacement());
     result.add(mutation);
-    index += 1;
+    mutationIndex += 1;
   }
   return result;
 }
@@ -157,7 +161,36 @@ CompilationUnit _parseDart(String source) {
   return result.unit;
 }
 
-/// Cache of the last parsed source, so all rules of one file share a walk.
+/// Lazily walks one file once and buckets its matches by AST rule id.
+///
+/// The syntactic `ast` engine counterpart of `ResolvedAstRuleIndex`: the
+/// rules of one file share a single [AstRuleIndex], so the per-file state is
+/// carried by the patterns that need it instead of a process-wide cache that
+/// the next file overwrites.
+class AstRuleIndex {
+  AstRuleIndex(this.source);
+
+  /// The exact text of the file; match offsets index into it.
+  final String source;
+
+  Map<String, List<AstMatch>>? _byRule;
+
+  /// The matches of every rule of [source], computed on first access.
+  Map<String, List<AstMatch>> get matches {
+    final cached = _byRule;
+    if (cached != null) return cached;
+    final collector = _AstMutationCollector(source);
+    _parseDart(source).accept(collector);
+    return _byRule = collector.matches;
+  }
+
+  /// The matches of [ruleId] in [source] (empty when the rule never fires).
+  List<AstMatch> forRule(String ruleId) =>
+      matches[ruleId] ?? const <AstMatch>[];
+}
+
+/// Cache of the last parsed source, so all rules of one file share a walk
+/// when no explicit [AstRuleIndex] is supplied.
 class _AstParseCache {
   static String? _source;
   static Map<String, List<AstMatch>>? _matches;
@@ -238,14 +271,25 @@ class AstReplacement extends Replacement {
 
 /// A [Pattern] that matches the nodes of one AST rule.
 class AstPattern implements Pattern {
-  AstPattern(this.ruleId);
+  /// Creates the pattern of [ruleId].
+  ///
+  /// With an [index] the pattern reads the matches of exactly that file's
+  /// index, so the rules of different files never share state. Without one
+  /// it falls back to the process-wide cache of the last parsed source.
+  AstPattern(this.ruleId, {this.index});
 
   /// The rule whose nodes this pattern matches.
   final String ruleId;
 
+  /// The per-file index this pattern reads from, when one was supplied.
+  final AstRuleIndex? index;
+
   @override
   Iterable<Match> allMatches(String string, [int start = 0]) {
-    final matches = _AstParseCache.matchesFor(string)[ruleId];
+    final index = this.index;
+    final matches = (index == null
+        ? _AstParseCache.matchesFor(string)
+        : index.matches)[ruleId];
     if (matches == null) {
       return const <Match>[];
     }
