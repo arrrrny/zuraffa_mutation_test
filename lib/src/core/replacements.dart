@@ -90,12 +90,19 @@ class RegexReplacement extends Replacement {
       }
     });
 
-    _processText(RegExp(r'([\\][tnr])'), (Match m) {
-      if (m.group(1) == r'\n') {
+    _processText(RegExp(r'([\\]|[\\][\\])([tnr])'), (Match m) {
+      final slashes = m.group(1) ?? r'\';
+      final code = m.group(2) ?? '';
+      if (slashes.length == 2) {
+        // A doubled backslash is a literal backslash; the following letter
+        // stays literal, so keep one backslash and the letter.
+        _text =
+            '${_text.substring(0, m.start)}${slashes[0]}$code${_text.substring(m.end)}';
+      } else if (code == 'n') {
         _text = '${_text.substring(0, m.start)}\n${_text.substring(m.end)}';
-      } else if (m.group(1) == r'\t') {
+      } else if (code == 't') {
         _text = '${_text.substring(0, m.start)}\t${_text.substring(m.end)}';
-      } else if (m.group(1) == r'\r') {
+      } else if (code == 'r') {
         _text = '${_text.substring(0, m.start)}\r${_text.substring(m.end)}';
       } else {
         throw MutationError('Internal error - no matching whitespace!');
