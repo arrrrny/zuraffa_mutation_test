@@ -1,3 +1,15 @@
+## 2.0.12
+
+### Added
+
+- Wave-3 hermetic configuration coverage: 295 mutants across infer/validate and XML parsing (#227).
+- Hermetic configuration isolation for the wave-3 tranches (#227).
+
+### Fixed
+
+- Canonicalize the monorepo pubspec lookup in `TestSelectionEngine` (#229, #230).
+- POSIX-only guards and Windows-separator `projectRoot` regression coverage for #229.
+
 ## 2.0.11
 
 ### Added

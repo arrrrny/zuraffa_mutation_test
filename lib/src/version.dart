@@ -4,5 +4,5 @@
 
 /// Returns the version of this library.
 String mutationTestVersion() {
-  return 'mutation-test version: 2.0.11';
+  return 'mutation-test version: 2.0.12';
 }
