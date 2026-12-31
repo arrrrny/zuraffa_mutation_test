@@ -79,14 +79,11 @@ void main() {
     final bar = AppProgressBar(500, 80, mock);
     bar.startFile('empty', 0);
     mock.clear();
-    bar.endFile(0);
-    expect(mock.argLine, isNotEmpty);
-    expect(
-      mock.argLine.single,
-      isNot(contains('NaN')),
-      reason:
-          'a 0-mutant file must render a clean line: '
-          '${mock.argLine.single}',
-    );
+    // Inconsistent input (failed > maximum = 0): the only input where the
+    // endFile zero-denominator guard changes output — base prints FAILED,
+    // head prints OK. The (0, 0) input did not discriminate (base == head).
+    bar.endFile(5);
+    expect(mock.argLine.single, isNot(contains('FAILED')));
+    expect(mock.argLine.single, isNot(contains('NaN')));
   });
 }
