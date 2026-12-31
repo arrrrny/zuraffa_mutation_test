@@ -9,6 +9,9 @@ import 'package:zuraffa_mutation_test/src/core/range.dart';
 import 'package:zuraffa_mutation_test/src/core/text_literal_ranges.dart';
 import 'package:zuraffa_mutation_test/zuraffa_mutation_test.dart';
 
+import 'mock_platform_factory.dart';
+import 'mock_test_runner.dart';
+
 /// Plans [source] with the default text engine and returns the mutants.
 Future<MutantPlan> _plan(String source) async {
   final dir = Directory.systemTemp.createTempSync('lit-excl-');
@@ -90,4 +93,64 @@ int sub(int a, int b) => a - b;
       }
     },
   );
+
+  test('fallback runMutationTest path also excludes string literals', () async {
+    // MT-04: the non-planned run built its FileMutationIndex from the RAW
+    // configuration exclusions, skipping `textExclusionsFor` — the default
+    // text engine mutated operators inside string literals on this path that
+    // the planned path excluded.
+    const source = '''
+const s = 'a + b';
+int add(int a, int b) => a + b;
+int sub(int a, int b) => a - b;
+''';
+    final dir = Directory.systemTemp.createTempSync('lit-excl-fb-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    File('${dir.path}/source.dart').writeAsStringSync(source);
+    final config = File('${dir.path}/config.xml')
+      ..writeAsStringSync('''
+<?xml version="1.0" encoding="UTF-8"?>
+<mutations version="1.0">
+  <files>
+    <file>${dir.path}/source.dart</file>
+  </files>
+  <commands>
+    <command group="test" expected-return="0">true</command>
+  </commands>
+</mutations>''');
+    final mt = MutationTest(
+      [config.path],
+      '${dir.path}/out',
+      true,
+      false,
+      ReportFormat.NONE,
+      allowLocalFull: true,
+      quiet: true,
+      platform: MockPlatformFactory(),
+    );
+    final factory = mt.platformFactory as MockPlatformFactory;
+    final system = factory.system!;
+    system.useRealFileSystem = true;
+    (factory.createTestRunner() as MockTestRunner).rvReport = TestReport(
+      TestResult.Undetected,
+    );
+    // No plan() first: runMutationTest() falls back to collecting mutants
+    // through the non-planned paths under test.
+    await mt.runMutationTest();
+
+    expect(
+      system.fileTexts,
+      isNotEmpty,
+      reason: 'the run must produce mutant writes to reason about',
+    );
+    for (final text in system.fileTexts) {
+      expect(
+        text,
+        contains("const s = 'a + b';"),
+        reason:
+            'every mutant must keep the string literal intact; saw: '
+            '${text.split('\n').where((l) => l.contains('const s')).join(' | ')}',
+      );
+    }
+  });
 }

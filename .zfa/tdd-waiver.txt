@@ -1,0 +1,2 @@
+lib/src/mutation_test/execution.dart wave-2a MT-04: latent-path hardening (unreachable from the CLI — runMutationTest always plans internally); the observable contract is pinned test-first by test/core/text_engine_literal_exclusion_test.dart (2c3d562)
+lib/src/mutation_test/planning.dart wave-2a MT-04: latent-path hardening (unreachable from the CLI); same pin
