@@ -17,10 +17,16 @@ extension _MutationTestPlanning on MutationTest {
     final tasks = <_MutantTask>[];
     var seen = 0;
     final end = limit == null ? null : skip + limit;
+    final exclusions = textExclusionsFor(
+      data.configuration.exclusions,
+      data.contents,
+      data.filename.path,
+      data.configuration.engine,
+    );
     final index = FileMutationIndex(
       data.contents,
       data.filename.whitelist,
-      data.configuration.exclusions,
+      exclusions,
     );
     for (final mutation in await _activeMutations(data)) {
       data.results.system.verboseWriteLine('Pattern: ${mutation.pattern}');
@@ -28,7 +34,7 @@ extension _MutationTestPlanning on MutationTest {
         for (final mutated in mutation.allMutations(
           data.contents,
           data.filename.whitelist,
-          data.configuration.exclusions,
+          exclusions,
           index: index,
         )) {
           if (end != null && seen >= end) {
@@ -83,10 +89,16 @@ extension _MutationTestPlanning on MutationTest {
     if (planned != null) {
       return [for (final p in planned) p.replay(data.contents, lineIndex)];
     }
+    final exclusions = textExclusionsFor(
+      data.configuration.exclusions,
+      data.contents,
+      data.filename.path,
+      data.configuration.engine,
+    );
     final index = FileMutationIndex(
       data.contents,
       data.filename.whitelist,
-      data.configuration.exclusions,
+      exclusions,
     );
     final mutants = <MutatedCode>[];
     for (final mutation in await _activeMutations(data)) {
@@ -95,7 +107,7 @@ extension _MutationTestPlanning on MutationTest {
         for (final m in mutation.allMutations(
           data.contents,
           data.filename.whitelist,
-          data.configuration.exclusions,
+          exclusions,
           index: index,
         )) {
           data.results.system.verboseWriteLine('${m.line}');

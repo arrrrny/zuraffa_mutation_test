@@ -2,6 +2,7 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:args/args.dart';
@@ -524,9 +525,17 @@ Options:''');
       changedSince: argResults[changedSince] as String?,
     );
 
-    registerAbortHandlers(mutations, out: outSink);
-
-    foundAll = await mutations.runMutationTest();
+    final signalSubscriptions = registerAbortHandlers(mutations, out: outSink);
+    try {
+      foundAll = await mutations.runMutationTest();
+    } finally {
+      // The watchers live exactly as long as the run: a cancelled run, a
+      // thrown error or a completed sweep must not leak a listener (a second
+      // in-process run would stack a duplicate abort notice) (MT-07).
+      for (final subscription in signalSubscriptions) {
+        await subscription.cancel();
+      }
+    }
   } catch (e, stackTrace) {
     return handleProcessingError('$e\n$stackTrace');
   }
@@ -554,16 +563,24 @@ Options:''');
 /// runtimes and process supervisors) is additionally watched on POSIX,
 /// because it cannot be watched on Windows. The interrupt notice goes to
 /// [out] (default: [stdout]).
-void registerAbortHandlers(MutationTest mutations, {StringSink? out}) {
+List<StreamSubscription<ProcessSignal>> registerAbortHandlers(
+  MutationTest mutations, {
+  StringSink? out,
+}) {
   final outSink = out ?? stdout;
-  ProcessSignal.sigint.watch().listen((signal) {
-    outSink.writeln('\nReceived system interrupt!');
-    mutations.abortMutationTest();
-  });
-  if (!Platform.isWindows) {
-    ProcessSignal.sigterm.watch().listen((signal) {
-      outSink.writeln('\nReceived SIGTERM!');
+  final subscriptions = <StreamSubscription<ProcessSignal>>[
+    ProcessSignal.sigint.watch().listen((signal) {
+      outSink.writeln('\nReceived system interrupt!');
       mutations.abortMutationTest();
-    });
+    }),
+  ];
+  if (!Platform.isWindows) {
+    subscriptions.add(
+      ProcessSignal.sigterm.watch().listen((signal) {
+        outSink.writeln('\nReceived SIGTERM!');
+        mutations.abortMutationTest();
+      }),
+    );
   }
+  return subscriptions;
 }

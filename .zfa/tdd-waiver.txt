@@ -5,3 +5,5 @@ lib/src/core/schema/schema_guard.dart wave-2a MT-09: defensive word-boundary har
 - Residual gap (inert): an initializer-less `double x;` reaches the statement decision, but the pre-fix and post-fix planners wrap it identically — no observable difference. Characterization test: "initializer-less double declaration reaches the statement guard unchanged (MT-09 residual gap inert)".
 
 Pinned by test/core/schema_test.dart.
+lib/src/mutation_test/execution.dart wave-2a MT-04: latent-path hardening (unreachable from the CLI — runMutationTest always plans internally); the observable contract is pinned test-first by test/core/text_engine_literal_exclusion_test.dart (2c3d562)
+lib/src/mutation_test/planning.dart wave-2a MT-04: latent-path hardening (unreachable from the CLI); same pin
