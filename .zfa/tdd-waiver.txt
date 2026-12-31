@@ -1,0 +1,1 @@
+lib/src/core/schema/schema_guard.dart wave-2a MT-09: defensive word-boundary hardening (the misclassification is unreachable through SchemaEngine.plan — expression guards handle every double-prefixed line before the statement decision; pinned by test/core/schema_test.dart ca69327)
