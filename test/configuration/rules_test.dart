@@ -1,5 +1,6 @@
 import 'package:zuraffa_mutation_test/src/configuration/builtin_rules.dart';
 import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
+import 'package:zuraffa_mutation_test/src/core/core.dart';
 import 'package:test/test.dart';
 
 import '../core/mock_system_interactions.dart';
@@ -128,4 +129,63 @@ super(name, false) {
     configuration.parseXMLString(dartExcludeStringsConfiguration());
     expect(configuration.exclusions.length, 4);
   });
+
+  test('RegexReplacement preserves escaped backslash pairs (MT-17)', () {
+    // `r'a\\nb'` is the text a, backslash, backslash, n, b. The doubled
+    // backslash must survive as a literal backslash followed by 'n', not be
+    // split into a backslash + newline.
+    final repl = RegexReplacement(r'a\\nb');
+    expect(repl.text, r'a\nb');
+  });
+
+  test(
+    'RegexReplacement keeps group index when a \\\\ pair precedes it (MT-17)',
+    () {
+      // A doubled backslash before $1 must not shift or swallow the group.
+      final repl = RegexReplacement(r'a\\n$1');
+      expect(repl.text, startsWith('a\\n'));
+    },
+  );
+
+  test(
+    'RegexReplacement collapses 3-backslash runs before an escape (MT-17)',
+    () {
+      // 3 backslashes + n: the first pair is a literal backslash, the last
+      // backslash escapes n -> newline. Result: 1 backslash + LF, not 2 + 'n'.
+      final repl = RegexReplacement(r'a\\\nb');
+      expect(repl.text, 'a${_bs(1)}\nb');
+    },
+  );
+
+  test(
+    'RegexReplacement collapses 4-backslash runs before an escape (MT-17)',
+    () {
+      // 4 backslashes + n: two pairs -> 2 literal backslashes, n stays literal.
+      final repl = RegexReplacement(r'a\\\\nb');
+      expect(repl.text, 'a${_bs(2)}nb');
+    },
+  );
+
+  test(
+    'RegexReplacement collapses 5-backslash runs before an escape (MT-17)',
+    () {
+      // 5 backslashes + n: (5-1)/2 = 2 literal backslashes + LF.
+      final repl = RegexReplacement('a${_bs(5)}nb');
+      expect(repl.text, 'a${_bs(2)}\nb');
+    },
+  );
+
+  test(
+    'RegexReplacement 3-backslash run before group 2 keeps index (MT-17)',
+    () {
+      // The run shrinks by 2, so the trailing $2 must shift by 2 and still
+      // resolve to group 2 (not group 1).
+      final repl = RegexReplacement(r'a\\\n$2');
+      expect(repl.text, 'a${_bs(1)}\n\$2');
+      final match = RegExp(r'(x)(Z)').firstMatch('xZ')!;
+      expect(repl.replace('xZ', match), 'a${_bs(1)}\nZ');
+    },
+  );
 }
+
+String _bs(int n) => List.filled(n, r'\').join();

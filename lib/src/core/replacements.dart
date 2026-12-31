@@ -62,17 +62,22 @@ class RegexReplacement extends Replacement {
   String get text => _text;
 
   /// Higher order function that searches for matches of [reg] in text and calls [functor] with each match.
-  /// It is expected that functor will reduce the string length by 1 from the start of the match.
-  void _processText(RegExp reg, void Function(Match) functor) {
+  /// [functor] returns the replacement for the match; every group after the match
+  /// shifts left by the net length change, so tokens stay aligned when a match
+  /// shrinks the text by more than one character (backslash runs of 3+).
+  void _processText(RegExp reg, String Function(Match) functor) {
     var index = 0;
     var found = true;
     while (found && index < _text.length) {
       found = false;
       for (final m in reg.allMatches(_text, index)) {
-        functor(m);
+        final replacement = functor(m);
+        final reduction = (m.end - m.start) - replacement.length;
+        _text =
+            '${_text.substring(0, m.start)}$replacement${_text.substring(m.end)}';
+        _leftShiftGroupsAfter(m.start, reduction);
+        index = m.start + replacement.length;
         found = true;
-        _leftShiftGroupsAfter(m.start);
-        index = m.end - 1;
         break;
       }
     }
@@ -82,24 +87,33 @@ class RegexReplacement extends Replacement {
   void _removeEscapeSequences() {
     _processText(RegExp(r'([\\]|[\\][\\])[$]([0-9]+)'), (Match m) {
       if (m.group(1) == r'\\') {
-        _text =
-            '${_text.substring(0, m.start)}\\\$${m.group(2)}${_text.substring(m.end)}';
-      } else {
-        _text =
-            '${_text.substring(0, m.start)}\$${m.group(2)}${_text.substring(m.end)}';
+        // A doubled backslash is a literal backslash; keep it and the literal $N.
+        return '\\\$${m.group(2)}';
       }
+      // A single backslash unescapes the dollar: $N becomes a group reference.
+      return '\$${m.group(2)}';
     });
 
-    _processText(RegExp(r'([\\][tnr])'), (Match m) {
-      if (m.group(1) == r'\n') {
-        _text = '${_text.substring(0, m.start)}\n${_text.substring(m.end)}';
-      } else if (m.group(1) == r'\t') {
-        _text = '${_text.substring(0, m.start)}\t${_text.substring(m.end)}';
-      } else if (m.group(1) == r'\r') {
-        _text = '${_text.substring(0, m.start)}\r${_text.substring(m.end)}';
+    _processText(RegExp(r'([\\]+)([tnr])'), (Match m) {
+      final slashes = m.group(1)!;
+      final code = m.group(2)!;
+      final run = slashes.length;
+      if (run.isEven) {
+        // Even run: every pair is a literal backslash; the letter stays literal.
+        return '${List.filled(run ~/ 2, r'\').join()}$code';
+      }
+      // Odd run: the last backslash escapes the letter.
+      final String escape;
+      if (code == 'n') {
+        escape = '\n';
+      } else if (code == 't') {
+        escape = '\t';
+      } else if (code == 'r') {
+        escape = '\r';
       } else {
         throw MutationError('Internal error - no matching whitespace!');
       }
+      return '${List.filled((run - 1) ~/ 2, r'\').join()}$escape';
     });
   }
 
@@ -118,8 +132,8 @@ class RegexReplacement extends Replacement {
     }
   }
 
-  /// Shifts all groups after [position] one index to the left.
-  void _leftShiftGroupsAfter(int position) {
+  /// Shifts all groups after [position] by [shift] indices to the left.
+  void _leftShiftGroupsAfter(int position, int shift) {
     for (final grp in _groups) {
       if (grp.start <= position && position < grp.end) {
         throw MutationError(
@@ -127,8 +141,8 @@ class RegexReplacement extends Replacement {
         );
       }
       if (grp.start > position) {
-        grp.start -= 1;
-        grp.end -= 1;
+        grp.start -= shift;
+        grp.end -= shift;
       }
     }
   }
