@@ -251,6 +251,8 @@ String _xmlEngine() {
   <!-- regex (default) does text based mutations with the rules above. -->
   <!-- ast parses Dart files and only mutates executable code: comments, -->
   <!-- imports, annotations, type annotations and string literals are skipped. -->
+  <!-- ast-resolved additionally filters AST mutants with static types via -->
+  <!-- AnalysisContextCollection so uncompilable mutants are not produced. -->
   <engine mode="regex">
     <!-- Rules of the ast engine can be toggled individually. -->
     <!-- <rule id="builtin.ast.if.condition" enabled="false"/> -->
