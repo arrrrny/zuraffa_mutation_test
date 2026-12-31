@@ -3,7 +3,7 @@
 // See LICENSE for the full text of the license
 
 import 'package:zuraffa_mutation_test/src/core/range.dart';
-import 'package:zuraffa_mutation_test/src/reports/string_helpers.dart';
+import 'package:zuraffa_mutation_test/src/core/text_helpers.dart';
 
 /// Precomputed newline-offset lookup for a single file text.
 ///

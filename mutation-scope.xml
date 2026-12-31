@@ -63,6 +63,7 @@
     <file>lib/src/core/schema/schema_scan.dart</file>
     <file>lib/src/core/shard.dart</file>
     <file>lib/src/core/system_interactions.dart</file>
+    <file>lib/src/core/text_helpers.dart</file>
     <file>lib/src/core/test_events.dart</file>
     <file>lib/src/core/test_runner.dart</file>
     <file>lib/src/core/test_runner_helpers.dart</file>

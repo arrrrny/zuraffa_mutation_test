@@ -42,6 +42,7 @@ lib/src/core/schema/schema_scan.dart 1
 lib/src/core/shard.dart 61
 lib/src/core/system_interactions.dart 84
 lib/src/core/test_events.dart 62
+lib/src/core/text_helpers.dart 52
 lib/src/core/test_runner.dart 161
 lib/src/core/test_runner_helpers.dart 0
 lib/src/core/test_selection.dart 44
@@ -67,7 +68,7 @@ lib/src/reports/markdown_report.dart 31
 lib/src/reports/ratings.dart 26
 lib/src/reports/report_data.dart 70
 lib/src/reports/report_formats.dart 0
-lib/src/reports/string_helpers.dart 102
+lib/src/reports/string_helpers.dart 22
 lib/src/reports/xml_report.dart 32
 lib/src/reports/xunit_report.dart 83
 lib/src/version.dart 2
