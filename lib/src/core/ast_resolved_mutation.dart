@@ -18,7 +18,7 @@ import 'package:analyzer/diagnostic/diagnostic.dart';
 import 'package:path/path.dart' as p;
 import 'package:zuraffa_mutation_test/src/core/ast_mutation.dart';
 import 'package:zuraffa_mutation_test/src/core/errors.dart';
-import 'package:zuraffa_mutation_test/src/core/mutation.dart';
+export 'package:zuraffa_mutation_test/src/core/mutation.dart';
 
 /// Type-resolved mutation engine (issue #141).
 ///

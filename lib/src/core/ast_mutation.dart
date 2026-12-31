@@ -10,6 +10,7 @@ import 'package:analyzer/diagnostic/diagnostic.dart';
 import 'package:zuraffa_mutation_test/src/core/errors.dart';
 import 'package:zuraffa_mutation_test/src/core/mutation.dart';
 import 'package:zuraffa_mutation_test/src/core/replacements.dart';
+export 'package:zuraffa_mutation_test/src/core/mutation.dart';
 
 /// The mutation engine used to produce mutants for a source file.
 enum MutationEngine {

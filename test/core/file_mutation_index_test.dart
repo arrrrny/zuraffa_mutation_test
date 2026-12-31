@@ -6,7 +6,6 @@ import 'dart:io';
 
 import 'package:zuraffa_mutation_test/src/core/file_mutation_index.dart';
 import 'package:zuraffa_mutation_test/src/core/mutation.dart';
-import 'package:zuraffa_mutation_test/src/core/mutation_iterator.dart';
 import 'package:zuraffa_mutation_test/src/core/range.dart';
 import 'package:zuraffa_mutation_test/src/core/replacements.dart';
 import 'package:zuraffa_mutation_test/src/reports/string_helpers.dart';

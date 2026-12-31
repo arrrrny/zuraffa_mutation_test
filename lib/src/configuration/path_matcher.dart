@@ -4,7 +4,7 @@
 
 import 'dart:io';
 
-import 'package:zuraffa_mutation_test/src/core/core.dart';
+import 'package:zuraffa_mutation_test/src/core/errors.dart';
 
 /// This class matches a string against a pattern with wildcards * and **.
 class PathMatcher {

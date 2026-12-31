@@ -3,6 +3,7 @@
 lib/src/configuration/builtin_rules.dart 58
 lib/src/cli/cli_runner.dart 42
 lib/src/configuration/configuration.dart 1
+lib/src/configuration/target_file.dart 1
 lib/src/configuration/configuration/command_line.dart 49
 lib/src/configuration/configuration/configuration_class.dart 116
 lib/src/configuration/configuration/configuration_rules.dart 179
@@ -28,6 +29,7 @@ lib/src/core/mutated_line.dart 95
 lib/src/core/mutation.dart 10
 lib/src/core/mutation_data.dart 0
 lib/src/core/mutation_iterator.dart 36
+lib/src/core/mutation_rule.dart 6
 lib/src/core/paths.dart 2
 lib/src/core/platform_factory.dart 1
 lib/src/core/progress_bar.dart 66

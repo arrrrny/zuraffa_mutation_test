@@ -10,7 +10,6 @@ import 'package:zuraffa_mutation_test/src/configuration/path_matcher.dart';
 import 'package:zuraffa_mutation_test/src/core/ast_mutation.dart';
 import 'package:zuraffa_mutation_test/src/core/commands.dart';
 import 'package:zuraffa_mutation_test/src/core/mutant_cache.dart';
-import 'package:zuraffa_mutation_test/src/core/mutation.dart';
 import 'package:zuraffa_mutation_test/src/core/replacements.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';

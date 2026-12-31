@@ -153,7 +153,7 @@ extension _MutationTestConfiguration on MutationTest {
     if (decision != null &&
         decision.authorization == MutationScopeAuthorization.changed) {
       const GitMutationScopePolicy().restrictToChangedFiles(
-        configuration,
+        configuration.files,
         decision.changedFiles,
         projectRoot: projectRoot,
       );

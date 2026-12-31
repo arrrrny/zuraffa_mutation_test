@@ -30,6 +30,7 @@
     <file>lib/src/configuration/configuration/configuration_rules.dart</file>
     <file>lib/src/configuration/coverage.dart</file>
     <file>lib/src/configuration/path_matcher.dart</file>
+    <file>lib/src/configuration/target_file.dart</file>
     <file>lib/src/configuration/per_test_coverage.dart</file>
     <file>lib/src/core/app_progress_bar.dart</file>
     <file>lib/src/core/ast_mutation.dart</file>
@@ -50,6 +51,7 @@
     <file>lib/src/core/mutation.dart</file>
     <file>lib/src/core/mutation_data.dart</file>
     <file>lib/src/core/mutation_iterator.dart</file>
+    <file>lib/src/core/mutation_rule.dart</file>
     <file>lib/src/core/paths.dart</file>
     <file>lib/src/core/platform_factory.dart</file>
     <file>lib/src/core/progress_bar.dart</file>

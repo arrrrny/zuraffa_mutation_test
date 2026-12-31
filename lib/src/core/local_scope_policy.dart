@@ -7,7 +7,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
-import 'package:zuraffa_mutation_test/src/configuration/configuration.dart';
+import 'package:zuraffa_mutation_test/src/configuration/target_file.dart';
 import 'package:zuraffa_mutation_test/src/core/errors.dart';
 import 'package:zuraffa_mutation_test/src/core/paths.dart';
 
@@ -49,7 +49,7 @@ abstract interface class MutationScopePolicy {
   });
 
   void restrictToChangedFiles(
-    Configuration configuration,
+    List<TargetFile> files,
     Set<String> changedFiles, {
     required String projectRoot,
   });
@@ -94,12 +94,12 @@ final class GitMutationScopePolicy implements MutationScopePolicy {
 
   @override
   void restrictToChangedFiles(
-    Configuration configuration,
+    List<TargetFile> files,
     Set<String> changedFiles, {
     required String projectRoot,
   }) {
     final root = p.absolute(projectRoot);
-    configuration.files.removeWhere((file) {
+    files.removeWhere((file) {
       final relative = p.normalize(
         p.isAbsolute(file.path) ? p.relative(file.path, from: root) : file.path,
       );
