@@ -111,7 +111,11 @@ extension _ConfigurationParsers on Configuration {
           '<matching> tokens must have a pattern as attribute!',
         );
       }
-      patterns.add(RegExp(pat));
+      try {
+        patterns.add(RegExp(pat));
+      } on FormatException catch (e) {
+        throw MutationError('Invalid <matching> pattern "$pat": ${e.message}');
+      }
     });
     files.addAll(
       system
@@ -192,6 +196,11 @@ extension _ConfigurationParsers on Configuration {
         'The begin/end attributes of <lines> must be integers, got "$begin" / "$end"!',
       );
     }
+    if (beginNum <= 0 || endNum <= 0) {
+      throw MutationError(
+        'The begin/end attributes of <lines> must be positive (begin=$beginNum, end=$endNum)!',
+      );
+    }
     if (endNum < beginNum) {
       throw MutationError(
         'The end attribute of <lines> must not be before begin (begin=$beginNum, end=$endNum)!',
@@ -211,7 +220,11 @@ extension _ConfigurationParsers on Configuration {
     }
     final tmp = element.getAttribute('dotAll');
     final dotMatchesNewlines = tmp != null && tmp == 'true';
-    return RegExp(pattern, multiLine: true, dotAll: dotMatchesNewlines);
+    try {
+      return RegExp(pattern, multiLine: true, dotAll: dotMatchesNewlines);
+    } on FormatException catch (e) {
+      throw MutationError('Invalid <regex> pattern "$pattern": ${e.message}');
+    }
   }
 
   /// Parses a &lt;command&gt; token from [element] and adds it to the internal structure.

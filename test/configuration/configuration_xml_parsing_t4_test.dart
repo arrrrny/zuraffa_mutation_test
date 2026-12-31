@@ -251,6 +251,27 @@ void main() {
         expect(config.files.map((f) => f.path).toList(), ['lib/x.dart']);
       },
     );
+
+    test('wraps malformed <matching> patterns in MutationError (MT-10)', () {
+      mock.rvDirectories.add('lib');
+      mock.rvDirectoryContents['lib'] = ['lib/x.dart'];
+      expect(
+        () => parseXml(
+          '<mutations version="1.2"><directories>'
+          '<directory>lib<matching pattern="[unclosed"/></directory>'
+          '</directories></mutations>',
+        ),
+        throwsA(
+          isA<MutationError>()
+              .having(
+                (e) => e.toString(),
+                'message',
+                contains('Invalid <matching> pattern'),
+              )
+              .having((e) => e.toString(), 'message', contains('[unclosed')),
+        ),
+      );
+    });
   });
 
   group('<threshold> and <rating>', () {
@@ -373,6 +394,57 @@ void main() {
       }
     });
 
+    test('rejects non-positive <lines> bounds (MT-10)', () {
+      // Line numbers are 1-based: begin=0 and negative bounds silently
+      // produce a range that can never match a real line.
+      for (final tag in [
+        '<lines begin="0" end="5"/>',
+        '<lines begin="-1" end="5"/>',
+        '<lines begin="1" end="0"/>',
+        '<lines begin="1" end="-5"/>',
+        '<lines begin="0" end="0"/>',
+      ]) {
+        expect(
+          () => parseXml(
+            '<mutations version="1.2"><exclude>$tag</exclude></mutations>',
+          ),
+          throwsA(
+            isA<MutationError>().having(
+              (e) => e.toString(),
+              'message',
+              contains('must be positive'),
+            ),
+          ),
+          reason: 'Expected MutationError for $tag',
+        );
+      }
+    });
+
+    test('rejects non-positive <lines> whitelist bounds on <file> (MT-10)', () {
+      mock.rvFileContents['lib/a.dart'] = 'void main() {}';
+      for (final tag in [
+        '<lines begin="0" end="5"/>',
+        '<lines begin="-1" end="5"/>',
+        '<lines begin="1" end="0"/>',
+      ]) {
+        expect(
+          () => parseXml(
+            '<mutations version="1.2"><files>'
+            '<file>lib/a.dart$tag</file>'
+            '</files></mutations>',
+          ),
+          throwsA(
+            isA<MutationError>().having(
+              (e) => e.toString(),
+              'message',
+              contains('must be positive'),
+            ),
+          ),
+          reason: 'Expected MutationError for $tag',
+        );
+      }
+    });
+
     test('parses <regex> dotAll flag and rejects missing pattern', () {
       final config = parseXml(
         '<mutations version="1.2"><exclude>'
@@ -395,6 +467,31 @@ void main() {
         throwsA(isA<MutationError>()),
       );
     });
+
+    test(
+      'wraps malformed <regex> exclusion patterns in MutationError (MT-10)',
+      () {
+        for (final pattern in ['[unclosed', '(', 'a{2,1}', '*']) {
+          expect(
+            () => parseXml(
+              '<mutations version="1.2"><exclude>'
+              '<regex pattern="$pattern"/>'
+              '</exclude></mutations>',
+            ),
+            throwsA(
+              isA<MutationError>()
+                  .having(
+                    (e) => e.toString(),
+                    'message',
+                    contains('Invalid <regex> pattern'),
+                  )
+                  .having((e) => e.toString(), 'message', contains(pattern)),
+            ),
+            reason: 'Expected MutationError for pattern "$pattern"',
+          );
+        }
+      },
+    );
   });
 
   group('<command> parsing and attribute validation', () {
@@ -512,6 +609,25 @@ void main() {
           reason: 'Expected MutationError for $ruleXml',
         );
       }
+    });
+
+    test('wraps malformed <regex> rule patterns in MutationError (MT-10)', () {
+      expect(
+        () => parseXml(
+          '<mutations version="1.2"><rules>'
+          '<regex pattern="[unclosed"><mutation text="x"/></regex>'
+          '</rules></mutations>',
+        ),
+        throwsA(
+          isA<MutationError>()
+              .having(
+                (e) => e.toString(),
+                'message',
+                contains('Invalid <regex> pattern'),
+              )
+              .having((e) => e.toString(), 'message', contains('[unclosed')),
+        ),
+      );
     });
   });
 }
