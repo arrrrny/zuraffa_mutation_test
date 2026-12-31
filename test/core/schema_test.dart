@@ -396,5 +396,26 @@ void main() {
         );
       }
     });
+
+    test('double declarations are not treated as do-statements (MT-09)', () {
+      // No arrow: an initializer line is the shape the `do` prefix actually
+      // hijacks (an expression-bodied declaration is guarded by the arrow
+      // seam before the statement wrap is even considered).
+      const source = 'void main() {\n  double x = a + 1.0;\n}\n';
+      final plan = SchemaEngine.plan(source, [
+        mutantAt('m0', source, 'a + 1.0', 'a - 1.0'),
+      ]);
+      final rendered = plan.batches
+          .map((batch) => SchemaEngine.render(source, batch))
+          .join('\n');
+      expect(
+        rendered,
+        isNot(contains("if (_mtOn('m0')) { double")),
+        reason:
+            '`double` starts with the `do` keyword prefix, but a '
+            'declaration is not a wrappable statement: wrapping the whole '
+            'line emits an uncompilable mutant (MT-09)',
+      );
+    });
   });
 }
