@@ -75,13 +75,26 @@ void main() {
       );
     });
 
-    test('the self license alone is returned when no dependencies exist', () {
-      // Mirrors the branch: createLicenseText() returns _selfLicense() as-is
-      // when allDependencies is empty. Verified indirectly: the self license
-      // has no "Additional licenses" marker and no package blocks.
+    test('the self license ends where the dependency separator begins', () {
+      // The normal path: the self license comes first and untouched, then
+      // the rule + "Additional licenses:" heading introduce the package
+      // blocks. The empty-dependencies early return (create_license_text.dart
+      // lines 13-15) is unreachable from a test: `allDependencies` is a
+      // const list with this package's real dependency tree, so no input
+      // can make it empty.
+      const separator =
+          '\n\n--------------------------------------------------------------------------'
+          '-----\nAdditional licenses:\n\n';
       final text = createLicenseText();
-      final selfStart = text.indexOf('Additional licenses:');
-      expect(selfStart, greaterThan(0));
+      expect(text, contains(separator));
+      final self = text.substring(0, text.indexOf(separator));
+      expect(self, startsWith('Copyright 2022, domohuhn.'));
+      expect(
+        self,
+        endsWith('EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.'),
+      );
+      expect(self, isNot(contains('Additional licenses:')));
+      expect(self, isNot(contains('package "')));
     });
 
     test('is deterministic across calls', () {
