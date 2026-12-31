@@ -596,5 +596,12 @@ class _ResolvedCollector extends RecursiveAstVisitor<void> {
   }
 
   @override
-  void visitAdjacentStrings(AdjacentStrings node) {}
+  void visitAdjacentStrings(AdjacentStrings node) {
+    // Adjacent strings concatenate at compile time, so every interpolated
+    // expression inside them is real code the sweep must judge — the empty
+    // stub silently dropped those mutants (MT-06).
+    for (final string in node.strings) {
+      string.accept(this);
+    }
+  }
 }
