@@ -57,4 +57,33 @@ void main() {
     expect(mock.argLine.length, 1);
     expect(mock.argLine[0], '\rOK: 0/100 (0.00%) mutations were not detected!');
   });
+
+  test('renders before any increment without dividing by zero (MT-08)', () {
+    final mock = MockSystemInteractions();
+    final bar = AppProgressBar(500, 80, mock);
+    bar.startFile('moo', 100);
+    // total.progress is 0 before the first increment: `duration *
+    // (1.0 / 0)` used to throw `UnsupportedError: Infinity or NaN toInt`
+    // out of the ETA math.
+    expect(
+      bar.render,
+      returnsNormally,
+      reason:
+          'rendering before the first mutant must show a zero ETA, '
+          'not throw on an infinite duration',
+    );
+  });
+
+  test('ends a zero-mutant file without NaN output (MT-08)', () {
+    final mock = MockSystemInteractions();
+    final bar = AppProgressBar(500, 80, mock);
+    bar.startFile('empty', 0);
+    mock.clear();
+    // Inconsistent input (failed > maximum = 0): the only input where the
+    // endFile zero-denominator guard changes output — base prints FAILED,
+    // head prints OK. The (0, 0) input did not discriminate (base == head).
+    bar.endFile(5);
+    expect(mock.argLine.single, isNot(contains('FAILED')));
+    expect(mock.argLine.single, isNot(contains('NaN')));
+  });
 }
