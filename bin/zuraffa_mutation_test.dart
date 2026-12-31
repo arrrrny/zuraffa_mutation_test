@@ -4,6 +4,6 @@
 
 import 'mutation_test.dart' as cli;
 
-void main(List<String> arguments) async {
-  return cli.main(arguments);
+Future<void> main(List<String> arguments) async {
+  await cli.main(arguments);
 }
