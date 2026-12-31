@@ -62,23 +62,26 @@ void main() {
       timeout: const Timeout(Duration(seconds: 180)),
     );
 
-    test('registerAbortHandlers returns cancellable subscriptions (MT-07)', () {
-      final mt = MutationTest([], 'out', false, true, ReportFormat.NONE);
-      final sink = StringBuffer();
-      final dynamic subscriptions = registerAbortHandlers(mt, out: sink);
-      expect(
-        subscriptions,
-        isA<List<StreamSubscription<ProcessSignal>>>(),
-        reason:
-            'the signal watchers must be returned so runCli can cancel '
-            'them when the run ends (MT-07): a void return leaks every '
-            'subscription for the isolate lifetime and a second in-process '
-            'run stacks a duplicate listener',
-      );
-      for (final subscription
-          in subscriptions as List<StreamSubscription<ProcessSignal>>) {
-        subscription.cancel();
-      }
-    });
+    test(
+      'registerAbortHandlers returns cancellable subscriptions (MT-07)',
+      () async {
+        final mt = MutationTest([], 'out', false, true, ReportFormat.NONE);
+        final sink = StringBuffer();
+        final dynamic subscriptions = registerAbortHandlers(mt, out: sink);
+        expect(
+          subscriptions,
+          isA<List<StreamSubscription<ProcessSignal>>>(),
+          reason:
+              'the signal watchers must be returned so runCli can cancel '
+              'them when the run ends (MT-07): a void return leaks every '
+              'subscription for the isolate lifetime and a second in-process '
+              'run stacks a duplicate listener',
+        );
+        for (final subscription
+            in subscriptions as List<StreamSubscription<ProcessSignal>>) {
+          await subscription.cancel();
+        }
+      },
+    );
   });
 }
