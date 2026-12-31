@@ -47,4 +47,49 @@ void main() {
     expect(configuration.commands.length, 1);
     expect(configuration.commands[0].original, 'bla');
   });
+
+  test('Infer rules - commented-out flutter block is still dart (MT-11)', () {
+    mock.rvFileContents['pubspec.yaml'] = '''
+# flutter:
+#   sdk: flutter
+environment:
+  sdk: "^3.0.0"
+''';
+    final configuration = Configuration(mock, true);
+    configuration.inferCommandsIfEmpty();
+    expect(configuration.commands.length, 1);
+    expect(configuration.commands[0].original, 'dart test');
+  });
+
+  test(
+    'Infer rules - flutter mention outside a flutter block is dart (MT-11)',
+    () {
+      mock.rvFileContents['pubspec.yaml'] = '''
+name: my_app
+description: >-
+  Uses the flutter: prefix in docs and sdk: flutter in a comment.
+# sdk: flutter
+environment:
+  sdk: "^3.0.0"
+''';
+      final configuration = Configuration(mock, true);
+      configuration.inferCommandsIfEmpty();
+      expect(configuration.commands.length, 1);
+      expect(configuration.commands[0].original, 'dart test');
+    },
+  );
+
+  test('Infer rules - real flutter block still wins over comments (MT-11)', () {
+    mock.rvFileContents['pubspec.yaml'] = '''
+# flutter:
+#   sdk: flutter
+dependencies:
+  flutter:
+    sdk: flutter
+''';
+    final configuration = Configuration(mock, true);
+    configuration.inferCommandsIfEmpty();
+    expect(configuration.commands.length, 1);
+    expect(configuration.commands[0].original, 'flutter test');
+  });
 }

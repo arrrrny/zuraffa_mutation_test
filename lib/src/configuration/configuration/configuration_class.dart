@@ -161,8 +161,18 @@ class Configuration {
     final pubSpec = system.readFile(path);
     // Infer if we should use flutter test by checking for the strings "flutter:" and "sdk: flutter"
     // see https://docs.flutter.dev/tools/pubspec
-    if (pubSpec.contains('flutter:') &&
-        pubSpec.contains(RegExp(r'sdk:[ \t]*flutter'))) {
+    // Commented-out lines (`# flutter:` / `#   sdk: flutter`) are stripped
+    // first: a pubspec that merely mentions Flutter in a comment is a Dart
+    // project, and `flutter` would then fail on a non-Flutter checkout.
+    final uncommented = pubSpec
+        .split('\n')
+        .map((line) => line.replaceFirst(RegExp(r'#.*$'), ''))
+        .join('\n');
+    if (RegExp(r'^\s*flutter:[ \t]*$', multiLine: true).hasMatch(uncommented) &&
+        RegExp(
+          r'^\s*sdk:[ \t]*flutter\b',
+          multiLine: true,
+        ).hasMatch(uncommented)) {
       system.verboseWriteLine(
         'Assuming a flutter project based on the contents of "$path". Using "flutter test".',
       );
