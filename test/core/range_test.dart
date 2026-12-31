@@ -2,6 +2,7 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
+import 'package:zuraffa_mutation_test/src/core/text_helpers.dart' as th;
 import 'package:zuraffa_mutation_test/src/core/range.dart';
 import 'package:test/test.dart';
 
@@ -129,5 +130,12 @@ void main() {
         expect(exclusionStrSingleQuote.isInRange(textStrDoubleQuote, i), false);
       }
     });
+  });
+
+  test('helpers come from core/text_helpers (MT-21)', () {
+    // Range scanning is defined in terms of the core token helpers.
+    const three = 'a\nb\nc';
+    expect(th.findFirstTokenBeforePosition(three, three.length, 'b'), 2);
+    expect(th.findFirstTokenAfterPosition(three, 0, 'c'), 4);
   });
 }
