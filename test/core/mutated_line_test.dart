@@ -114,7 +114,7 @@ void main() {
     });
 
     // start >= mutated.length: begin collapses to 0 and the whole mutated
-    // line becomes the changed span (mutationEnd = begin = 0).
+    // line becomes the changed span (mutationEnd = mutated.length).
     test('start beyond the mutated text highlights the whole mutated line', () {
       final m = MutatedLine(
         1,
@@ -124,7 +124,9 @@ void main() {
         'ret abc;',
         Mutation(0, ''),
       );
-      // begin = 0 because 9 >= 8; mutationEnd = 12 + 8 - 11 = 9 > 8 -> begin.
+      // begin = 0 because 9 >= 8; the constructor clamps end to 11 (min(12, 11));
+      // mutationEnd = 11 + 8 - 11 = 8 == mutated.length, so no clamp;
+      // span = whole mutated line [0, 8).
       expect(m.toHTML(), contains('${green}ret abc;</span>'));
       expect(
         m.formatMutatedCodeToHTML(),
