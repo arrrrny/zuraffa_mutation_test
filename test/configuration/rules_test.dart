@@ -146,4 +146,46 @@ super(name, false) {
       expect(repl.text, startsWith('a\\n'));
     },
   );
+
+  test(
+    'RegexReplacement collapses 3-backslash runs before an escape (MT-17)',
+    () {
+      // 3 backslashes + n: the first pair is a literal backslash, the last
+      // backslash escapes n -> newline. Result: 1 backslash + LF, not 2 + 'n'.
+      final repl = RegexReplacement(r'a\\\nb');
+      expect(repl.text, 'a${_bs(1)}\nb');
+    },
+  );
+
+  test(
+    'RegexReplacement collapses 4-backslash runs before an escape (MT-17)',
+    () {
+      // 4 backslashes + n: two pairs -> 2 literal backslashes, n stays literal.
+      final repl = RegexReplacement(r'a\\\\nb');
+      expect(repl.text, 'a${_bs(2)}nb');
+    },
+  );
+
+  test(
+    'RegexReplacement collapses 5-backslash runs before an escape (MT-17)',
+    () {
+      // 5 backslashes + n: (5-1)/2 = 2 literal backslashes + LF.
+      final repl = RegexReplacement('a${_bs(5)}nb');
+      expect(repl.text, 'a${_bs(2)}\nb');
+    },
+  );
+
+  test(
+    'RegexReplacement 3-backslash run before group 2 keeps index (MT-17)',
+    () {
+      // The run shrinks by 2, so the trailing $2 must shift by 2 and still
+      // resolve to group 2 (not group 1).
+      final repl = RegexReplacement(r'a\\\n$2');
+      expect(repl.text, 'a${_bs(1)}\n\$2');
+      final match = RegExp(r'(x)(Z)').firstMatch('xZ')!;
+      expect(repl.replace('xZ', match), 'a${_bs(1)}\nZ');
+    },
+  );
 }
+
+String _bs(int n) => List.filled(n, r'\').join();
