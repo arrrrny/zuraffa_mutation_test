@@ -103,17 +103,14 @@ void main() {
       expect(RegexReplacement(r'\$5').replace(text, match), 'price = \$5;');
     });
 
-    test(
-      'a double backslash keeps a literal backslash and the literal \$N',
-      () {
-        final repl = RegexReplacement(r'a\\\$1');
-        expect(repl.text, r'a\\$1');
-        final match = matchOf(RegExp(r'(\w+)'), 'bbb');
-        // Pinned current behaviour: the token scanner still sees the \$1 after
-        // the literal backslash and substitutes the group.
-        expect(repl.replace('bbb', match), r'a\\bbb');
-      },
-    );
+    test('a double backslash keeps a literal backslash and still substitutes the group', () {
+      final repl = RegexReplacement(r'a\\\$1');
+      expect(repl.text, r'a\\$1');
+      final match = matchOf(RegExp(r'(\w+)'), 'bbb');
+      // Pinned current behaviour: the token scanner still sees the \$1 after
+      // the literal backslash and substitutes the group.
+      expect(repl.replace('bbb', match), r'a\\bbb');
+    });
 
     test('a multi-digit group reference is parsed greedily as one token', () {
       final pattern = RegExp(
