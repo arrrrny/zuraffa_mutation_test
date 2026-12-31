@@ -137,6 +137,56 @@ final joined = 'a=${a + b}' 'b=${c - d}';
       },
     );
 
+    test('two AstRuleIndex instances never overwrite each other (MT-19)', () {
+      const sourceA = 'int a(int x) { return x + 1; }\n';
+      const sourceB = 'int b(int y) { return y + 2; }\n';
+      final indexA = AstRuleIndex(sourceA);
+      final indexB = AstRuleIndex(sourceB);
+      final addA = AstPattern(AstRuleIds.arithAdd, index: indexA);
+      final addB = AstPattern(AstRuleIds.arithAdd, index: indexB);
+      final operatorsA = addA.allMatches(sourceA).map((m) => m.group(0));
+      final operatorsB = addB.allMatches(sourceB).map((m) => m.group(0));
+      expect(operatorsA, ['+'], reason: 'index A must serve file A');
+      expect(operatorsB, ['+'], reason: 'index B must serve file B');
+      final firstA = indexA.forRule(AstRuleIds.arithAdd).single;
+      expect(
+        sourceA.substring(firstA.start, firstA.end),
+        '+',
+        reason: 'index A offsets index into file A',
+      );
+      final firstB = indexB.forRule(AstRuleIds.arithAdd).single;
+      expect(
+        sourceB.substring(firstB.start, firstB.end),
+        '+',
+        reason: 'index B offsets index into file B',
+      );
+      expect(
+        identical(firstA.input, sourceA) || firstA.input == sourceA,
+        isTrue,
+        reason: 'index A matches carry file A as input',
+      );
+      expect(
+        firstB.input,
+        sourceB,
+        reason: 'building index B must not evict index A',
+      );
+      expect(
+        indexA.forRule(AstRuleIds.arithAdd),
+        hasLength(1),
+        reason: 'building index B must not evict index A',
+      );
+      // after indexB is populated: a pattern bound to indexA must still serve
+      // file A. Under an allMatches that ignores its index and reads the shared
+      // parse cache this returns indexB's matches and fails (mutant check).
+      expect(addA.allMatches(sourceA), isNotEmpty);
+      expect(
+        addA.allMatches(sourceA).every((m) => m.input == sourceA),
+        isTrue,
+        reason:
+            'pattern bound to indexA must not read indexB via the shared cache',
+      );
+    });
+
     test('comments, annotations and doc comments produce no mutations', () {
       const source = '''
 // a line comment with a - b + c == d

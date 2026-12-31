@@ -291,4 +291,48 @@ void main() {
       },
     );
   });
+
+  group('MT-19 run collaborators are final constructor state', () {
+    test('reporter, bar, system, platformFactory and coverageData are set '
+        'when construction returns', () {
+      final mutations = MutationTest(
+        ['lib/sample.dart'],
+        'out.json',
+        false,
+        false,
+        ReportFormat.NONE,
+      );
+      expect(mutations.reporter, isA<ReportData>());
+      expect(mutations.bar, isA<AppProgressBar>());
+      expect(mutations.system, isA<SystemInteractions>());
+      expect(mutations.platformFactory, isA<PlatformFactory>());
+      expect(mutations.coverageData, isA<ProjectLineCoverage>());
+    });
+
+    test('the five fields are declared final in the class source', () {
+      final source = File('lib/src/mutation_test/mutation_test_class.dart')
+          .readAsStringSync();
+      for (final field in [
+        'ReportData reporter',
+        'AppProgressBar bar',
+        'SystemInteractions system',
+        'PlatformFactory platformFactory',
+        'ProjectLineCoverage coverageData',
+      ]) {
+        expect(
+          source,
+          contains('final $field;'),
+          reason:
+              '$field must be final: it is assigned once in the '
+              'constructor and a late field here can only ever mask a '
+              'LateInitializationError',
+        );
+      }
+      expect(
+        source,
+        isNot(contains('late ReportData reporter')),
+        reason: 'no late run collaborators remain',
+      );
+    });
+  });
 }

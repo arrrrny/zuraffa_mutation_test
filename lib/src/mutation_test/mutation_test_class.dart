@@ -18,7 +18,7 @@ class MutationTest {
   ReportFormat format;
 
   /// The results of the test run
-  late ReportData reporter;
+  final ReportData reporter;
 
   /// If the test runner should print many messages to the command line.
   bool verbose;
@@ -30,7 +30,7 @@ class MutationTest {
   bool builtinRules;
 
   /// The progress bar printed to the command line.
-  late AppProgressBar bar;
+  final AppProgressBar bar;
 
   /// If any messages should be printed to the command line.
   bool quiet;
@@ -83,7 +83,7 @@ class MutationTest {
   MutationScopeDecision? _scopeDecision;
 
   /// The coverage input file, kept to fingerprint the coverage data.
-  String? coveragePath;
+  final String? coveragePath;
 
   /// The per-test coverage index for adaptive test selection (null = every
   /// mutant runs the file-level suite). Kills are recorded into it during
@@ -106,12 +106,12 @@ class MutationTest {
   final Map<Configuration, _CacheScopeState> _cacheScopeStates = {};
 
   /// Abstraction for the system.
-  late SystemInteractions system;
+  final SystemInteractions system;
 
   /// Factory creating other objects
-  late PlatformFactory platformFactory;
+  final PlatformFactory platformFactory;
 
-  late ProjectLineCoverage coverageData;
+  final ProjectLineCoverage coverageData;
 
   /// The number of mutants that are executed in parallel.
   int concurrency;
@@ -186,42 +186,42 @@ class MutationTest {
   /// (null = run everything). When [deterministic] is set, the reports are
   /// rendered with normalized volatile fields (timestamps, hostname, elapsed
   /// times) for byte-identical output.
-  MutationTest(
-    this.inputs,
-    this.outputPath,
-    this.verbose,
-    this.dry,
-    this.format, {
-    this.ruleFiles,
-    this.builtinRules = true,
-    this.quiet = false,
+  factory MutationTest(
+    List<String> inputs,
+    String outputPath,
+    bool verbose,
+    bool dry,
+    ReportFormat format, {
+    List<String>? ruleFiles,
+    bool builtinRules = true,
+    bool quiet = false,
     PlatformFactory? platform,
     String? coverage,
     String? perTestCoverage,
-    this.writePerTestCoverage,
-    this.excludeStrings = false,
-    this.concurrency = 1,
-    this.stallWindow = const Duration(seconds: 120),
-    this.sandbox = false,
+    String? writePerTestCoverage,
+    bool excludeStrings = false,
+    int concurrency = 1,
+    Duration stallWindow = const Duration(seconds: 120),
+    bool sandbox = false,
     String? projectRoot,
-    this.sandboxBasePath,
-    this.useCopyOnWrite = true,
-    this.selectTests = TestSelection.none,
-    this.untestedPolicy = UntestedPolicy.fullSuite,
-    this.alwaysRunTests = const [],
-    this.schemata = false,
-    this.shard,
-    this.deterministic = false,
-    this.engine = MutationEngine.regex,
-    this.engineExplicit = false,
-    this.failFastTests = false,
-    this.maxSurvivors,
-    this.cacheDirectory,
-    this.cacheReadOnly = false,
-    this.resumeFile,
-    this.allowLocalFull = false,
-    this.changedSince,
-  }) : projectRoot = projectRoot ?? Directory.current.path {
+    String? sandboxBasePath,
+    bool useCopyOnWrite = true,
+    TestSelection selectTests = TestSelection.none,
+    UntestedPolicy untestedPolicy = UntestedPolicy.fullSuite,
+    List<String> alwaysRunTests = const [],
+    bool schemata = false,
+    Shard? shard,
+    bool deterministic = false,
+    MutationEngine engine = MutationEngine.regex,
+    bool engineExplicit = false,
+    bool failFastTests = false,
+    int? maxSurvivors,
+    String? cacheDirectory,
+    bool cacheReadOnly = false,
+    String? resumeFile,
+    bool allowLocalFull = false,
+    String? changedSince,
+  }) {
     if (concurrency < 1) {
       throw ArgumentError.value(concurrency, 'concurrency', 'must be >= 1');
     }
@@ -230,22 +230,92 @@ class MutationTest {
         'schemata mode cannot be combined with concurrency > 1 or sandbox',
       );
     }
-    platformFactory = platform ?? PlatformFactory();
-    system = platformFactory.createSystemInteractions(
-      verbose: verbose,
-      quiet: quiet,
+    // Built once so the reporter, the progress bar and the coverage reader
+    // all write through the same system abstraction.
+    final collaborators = _RunCollaborators.build(
+      platform ?? PlatformFactory(),
+      verbose,
+      quiet,
+      coverage: coverage,
+      projectRoot: projectRoot ?? Directory.current.path,
     );
-    reporter = ReportData(builtinRules, system);
-    bar = AppProgressBar(0, 0.8, system);
-    if (coverage != null) {
-      coveragePath = coverage;
-      coverageData = ProjectLineCoverage.fromLCOV(
-        system.readFile(coverage),
-        projectRoot: projectRoot,
-      );
-    } else {
-      coverageData = ProjectLineCoverage();
-    }
+    return MutationTest._(
+      inputs,
+      outputPath,
+      verbose,
+      dry,
+      format,
+      collaborators,
+      ruleFiles,
+      builtinRules,
+      quiet,
+      perTestCoverage,
+      writePerTestCoverage,
+      excludeStrings,
+      concurrency,
+      stallWindow,
+      sandbox,
+      projectRoot ?? Directory.current.path,
+      sandboxBasePath,
+      useCopyOnWrite,
+      selectTests,
+      untestedPolicy,
+      alwaysRunTests,
+      schemata,
+      shard,
+      deterministic,
+      engine,
+      engineExplicit,
+      failFastTests,
+      maxSurvivors,
+      cacheDirectory,
+      cacheReadOnly,
+      resumeFile,
+      allowLocalFull,
+      changedSince,
+    );
+  }
+
+  MutationTest._(
+    this.inputs,
+    this.outputPath,
+    this.verbose,
+    this.dry,
+    this.format,
+    _RunCollaborators collaborators,
+    this.ruleFiles,
+    this.builtinRules,
+    this.quiet,
+    String? perTestCoverage,
+    this.writePerTestCoverage,
+    this.excludeStrings,
+    this.concurrency,
+    this.stallWindow,
+    this.sandbox,
+    this.projectRoot,
+    this.sandboxBasePath,
+    this.useCopyOnWrite,
+    this.selectTests,
+    this.untestedPolicy,
+    this.alwaysRunTests,
+    this.schemata,
+    this.shard,
+    this.deterministic,
+    this.engine,
+    this.engineExplicit,
+    this.failFastTests,
+    this.maxSurvivors,
+    this.cacheDirectory,
+    this.cacheReadOnly,
+    this.resumeFile,
+    this.allowLocalFull,
+    this.changedSince,
+  ) : platformFactory = collaborators.platformFactory,
+      system = collaborators.system,
+      coveragePath = collaborators.coveragePath,
+      coverageData = collaborators.coverageData,
+      reporter = ReportData(builtinRules, collaborators.system),
+      bar = AppProgressBar(0, 0.8, collaborators.system) {
     if (perTestCoverage != null) {
       this.perTestCoverage = PerTestCoverageIndex.fromJson(
         Map<String, dynamic>.from(
@@ -597,4 +667,45 @@ class MutationTest {
       await runner.whenKilled();
     }
   }
+}
+
+/// The collaborators a [MutationTest] run shares, built once so the system
+/// abstraction is the same object for the reporter, the progress bar and the
+/// coverage reader.
+class _RunCollaborators {
+  _RunCollaborators._(
+    this.platformFactory,
+    this.system,
+    this.coveragePath,
+    this.coverageData,
+  );
+
+  factory _RunCollaborators.build(
+    PlatformFactory platformFactory,
+    bool verbose,
+    bool quiet, {
+    String? coverage,
+    required String projectRoot,
+  }) {
+    final system = platformFactory.createSystemInteractions(
+      verbose: verbose,
+      quiet: quiet,
+    );
+    return _RunCollaborators._(
+      platformFactory,
+      system,
+      coverage,
+      coverage == null
+          ? ProjectLineCoverage()
+          : ProjectLineCoverage.fromLCOV(
+              system.readFile(coverage),
+              projectRoot: projectRoot,
+            ),
+    );
+  }
+
+  final PlatformFactory platformFactory;
+  final SystemInteractions system;
+  final String? coveragePath;
+  final ProjectLineCoverage coverageData;
 }
