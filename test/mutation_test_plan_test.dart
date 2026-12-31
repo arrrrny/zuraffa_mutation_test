@@ -2,6 +2,8 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
+import 'dart:io';
+
 import 'package:zuraffa_mutation_test/zuraffa_mutation_test.dart';
 import 'package:test/test.dart';
 
@@ -84,6 +86,37 @@ void main() {
           1,
           reason:
               '$path is read once while planning and never again by the run',
+        );
+      }
+    });
+
+    test('plan() stores file-relative matchStart/matchEnd offsets', () async {
+      final mt = MutationTest(
+        ['example/config.xml'],
+        '/tmp/plan-test-out',
+        false,
+        true,
+        ReportFormat.NONE,
+      );
+      final plan = await mt.plan();
+      final multiLineMutants = plan.mutants.where((m) => m.line > 1).toList();
+      expect(multiLineMutants, isNotEmpty);
+
+      final sources = <String, String>{};
+      for (final d in multiLineMutants) {
+        final source = sources.putIfAbsent(
+          d.filePath,
+          () => File(d.filePath).readAsStringSync(),
+        );
+        expect(d.matchStart, greaterThanOrEqualTo(0));
+        expect(d.matchEnd, lessThanOrEqualTo(source.length));
+        final lineNumber =
+            '\n'.allMatches(source.substring(0, d.matchStart)).length + 1;
+        expect(
+          lineNumber,
+          d.line,
+          reason:
+              '${d.filePath}:${d.line} offset ${d.matchStart} resolves to line $lineNumber',
         );
       }
     });
