@@ -112,4 +112,21 @@ void main() {
       'aa &lt; bb &amp;&amp; cc &gt; dd',
     );
   });
+
+  // MT-21: the ten pure helpers now live in core/text_helpers.dart; this
+  // library re-exports them so every reports/ caller compiles verbatim.
+  group('re-exports the core text helpers (MT-21)', () {
+    test('every moved helper is reachable through string_helpers.dart', () {
+      expect(findLineFromPosition('a\nb', 2), 2);
+      expect(findBeginOfLineFromPosition('a\nb', 2), 2);
+      expect(findFirstTokenBeforePosition('a\nb', 2, '\n'), 1);
+      expect(findFirstTokenAfterPosition('a\nb', 0, '\n'), 1);
+      expect(findEndOfLineFromPosition('a\nb', 0), 1);
+      expect(asPercentString(1, 4), '25.00%');
+      expect(getDirectory('a/b/c.txt'), 'a/b/');
+      expect(convertToMarkdown('a*b'), r'a\*b');
+      expect(formatDuration(const Duration(seconds: 65)), '1m 5s');
+      expect(escapeCharsForHtml('<&>'), '&lt;&amp;&gt;');
+    });
+  });
 }

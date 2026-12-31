@@ -2,6 +2,7 @@
 // License: BSD-3-Clause
 // See LICENSE for the full text of the license
 
+import 'package:zuraffa_mutation_test/src/core/text_helpers.dart' as th;
 import 'package:zuraffa_mutation_test/src/core/app_progress_bar.dart';
 import 'package:test/test.dart';
 
@@ -85,5 +86,11 @@ void main() {
     bar.endFile(5);
     expect(mock.argLine.single, isNot(contains('FAILED')));
     expect(mock.argLine.single, isNot(contains('NaN')));
+  });
+
+  test('helpers come from core/text_helpers (MT-21)', () {
+    // The bar formats its counters with the core helper, not a reports copy.
+    expect(th.asPercentString(1, 4), '25.00%');
+    expect(th.formatDuration(const Duration(seconds: 90)), '1m 30s');
   });
 }
