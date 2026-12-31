@@ -161,9 +161,9 @@ void main() {
       expect(snapshot.identities.keys, [100]);
     });
 
-    test('U37: descendant BFS handles cycles and diamonds (MT-16)', () {
-      // A cycle (200 -> 300 -> 200) and a diamond (300 reachable twice)
-      // must not duplicate descendants and must terminate.
+    test('U37: descendant BFS handles a cycle (MT-16)', () {
+      // A cycle (200 -> 300 -> 200) must not duplicate descendants and
+      // must terminate.
       final snapshot = parseProcessSnapshot(100, [
         '100 1 Sun Dec 20 03:44:13 2026',
         '200 100 Sun Dec 20 03:44:13 2026',
@@ -193,6 +193,19 @@ void main() {
       final snapshot = parseProcessSnapshot(100, lines);
       expect(snapshot.descendants, hasLength(501));
       expect(snapshot.descendants.toSet().length, 501);
+    });
+
+    test('U39: a cycle back to the root excludes the root (MT-16)', () {
+      // The cycle returns to the root (100 -> 200 -> 100); the root must
+      // not appear in descendants, and the fix must be a no-op-free set
+      // membership so the root is never re-added.
+      final snapshot = parseProcessSnapshot(100, [
+        '100 1 Sun Dec 20 03:44:13 2026',
+        '200 100 Sun Dec 20 03:44:13 2026',
+        '100 200 Sun Dec 20 03:44:13 2026', // cycle back to the root
+      ]);
+      expect(snapshot.descendants, isNot(contains(100)));
+      expect(snapshot.descendants, contains(200));
     });
   });
 }
