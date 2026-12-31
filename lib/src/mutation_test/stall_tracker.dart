@@ -49,9 +49,8 @@ class StallTracker {
   StallTracker({
     required this.window,
     DateTime Function()? clock,
-    bool Function()? hasLiveChild,
+    this._hasLiveChild,
   }) : _clock = clock ?? DateTime.now,
-       _hasLiveChild = hasLiveChild,
        _lastActivity = (clock ?? DateTime.now)();
 
   /// How long the run may stay silent before it counts as stalled.
