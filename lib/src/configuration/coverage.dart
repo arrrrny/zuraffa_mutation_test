@@ -55,6 +55,7 @@ class FileCoverage {
 /// in test suites.
 class ProjectLineCoverage {
   Map<String, FileCoverage> coveredFiles;
+  final String? _projectRoot;
 
   /// searches the path for a file, or
   /// checks if there is a file path ending with "path" (relative path)
@@ -62,7 +63,9 @@ class ProjectLineCoverage {
     if (coveredFiles.containsKey(path)) {
       return coveredFiles[path];
     }
-    final absPath = canonicalize(path);
+    final absPath = _projectRoot == null
+        ? canonicalize(path)
+        : Context(current: _projectRoot).canonicalize(path);
     if (coveredFiles.containsKey(absPath)) {
       return coveredFiles[absPath];
     }
@@ -102,7 +105,7 @@ class ProjectLineCoverage {
     return false;
   }
 
-  ProjectLineCoverage() : coveredFiles = {};
+  ProjectLineCoverage() : coveredFiles = {}, _projectRoot = null;
 
   /// Creates the class by parsing a given string with the lcov file contents.
   ///
@@ -111,7 +114,8 @@ class ProjectLineCoverage {
   /// scanned absolute paths — resolving against `Directory.current` instead
   /// fails open and skips uncovered mutants (E3).
   ProjectLineCoverage.fromLCOV(String lcov, {String? projectRoot})
-    : coveredFiles = {} {
+    : coveredFiles = {},
+      _projectRoot = projectRoot {
     final pathContext = Context(current: projectRoot ?? Directory.current.path);
     const splitter = LineSplitter();
     bool recordStarted = false;
