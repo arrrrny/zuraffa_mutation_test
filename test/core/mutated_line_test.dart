@@ -61,4 +61,28 @@ void main() {
       expect(html, isNot(contains('"hello"')));
     });
   });
+
+  group('MutatedLine.toMarkdown', () {
+    test('escapes * from the per-span markdown escape (MT-15)', () {
+      // A `*` in the mutated line must reach the markdown report as `\*`.
+      // The escaping happens in convertToMarkdown per span; the trailing
+      // replaceAll('*', '\*') on the joined string was a no-op because '\*'
+      // is literally '*' in Dart. (toMarkdown intentionally differs from
+      // toHTML here: the HTML report keeps the raw '*', the markdown report
+      // escapes it.)
+      const line = 'var x = a * b;';
+      final mutated = MutatedLine(
+        1,
+        0,
+        13,
+        line,
+        line.replaceRange(10, 11, '/'),
+        Mutation(0, ''),
+      );
+      final markdown = mutated.toMarkdown();
+      expect(markdown, contains(r'a \* b'));
+      expect(markdown, isNot(contains('a * b')));
+      expect(mutated.toHTML(), contains('a * b'));
+    });
+  });
 }

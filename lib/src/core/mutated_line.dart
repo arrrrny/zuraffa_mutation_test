@@ -59,8 +59,7 @@ class MutatedLine {
     final rv = StringBuffer('Line $line:<br>\n');
     rv.write(_formatRemoved(true));
     rv.write(_formatAdded(true));
-    // ignore: unnecessary_string_escapes
-    return rv.toString().replaceAll('*', '\*');
+    return rv.toString();
   }
 
   /// Pretty formatting
