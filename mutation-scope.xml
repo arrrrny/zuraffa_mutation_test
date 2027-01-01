@@ -79,6 +79,7 @@
     <file>lib/src/mutation_test/parallel_execution.dart</file>
     <file>lib/src/mutation_test/planning.dart</file>
     <file>lib/src/mutation_test/schemata_execution.dart</file>
+    <file>lib/src/mutation_test/stall_tracker.dart</file>
     <file>lib/src/reports/command_line_report.dart</file>
     <file>lib/src/reports/create_report.dart</file>
     <file>lib/src/reports/file_mutation_results.dart</file>

@@ -40,6 +40,7 @@ Future<int> runCli(
   final quiet = 'quiet';
   final excludeStrings = 'exclude-strings';
   final concurrency = 'concurrency';
+  final stallTimeout = 'stall-timeout';
   final sandbox = 'sandbox';
   final selectTests = 'select-tests';
   final untestedPolicy = 'untested-policy';
@@ -154,6 +155,14 @@ Future<int> runCli(
       help: 'Number of mutations that run in parallel. Use "auto" for the number of processors on this machine.',
       valueHelp: 'N or auto',
       defaultsTo: '1',
+    )
+    ..addOption(
+      stallTimeout,
+      help:
+          'Abort the run and report a stall if it goes silent (no progress, '
+          'no child process, no output) for this many seconds. Default: 120.',
+      valueHelp: 'SECONDS',
+      defaultsTo: '120',
     )
     ..addFlag(
       sandbox,
@@ -444,6 +453,15 @@ Options:''');
       'Invalid value for --concurrency: "${argResults[concurrency]}" (expected an integer >= 1 or "auto")',
     );
   }
+  final stallSeconds = int.tryParse(argResults[stallTimeout] as String? ?? '');
+  if (stallSeconds == null || stallSeconds <= 0) {
+    return handleCommandLineError(
+      parser,
+      '--$stallTimeout must be a positive integer of seconds, '
+      'got "${argResults[stallTimeout]}"',
+    );
+  }
+  final stallDuration = Duration(seconds: stallSeconds);
 
   Shard? shardSelection;
   try {
@@ -501,6 +519,7 @@ Options:''');
       writePerTestCoverage: argResults[writePerTestCoverage] as String?,
       excludeStrings: argResults[excludeStrings] as bool,
       concurrency: concurrencyValue,
+      stallWindow: stallDuration,
       sandbox: argResults[sandbox] as bool,
       selectTests: selection,
       untestedPolicy: policy,
@@ -536,6 +555,13 @@ Options:''');
         await subscription.cancel();
       }
     }
+  } on MutationStallError catch (e) {
+    errSink.writeln(
+      'Mutation run stalled: ${e.report.lastMutant ?? '-'} '
+      '(${e.report.phase ?? '-'}); silent for ${e.report.silentFor.inSeconds}s '
+      'exceeds the ${e.report.window.inSeconds}s window. Killed the run.',
+    );
+    return 1;
   } catch (e, stackTrace) {
     return handleProcessingError('$e\n$stackTrace');
   }

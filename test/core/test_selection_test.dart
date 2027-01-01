@@ -58,6 +58,7 @@ class _StubHost implements TestSelectionHost {
 
   @override
   final List<Command> commands;
+
   @override
   final TestSelection selectTests = TestSelection.imports;
   @override

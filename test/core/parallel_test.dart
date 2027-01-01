@@ -112,6 +112,7 @@ void main() {
     String? cacheDirectory,
     String? resumeFile,
     int? maxSurvivors,
+    Duration stallWindow = const Duration(seconds: 120),
   }) {
     return MutationTest(
       [configPath],
@@ -132,6 +133,7 @@ void main() {
       cacheDirectory: cacheDirectory,
       resumeFile: resumeFile,
       maxSurvivors: maxSurvivors,
+      stallWindow: stallWindow,
     );
   }
 
@@ -142,6 +144,7 @@ void main() {
     String? resumeFile,
     int? maxSurvivors,
     int? abortAfter,
+    Duration stallWindow = const Duration(seconds: 120),
   }) async {
     final system = createSystem();
     final factory = _TimedFactory(
@@ -157,6 +160,7 @@ void main() {
       cacheDirectory: cacheDirectory,
       resumeFile: resumeFile,
       maxSurvivors: maxSurvivors,
+      stallWindow: stallWindow,
     );
     final stopwatch = Stopwatch()..start();
     final foundAll = await mutations.runMutationTest();
@@ -172,6 +176,7 @@ void main() {
     String? resumeFile,
     int? maxSurvivors,
     int? abortAfter,
+    Duration stallWindow = const Duration(seconds: 120),
   }) {
     final system = createSystem();
     final factory = _TimedFactory(
@@ -186,6 +191,7 @@ void main() {
       cacheDirectory: cacheDirectory,
       resumeFile: resumeFile,
       maxSurvivors: maxSurvivors,
+      stallWindow: stallWindow,
     );
   }
 
@@ -419,5 +425,86 @@ void main() {
     expect(parallel.reporter.cacheHits, 0);
     expect(parallel.reporter.cacheMisses, 0);
     expect(parallel.reporter.resumeSkips, 0);
+  });
+
+  test('stall detector aborts a no-child idle parallel run and reports the last mutant', () async {
+    final system = createSystem();
+    final factory = _BlockingFactory(system);
+    final mutations = createMutationTest(
+      factory,
+      system,
+      concurrency: 2,
+      stallWindow: const Duration(milliseconds: 600),
+    );
+    await expectLater(
+      mutations.runMutationTest(),
+      throwsA(isA<MutationStallError>()),
+    );
+    final workers = factory.runners.where((r) => r.ranAsWorker).toList();
+    expect(
+      workers,
+      isNotEmpty,
+      reason: 'workers must be running before the stall',
+    );
+    expect(
+      workers.every((r) => r.killCallCount >= 1),
+      true,
+      reason: 'every active worker must be killed when the run stalls',
+    );
+    expect(
+      Directory(sandboxBase.path).listSync(),
+      isEmpty,
+      reason: 'the pool must clean up its sandboxes on abort',
+    );
+  });
+
+  test(
+    'stall abort stops worker loops: runners do not re-loop after the stall',
+    () async {
+      final system = createSystem();
+      // Non-blocking runners: each returns after a delay, so workers return
+      // between mutants. The delay exceeds the stall window, so the run goes
+      // silent and the stall fires while workers are parked in-flight; they
+      // return afterwards and — without the fix — re-loop and dispatch new
+      // mutants, which shows up as a growing runner-call count.
+      final factory = _TimedFactory(system, const Duration(milliseconds: 900));
+      final mutations = createMutationTest(
+        factory,
+        system,
+        concurrency: 2,
+        stallWindow: const Duration(milliseconds: 300),
+      );
+      final run = mutations.runMutationTest();
+      await expectLater(run, throwsA(isA<MutationStallError>()));
+      int calls() =>
+          factory.runners.fold<int>(0, (sum, r) => sum + r.runCallCount);
+      final atStall = calls();
+      // Settle past the in-flight evaluations so re-looping workers would
+      // dispatch more mutants; with the fix the loops are stopped and the
+      // count must stay frozen.
+      await Future<void>.delayed(const Duration(milliseconds: 2500));
+      final afterSettle = calls();
+      expect(
+        afterSettle,
+        atStall,
+        reason:
+            'workers re-loop and dispatch new mutants after the stall abort '
+            '(runner calls $atStall -> $afterSettle); the stall path must set '
+            'stop/_continue so the loops exit',
+      );
+    },
+  );
+
+  test('healthy parallel run with a short window does not stall (no false positive)', () async {
+    // The mock runners have no live child, but the loop signals activity on
+    // every dispatch/result/bar-render, so a fast healthy run must complete
+    // well inside even a 1s window without being reported stalled.
+    final run = await runFixture(4, stallWindow: const Duration(seconds: 1));
+    expect(run.reporter.totalMutations, greaterThan(0));
+    expect(
+      run.system.argverboseLine.where((l) => l.contains('stalled')),
+      isEmpty,
+      reason: 'a healthy run must not be reported stalled',
+    );
   });
 }
