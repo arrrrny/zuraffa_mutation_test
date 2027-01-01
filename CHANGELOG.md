@@ -1,3 +1,38 @@
+## 2.0.13
+
+### Added
+
+- Run-level stall detection (#252, fixes arrrrny/zuraffa#2674): a run that goes silent with no living child process is killed and the report names the last mutant instead of hanging forever; worker loops stop on stall so they cannot re-loop.
+- Mirrored test suites for 14 previously untested core and reports modules (MT-22, #256).
+- Wave-3b mutation-weights census: `mutation-weights.txt` refreshed (3408 mutants / 73 files) and `stall_tracker.dart` added to the mutation scope and weights (#257).
+
+### Fixed
+
+- MT-01: store file-relative match offsets in `MutantDescriptor` (#232).
+- MT-02: single-pass `ResolvedAstRuleIndex` shares one collector walk per file (#233).
+- MT-03: resolve coverage lookups against `projectRoot` instead of the CWD (#234).
+- MT-04: apply `textExclusionsFor` in the non-planned `FileMutationIndex` fallback paths (#235).
+- MT-05: skip identical adjacent arguments in the resolved `swapArguments` rule (#236).
+- MT-06: traverse adjacent strings in the resolved collector (#237); re-landed in #259 after the #237 merge commit never reached master.
+- MT-07: return and cancel `ProcessSignal` subscriptions in `registerAbortHandlers` (#238).
+- MT-08: guard zero denominators in `AppProgressBar` `endFile` and ETA math (#239).
+- MT-09: enforce keyword word boundaries in the schema statement prefixes (#240).
+- MT-10: wrap malformed XML regex patterns in `MutationError` and reject non-positive `<lines>` bounds (#241).
+- MT-11: ignore commented-out flutter lines in `pubspec.yaml` when inferring the test command (#242).
+- MT-12: emit `_xmlEngine` from `fullXMLFile` so the sample AST resolves; the `-s` sample XML documents the ast-resolved engine (#243).
+- MT-14: declare `Future<void> main` and await the CLI in the executable entry point (#245).
+- MT-17: preserve escaped backslash pairs in `RegexReplacement` unescaping; collapse full backslash runs before escapes (#248).
+- MT-19: per-file `AstRuleIndex` for the ast engine; final `MutationTest` run collaborators (#254).
+- MT-24: substitute every adjacent `$N` group token in `RegexReplacement` (#258) and render the md report tests deterministically (#260).
+
+### Changed
+
+- MT-13: reuse one `AstPattern` handle per rule id in the resolved AST collector (#244).
+- MT-15: drop the dead `replaceAll('*', '\*')` no-op in `MutatedLine.toMarkdown` (#246).
+- MT-16: O(1) visited set in `parseProcessSnapshot` descendant BFS (#247).
+- MT-18: break both `lib/src` import cycles (#250).
+- MT-20: extract `_sliceAdded()` shared by `toHTML` and `formatMutatedCodeToHTML` (#249).
+- MT-21: move 10 pure helpers into `core/text_helpers.dart`, re-exported from `string_helpers` (#251).
 ## 2.0.12
 
 ### Added
