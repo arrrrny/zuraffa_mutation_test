@@ -118,17 +118,31 @@ class RegexReplacement extends Replacement {
   }
 
   /// Finds the positions and indices of the groups in the given replacement pattern.
+  ///
+  /// Every `$<digits>` token is a group reference unless it is escaped. Only a
+  /// single backslash directly before the dollar escapes it; a longer run is a
+  /// literal backslash (or several) in front of a real reference, because
+  /// `_removeEscapeSequences` halves every `\` pair. Scanning the token itself
+  /// — instead of a pattern that also consumes the preceding character — keeps
+  /// adjacent tokens such as `$1$2` from hiding the second one behind the
+  /// first match.
   void _findGroups() {
-    final pattern = RegExp(r'(^|[^\\]|[\\][\\])[$]([0-9]+)');
+    final pattern = RegExp(r'[$]([0-9]+)');
     for (final m in pattern.allMatches(_text)) {
-      final prefix = m.group(1);
-      final grp = m.group(2);
-      if (prefix == null || grp == null) {
+      var slashes = 0;
+      for (var i = m.start - 1; i >= 0 && _text.codeUnitAt(i) == 0x5C; i--) {
+        slashes++;
+      }
+      if (slashes == 1) {
+        continue;
+      }
+      final grp = m.group(1);
+      if (grp == null) {
         throw MutationError(
           'Internal error - matched group without number. This should not happen!',
         );
       }
-      _groups.add(RegexGroup(m.start + prefix.length, m.end, int.parse(grp)));
+      _groups.add(RegexGroup(m.start, m.end, int.parse(grp)));
     }
   }
 
