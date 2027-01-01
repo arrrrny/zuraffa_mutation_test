@@ -235,14 +235,16 @@ void main() {
     test('md', () {
       final data = createTestData();
       expect(data.foundAll, false);
-      writeMarkdownReport('fake_dir', data, data.system);
+      writeMarkdownReport('fake_dir', data, data.system, deterministic: true);
 
       final mock = data.system as MockSystemInteractions;
 
       expect(mock.argPaths.length, 1);
       expect(mock.argPaths[0], 'fake_dir/mutation-test-report.md');
       expect(mock.argTexts.length, 1);
-      expect(mock.argTexts[0].length, versionOffset(958));
+      // deterministic: fixed epoch timestamp + zero elapsed, so the length
+      // no longer depends on the wall clock's sub-millisecond resolution.
+      expect(mock.argTexts[0].length, versionOffset(955));
     });
 
     test('junit', () {
