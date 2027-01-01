@@ -57,6 +57,7 @@ lib/src/mutation_test/execution.dart 137
 lib/src/mutation_test/parallel_execution.dart 23
 lib/src/mutation_test/planning.dart 34
 lib/src/mutation_test/schemata_execution.dart 73
+lib/src/mutation_test/stall_tracker.dart 38
 lib/src/reports/command_line_report.dart 12
 lib/src/reports/create_report.dart 26
 lib/src/reports/file_mutation_results.dart 22
