@@ -121,22 +121,33 @@ void main() {
       expect(RegexReplacement(r'$10').replace('abcdefghijkl', match), 'j');
     });
 
-    test('a later token after a shorter substitution keeps its literal text (stale offsets)', () {
-      // Pinned current behaviour: when an earlier group substitution changes the
-      // length, the following tokens' offsets are not re-shifted inside replace(),
-      // so the later token misses its slot and stays as literal text.
-      final pattern = RegExp(
-        r'(\w)(\w)(\w)(\w)(\w)(\w)(\w)(\w)(\w)(\w)(\w)(\w)',
-      );
-      final match = pattern.allMatches('abcdefghijkl').first;
-      expect(
-        RegexReplacement(r'$11$10').replace('abcdefghijkl', match),
-        'k\$10',
-      );
-      expect(
-        RegexReplacement(r'$1$10').replace('abcdefghijkl', match),
-        'a\$10',
-      );
+    test('adjacent group tokens are all substituted', () {
+      const text = 'ab';
+      final match = matchOf(RegExp(r'(a)(b)'), text);
+      expect(RegexReplacement(r'$1$2').replace(text, match), 'ab');
+      expect(RegexReplacement(r'$2$1').replace(text, match), 'ba');
+    });
+
+    test(
+      'an adjacent token is substituted after a shorter one (shifted offsets)',
+      () {
+        final pattern = RegExp(
+          r'(\w)(\w)(\w)(\w)(\w)(\w)(\w)(\w)(\w)(\w)(\w)(\w)',
+        );
+        final match = pattern.allMatches('abcdefghijkl').first;
+        expect(
+          RegexReplacement(r'$11$10').replace('abcdefghijkl', match),
+          'kj',
+        );
+        expect(RegexReplacement(r'$1$10').replace('abcdefghijkl', match), 'aj');
+      },
+    );
+
+    test('an escaped dollar stays literal next to a substituted group', () {
+      const text = 'ab';
+      final match = matchOf(RegExp(r'(a)(b)'), text);
+      expect(RegexReplacement(r'\$1$2').replace(text, match), r'$1b');
+      expect(RegexReplacement(r'$1\$2').replace(text, match), r'a$2');
     });
 
     test('an inline newline escape produces a real newline', () {

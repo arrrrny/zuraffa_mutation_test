@@ -35,7 +35,12 @@ void createReport(
       writeXMLReport(outputPath, results, results.system);
       break;
     case ReportFormat.MARKDOWN:
-      writeMarkdownReport(outputPath, results, results.system);
+      writeMarkdownReport(
+        outputPath,
+        results,
+        results.system,
+        deterministic: deterministic,
+      );
       break;
     case ReportFormat.HTML:
       writeHTMLReport(outputPath, results, results.system, coverage);
@@ -69,7 +74,12 @@ void createReport(
       break;
     case ReportFormat.ALL:
       writeXMLReport(outputPath, results, results.system);
-      writeMarkdownReport(outputPath, results, results.system);
+      writeMarkdownReport(
+        outputPath,
+        results,
+        results.system,
+        deterministic: deterministic,
+      );
       writeHTMLReport(outputPath, results, results.system, coverage);
       writeXUnitReport(
         outputPath,

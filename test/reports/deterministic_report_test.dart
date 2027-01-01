@@ -6,6 +6,7 @@ import 'dart:convert';
 
 import 'package:zuraffa_mutation_test/src/core/shard.dart';
 import 'package:zuraffa_mutation_test/src/reports/json_report.dart';
+import 'package:zuraffa_mutation_test/src/reports/markdown_report.dart';
 import 'package:zuraffa_mutation_test/src/reports/report_data.dart';
 import 'package:zuraffa_mutation_test/src/reports/xunit_report.dart';
 import 'package:test/test.dart';
@@ -120,5 +121,19 @@ void main() {
     final mutants = (doc['mutants'] as List).cast<Map<String, dynamic>>();
     expect(mutants.first.containsKey('lineEnd'), isTrue);
     expect(mutants.first.containsKey('killingTest'), isTrue);
+  });
+
+  test('U16: deterministic markdown carries a fixed epoch timestamp, a zero '
+      'elapsed time and a stable length', () {
+    String build() => createMarkdownReport(createTestData(), null, true);
+    final first = build();
+    final second = build();
+    expect(first, second);
+    expect(first, contains('1970-01-01 00:00:00.000'));
+    expect(first, contains('| Elapsed     | 0:00:00.000000'));
+    expect(
+      first,
+      isNot(contains(RegExp(r'\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{6}'))),
+    );
   });
 }
