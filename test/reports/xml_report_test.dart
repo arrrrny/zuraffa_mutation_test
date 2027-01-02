@@ -112,6 +112,17 @@ void main() {
       );
     });
 
+    test('escapes XML-special characters in result rating attribute', () {
+      final data = ReportData(true, MockSystemInteractions());
+      data.quality.failure = 0.0;
+      data.quality.addRating(0.0, 'A&"\'<B>');
+      final text = createXMLReport(data);
+      expect(text, contains('<result rating="A&amp;&quot;&apos;&lt;B&gt;"'));
+      final document = xml.XmlDocument.parse(text);
+      final result = document.rootElement.findElements('result').single;
+      expect(result.getAttribute('rating'), 'A&"\'<B>');
+    });
+
     test('the document parses as well-formed XML', () {
       final document = xml.XmlDocument.parse(createXMLReport(createTestData()));
       final root = document.rootElement;

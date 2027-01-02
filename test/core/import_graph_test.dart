@@ -503,6 +503,48 @@ export 'c.dart';
             'closure unprovable so scoped cache entries invalidate',
       );
     });
+    test('relative and self-package URIs escaping root mark unresolved and add no edge', () {
+      final graph = _graph(
+        packageName: 'pkg',
+        directories: const {
+          'lib': ['lib/a.dart'],
+          'test': ['test/a_test.dart'],
+        },
+        files: const {
+          'lib/a.dart':
+              "import '../../outside.dart';\n"
+              "import 'package:pkg/../escape.dart';\n"
+              'int f() => 1;\n',
+          'test/a_test.dart': "import 'package:pkg/a.dart';\nvoid main() {}\n",
+        },
+      );
+      expect(graph.hasUnresolvedDependencies('lib/a.dart'), isTrue);
+      expect(graph.impactedTests('../outside.dart'), isEmpty);
+      expect(graph.impactedTests('escape.dart'), isEmpty);
+    });
+
+    test('relative escape is rejected when projectRoot is explicit', () {
+      final mock = MockSystemInteractions()..useRealFileSystem = false;
+      mock.rvDirectories.addAll(['/ws/pkg/lib', '/ws/pkg/test']);
+      mock.rvDirectoryContents['/ws/pkg/lib'] = ['/ws/pkg/lib/a.dart'];
+      mock.rvDirectoryContents['/ws/pkg/test'] = ['/ws/pkg/test/a_test.dart'];
+      mock.rvFileContents['/ws/pkg/lib/a.dart'] =
+          "import '../../outside.dart';\n"
+          "import 'package:pkg/../escape.dart';\n";
+      mock.rvFileContents['/ws/pkg/test/a_test.dart'] =
+          "import 'package:pkg/a.dart';\n";
+
+      final graph = ImportGraph(
+        mock,
+        packageName: 'pkg',
+        projectRoot: '/ws/pkg',
+      )..addTestRoot('/ws/pkg/test');
+      graph.build();
+
+      expect(graph.hasUnresolvedDependencies('/ws/pkg/lib/a.dart'), isTrue);
+      expect(graph.impactedTests('/ws/outside.dart'), isEmpty);
+      expect(graph.impactedTests('/ws/pkg/escape.dart'), isEmpty);
+    });
   });
 }
 
