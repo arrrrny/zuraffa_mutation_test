@@ -344,12 +344,30 @@ class ImportGraph {
         _missing.add(fromFile);
         return null;
       }
-      return _normalize(p.join(_libRoot, rest.substring(slash + 1)));
+      final resolved = _normalize(p.join(_libRoot, rest.substring(slash + 1)));
+      if (!_isContainedIn(_libRoot, resolved)) {
+        _missing.add(fromFile);
+        return null;
+      }
+      return resolved;
     }
     if (trimmed.contains(':')) {
       return null;
     }
-    return _normalize(p.join(p.dirname(fromFile), trimmed));
+    final resolved = _normalize(p.join(p.dirname(fromFile), trimmed));
+    final rootBound = (projectRoot == null || projectRoot == '.')
+        ? '.'
+        : projectRoot!;
+    if (!_isContainedIn(rootBound, resolved)) {
+      _missing.add(fromFile);
+      return null;
+    }
+    return resolved;
+  }
+
+  bool _isContainedIn(String root, String candidate) {
+    final rel = p.posix.relative(candidate, from: _normalize(root));
+    return rel != '..' && !rel.startsWith('../') && !p.posix.isAbsolute(rel);
   }
 
   String _normalize(String path) => canonicalPath(path);

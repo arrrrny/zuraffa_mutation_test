@@ -177,7 +177,32 @@ extension _MutationTestParallel on MutationTest {
         stallTimer.cancel();
       }
     }
+    void recordOutcome(int index, _MutantOutcome outcome) {
+      data.session?.record(
+        file: data.filename.path,
+        sourceHash: data.contentsHash,
+        mutant: tasks[index].mutated,
+        verdict: MutantVerdict(
+          outcome.report.result,
+          killingTest: outcome.report.killingTest,
+          killingTestFile: outcome.report.killingTestFile,
+          killingTestDurationMs: outcome.report.killingTestDurationMs,
+          elapsedMs: outcome.elapsed?.inMilliseconds ?? 0,
+          command: outcome.report.command?.original,
+          group: outcome.report.command?.group ?? '',
+        ),
+      );
+    }
+
     if (error != null) {
+      if (useSession) {
+        for (var i = 0; i < tasks.length; i++) {
+          final outcome = outcomes[i];
+          if (outcome == null) continue;
+          recordOutcome(i, outcome);
+          tasks[i].releaseText();
+        }
+      }
       Error.throwWithStackTrace(error!, stackTrace!);
     }
 
@@ -203,20 +228,7 @@ extension _MutationTestParallel on MutationTest {
         continue;
       }
       _applyOutcome(data, tasks[i].mutated, outcome);
-      data.session?.record(
-        file: data.filename.path,
-        sourceHash: data.contentsHash,
-        mutant: tasks[i].mutated,
-        verdict: MutantVerdict(
-          outcome.report.result,
-          killingTest: outcome.report.killingTest,
-          killingTestFile: outcome.report.killingTestFile,
-          killingTestDurationMs: outcome.report.killingTestDurationMs,
-          elapsedMs: outcome.elapsed?.inMilliseconds ?? 0,
-          command: outcome.report.command?.original,
-          group: outcome.report.command?.group ?? '',
-        ),
-      );
+      recordOutcome(i, outcome);
       tasks[i].releaseText();
       if (outcome.failed) {
         failed += 1;
