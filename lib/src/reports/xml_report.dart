@@ -36,7 +36,9 @@ String createXMLReport(ReportData data, [SystemInteractions? system]) {
   );
   text.write('<program-version>${mutationTestVersion()}</program-version>\n');
   text.write('<elapsed>${data.elapsed}</elapsed>\n');
-  text.write('<result rating="${data.rating}" success="${data.success}"/>\n');
+  text.write(
+    '<result rating="${convertToXML(data.rating)}" success="${data.success}"/>\n',
+  );
   text.write('<rules>\n');
   for (final element in data.inputFiles) {
     text.write('<ruleset document="${convertToXML(element)}"/>');

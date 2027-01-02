@@ -314,9 +314,11 @@ class _BlockingRunner extends TestRunner {
 }
 
 class _ThrowingFactory extends PlatformFactory {
-  _ThrowingFactory(this.system);
+  _ThrowingFactory(this.system, {this.throwAfter = 0});
 
   final RecordingSystemInteractions system;
+  final int throwAfter;
+  int completedMutants = 0;
 
   @override
   SystemInteractions createSystemInteractions({
@@ -328,14 +330,15 @@ class _ThrowingFactory extends PlatformFactory {
 
   @override
   TestRunner createTestRunner() {
-    return _ThrowingRunner(system);
+    return _ThrowingRunner(system, this);
   }
 }
 
 class _ThrowingRunner extends TestRunner {
-  _ThrowingRunner(this.system);
+  _ThrowingRunner(this.system, this.factory);
 
   final RecordingSystemInteractions system;
+  final _ThrowingFactory factory;
 
   @override
   Future<TestReport> run(
@@ -350,6 +353,10 @@ class _ThrowingRunner extends TestRunner {
   }) async {
     if (system.lastWrittenText == null) {
       return TestReport(TestResult.Undetected);
+    }
+    if (factory.completedMutants < factory.throwAfter) {
+      factory.completedMutants += 1;
+      return TestReport(TestResult.Detected);
     }
     throw StateError('boom');
   }

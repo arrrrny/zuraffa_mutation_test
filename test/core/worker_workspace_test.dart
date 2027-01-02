@@ -255,4 +255,38 @@ void main() {
       Process.runSync('chmod', ['0755', root.path]);
     }
   });
+
+  test(
+    'directory copy fallback preserves relative and dangling symlink targets',
+    () async {
+      final assets = Directory(p.join(project.path, 'assets'))..createSync();
+      File(p.join(assets.path, 'real.txt')).writeAsStringSync('ok');
+      Link(p.join(assets.path, 'rel_link')).createSync('real.txt');
+      Link(p.join(assets.path, 'dangling_link')).createSync('missing.txt');
+
+      // Pre-create w0/assets so Link(destination).createSync(source) throws
+      // FileSystemException and exercises _copyDirectory without new API.
+      Directory(p.join(sandboxBase.path, 'w0', 'assets'))
+          .createSync(recursive: true);
+
+      final workspace = await create(useCopyOnWrite: false);
+      try {
+        final copiedRel = Link(p.join(workspace.root, 'assets', 'rel_link'));
+        final copiedDangling = Link(
+          p.join(workspace.root, 'assets', 'dangling_link'),
+        );
+        expect(
+          FileSystemEntity.typeSync(copiedRel.path, followLinks: false),
+          FileSystemEntityType.link,
+        );
+        expect(copiedRel.targetSync(), 'real.txt');
+        expect(copiedDangling.targetSync(), 'missing.txt');
+      } finally {
+        workspace.dispose();
+      }
+    },
+    skip: Platform.isWindows
+        ? 'Windows runners may lack symlink creation privilege'
+        : null,
+  );
 }

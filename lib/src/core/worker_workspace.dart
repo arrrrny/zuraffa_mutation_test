@@ -222,7 +222,7 @@ class WorkerWorkspace {
         // Recreate symlinks as links without following them, so symlink cycles
         // and dangling links neither recurse into nor crash the copy.
         try {
-          Link(target).createSync(path);
+          Link(target).createSync(Link(path).targetSync());
         } on FileSystemException {
           continue;
         }

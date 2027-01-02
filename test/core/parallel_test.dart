@@ -334,6 +334,30 @@ void main() {
     expect(Directory(sandboxBase.path).listSync(), isEmpty);
   });
 
+  test('worker exception flushes already-completed outcomes to cache and resume journal once', () async {
+    final cacheDir = Directory.systemTemp.createTempSync('zmt-err-cache-');
+    final resumeDir = Directory.systemTemp.createTempSync('zmt-err-resume-');
+    addTearDown(() => cacheDir.deleteSync(recursive: true));
+    addTearDown(() => resumeDir.deleteSync(recursive: true));
+    final journalPath = p.join(resumeDir.path, 'resume.ndjson');
+
+    final system = createSystem();
+    final factory = _ThrowingFactory(system, throwAfter: 1);
+    final mutations = createMutationTest(
+      factory,
+      system,
+      concurrency: 2,
+      cacheDirectory: cacheDir.path,
+      resumeFile: journalPath,
+    );
+    await expectLater(mutations.runMutationTest(), throwsA(isA<StateError>()));
+    expect(Directory(sandboxBase.path).listSync(), isEmpty);
+    final ids = _journalIds(journalPath);
+    expect(ids, isNotEmpty);
+    expect(ids.toSet().length, _journalLineCount(journalPath));
+    expect(_cacheKeys(cacheDir.path), isNotEmpty);
+  });
+
   test('parallel cache fills on run 1 and hits 100% on run 2, keys match concurrency 1', () async {
     final cacheDir1 = Directory.systemTemp.createTempSync('zmt-pc1-');
     final cacheDir2 = Directory.systemTemp.createTempSync('zmt-pc2-');

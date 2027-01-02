@@ -134,6 +134,7 @@ mkdir -p build
     return verdicts;
   }
 
+  // WORKAROUND(schemata-e2e-timeout): https://github.com/arrrrny/zuraffa_mutation_test/issues/273 — .workarounds/schemata-e2e-timeout/workaround.md
   test(
     'schemata matches classic verdicts and compiles once per batch',
     () async {
@@ -175,5 +176,6 @@ mkdir -p build
             'is no classic-fallback compile',
       );
     },
+    timeout: const Timeout(Duration(seconds: 60)),
   );
 }
